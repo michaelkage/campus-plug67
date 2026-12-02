@@ -15,6 +15,7 @@ for (const invariant of [
 const databaseTest = fs.readFileSync('supabase/tests/paystack_refund_lifecycle.test.sql','utf8');
 for (const invariant of [
   'A new refund claim is blocked while the seller bank payout is in flight',
+  "30000,'release_requested','paystack','refund-fixture-reference-3',true,'processing'",
   'SELECT plan(29)',
 ]) {
   if (!databaseTest.includes(invariant)) throw new Error(`Refund/payout SQL coverage missing invariant: ${invariant}`);

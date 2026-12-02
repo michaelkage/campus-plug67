@@ -128,7 +128,7 @@ SELECT ok(
 );
 
 SELECT throws_ok(
-  $ SELECT public.get_admin_financial_operations_snapshot(101) $,
+  $$ SELECT public.get_admin_financial_operations_snapshot(101) $$,
   'P0001',
   'Limit must be between 1 and 100',
   'Snapshot rejects unbounded result limits'

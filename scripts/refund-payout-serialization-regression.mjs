@@ -60,6 +60,13 @@ if (!refundEndpoint.includes('tx.status === "released" || tx.status === "complet
     !refundEndpoint.includes('["locked","meetup_initiated","release_requested","disputed"]')) {
   throw new Error('Admin refund endpoint must block unsupported post-release refunds before calling Paystack');
 }
+const postReleaseGuardIndex = refundEndpoint.indexOf('if (tx.status === "released" || tx.status === "completed")');
+const refundClaimIndex = refundEndpoint.indexOf('admin.rpc("claim_paystack_refund"');
+const refundProviderCallIndex = refundEndpoint.indexOf('paystackRequest<PaystackRefund>(secret, "/refund"');
+if (postReleaseGuardIndex < 0 || refundClaimIndex < postReleaseGuardIndex ||
+    refundProviderCallIndex < postReleaseGuardIndex) {
+  throw new Error('Post-release guard must execute before both refund claim and Paystack provider request');
+}
 for (const invariant of [
   'Post-release refund cannot create a provider refund before seller payout reversal is supported',
   'Blocked post-release refund leaves provider and local refund state untouched',

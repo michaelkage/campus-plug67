@@ -78,7 +78,7 @@ INSERT INTO public.transactions (
   'f4200000-0000-4000-8000-000000000003',
   'f4100000-0000-4000-8000-000000000001',
   'f4100000-0000-4000-8000-000000000002',
-  30000,'released','paystack','refund-fixture-reference-3',true,'processing'
+  30000,'release_requested','paystack','refund-fixture-reference-3',true,'processing'
 );
 SELECT throws_ok(
   $sql$ SELECT public.claim_paystack_refund('f4300000-0000-4000-8000-000000000003') $sql$,

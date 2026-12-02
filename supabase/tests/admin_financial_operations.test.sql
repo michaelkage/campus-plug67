@@ -30,6 +30,9 @@ INSERT INTO auth.users (
   ('a7100000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'admin-finops-buyer@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('a7100000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'admin-finops-seller@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+
 INSERT INTO public.listings (id, seller_id, title, category, price, status, university)
 VALUES
   ('a7200000-0000-4000-8000-000000000001', 'a7100000-0000-4000-8000-000000000002', 'Admin attention fixture', 'Other', 12500, 'sold', 'University of Lagos'),

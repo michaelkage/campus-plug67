@@ -128,12 +128,12 @@ export default function AdminConsole(){
           <p id="payout-recovery-note-help" className="text-[11px] text-[var(--md-on-surface)]/45">This note is retained with the operator identity and provider verification result.</p>
           {providerNotFound&&<label className="flex items-start gap-3 rounded-md border border-[var(--md-outline-variant)] p-3 text-xs leading-5">
             <input type="checkbox" className="mt-1" checked={confirmNotCreated} onChange={event=>setConfirmNotCreated(event.target.checked)}/>
-            <span>I checked the matching Paystack dashboard in the correct environment and confirmed that no transfer exists for this exact reference. I understand Campus Plug will still require a Paystack 404, a 30-minute minimum age, no provider transfer identifiers, and server-side refund/dispute/payout checks.</span>
+            <span>I checked the matching Paystack dashboard in the correct environment and confirmed that no transfer exists for this exact reference. I understand Campus Plug will still require a Paystack 404, a 30-minute minimum age for this absence claim, no provider transfer identifiers, and server-side refund/dispute/payout checks.</span>
           </label>}
           <button type="button" className="btn-primary" disabled={recoveryBusy||!recoveryReference||recoveryNote.trim().length<20||recoveryNote.trim().length>500||(providerNotFound&&!confirmNotCreated)} onClick={()=>void recoverPayoutAttention()}>
             {recoveryBusy?'Verifying with Paystack…':providerNotFound?'Confirm no transfer and submit audited recovery':'Verify provider status'}
           </button>
-          <p className="text-[11px] text-[var(--md-on-surface)]/45">No balance, escrow or payout status is written by this page. The Edge Function verifies the signed-in platform-admin session and performs the guarded server-side transition.</p>
+          <p className="text-[11px] text-[var(--md-on-surface)]/45">This page never writes balances or escrow. The authenticated Edge Function verifies the platform-admin session and is the only path that can record provider-verified payout state.</p>
         </section>
         <section className="surface overflow-hidden">
           <div className="border-b border-[var(--md-outline-variant)] p-5"><h3 className="font-black">Payout operator audit history</h3><p className="mt-1 text-xs text-[var(--md-on-surface)]/45">Append-only operator decisions. Provider status, mismatch and 404 evidence are retained with the operator note; this view cannot alter a payout.</p></div>

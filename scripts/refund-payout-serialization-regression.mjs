@@ -21,4 +21,20 @@ for (const invariant of [
 ]) {
   if (!databaseTest.includes(invariant)) throw new Error(`Refund/payout SQL coverage missing invariant: ${invariant}`);
 }
+
+const cursorMigration = fs.readFileSync('supabase/migrations/20261202160000_add_refund_reconciliation_cursor.sql','utf8');
+const reconciler = fs.readFileSync('supabase/functions/reconcile-paystack-refunds/index.ts','utf8');
+for (const invariant of [
+  'refund_last_reconciled_at timestamptz',
+  'transactions_refund_reconciliation_cursor_idx',
+]) {
+  if (!cursorMigration.includes(invariant)) throw new Error(`Refund reconciliation cursor migration missing invariant: ${invariant}`);
+}
+for (const invariant of [
+  '.order("refund_last_reconciled_at", { ascending: true, nullsFirst: true })',
+  '.update({ refund_last_reconciled_at: new Date().toISOString() })',
+]) {
+  if (!reconciler.includes(invariant)) throw new Error(`Refund reconciliation rotation missing invariant: ${invariant}`);
+}
+
 console.log('Refund/payout serialization regression checks passed.');

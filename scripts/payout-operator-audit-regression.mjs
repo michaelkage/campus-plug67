@@ -42,6 +42,13 @@ for (const required of [
 ]) assert.ok(recovery.includes(required), `Payout recovery operator guard missing: ${required}`)
 
 assert.ok(!recovery.includes('isServiceRoleRequest(req)) return jsonResponse({ error: "Forbidden"'), 'Manual recovery must not be service-role-only')
+const providerVerifyIndex = recovery.indexOf('response = await fetch("https://api.paystack.co/transfer/verify/')
+const provider404Index = recovery.indexOf('if (response.status !== 404)')
+const absenceCooldownIndex = recovery.indexOf('Wait at least 30 minutes before manually confirming that no transfer was created')
+const absenceAttestationIndex = recovery.indexOf('if (body?.confirm_not_created !== true)')
+assert.ok(providerVerifyIndex >= 0 && provider404Index > providerVerifyIndex, 'Provider verification must run before any absence-only recovery gate')
+assert.ok(absenceCooldownIndex > provider404Index && absenceAttestationIndex > absenceCooldownIndex, 'The 30-minute cool-off and operator attestation must apply only after Paystack returns 404')
+assert.ok(!recovery.slice(0, provider404Index).includes('Wait at least 30 minutes'), 'Valid provider states must not be delayed by the not-created cool-off')
 assert.ok(dispute.includes('enqueue_plugscore_event'), 'Payout branch must preserve M13 idempotent jury rewards')
 assert.ok(!/profiles\\"?\.?from\(\\"profiles\\"\)\.update\(\{\s*plug_score/.test(dispute), 'Dispute worker must not directly mutate PlugScore')
 

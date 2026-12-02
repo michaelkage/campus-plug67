@@ -62,10 +62,6 @@ Deno.serve(async (req: Request) => {
   if (transfer.status !== "needs_attention") {
     return jsonResponse({ error: "Only a payout marked for manual attention can be resolved here" }, 409, {}, req);
   }
-  if (Date.now() - new Date(transfer.created_at).getTime() < 30 * 60 * 1000) {
-    return jsonResponse({ error: "Wait at least 30 minutes before manually confirming that no transfer was created" }, 409, {}, req);
-  }
-
   const { data: recipient, error: recipientError } = await admin
     .from("seller_payout_recipients")
     .select("recipient_code")
@@ -124,6 +120,11 @@ Deno.serve(async (req: Request) => {
 
   if (response.status !== 404) {
     return jsonResponse({ error: payload?.message || "Paystack did not conclusively verify the transfer" }, 502, {}, req);
+  }
+  // The cool-off applies only to an absence claim. Verified provider states
+  // (success, pending, failed, reversed, etc.) must be reconciled immediately.
+  if (Date.now() - new Date(transfer.created_at).getTime() < 30 * 60 * 1000) {
+    return jsonResponse({ error: "Wait at least 30 minutes before manually confirming that no transfer was created" }, 409, {}, req);
   }
   if (body?.confirm_not_created !== true) {
     return jsonResponse({

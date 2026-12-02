@@ -11,6 +11,7 @@ const helper = read('src/lib/offlineHandoff.ts')
 const test = read('src/lib/offlineHandoff.test.ts')
 const safeSwap = read('src/pages/SafeSwapZone.tsx')
 const meetup = read('src/components/meetup/MobileMeetupMode.tsx')
+const dispatcher = read('src/lib/offlineSync.ts')
 
 const requiredMigrationInvariants = [
   'CREATE TABLE IF NOT EXISTS public.offline_handoff_vouchers',

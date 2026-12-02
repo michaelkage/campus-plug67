@@ -96,8 +96,10 @@ Deno.serve(async (req: Request) => {
       recipientCode(data.recipient) === recipient.recipient_code;
     const rawStatus = typeof data.status === "string" ? data.status.toLowerCase() : "";
     const supported = ["pending","success","failed","reversed","otp","abandoned","blocked","rejected","received","needs_attention"];
-    const status = matches && supported.includes(rawStatus) ? rawStatus : "needs_attention";
-    const { data: recorded, error: recordError } = await admin.rpc("record_paystack_transfer", {
+    const statusMatches = matches && supported.includes(rawStatus);
+    const status = statusMatches ? rawStatus : "needs_attention";
+    const action = statusMatches ? "provider_status_reconciled" : "provider_mismatch_reviewed";
+    const { data: recorded, error: recordError } = await admin.rpc("record_paystack_transfer_with_operator_audit", {
       p_reference: reference,
       p_status: status,
       p_amount: transfer.amount_kobo,
@@ -110,9 +112,14 @@ Deno.serve(async (req: Request) => {
         : !supported.includes(rawStatus)
           ? "Paystack returned an unsupported transfer status during manual verification"
           : (typeof data.failures === "string" ? data.failures : null),
+      p_operator_id: operator.id,
+      p_action: action,
+      p_provider_http_status: response.status,
+      p_provider_status: rawStatus || "unknown",
+      p_note: note,
     });
-    if (recordError) return jsonResponse({ error: "Provider status could not be recorded", detail: recordError.message }, 500, {}, req);
-    return jsonResponse({ success: true, resolution: matches ? "provider_verified" : "manual_review", result: recorded }, 200, {}, req);
+    if (recordError) return jsonResponse({ error: "Provider status and operator audit could not be recorded atomically", detail: recordError.message }, 500, {}, req);
+    return jsonResponse({ success: true, resolution: statusMatches ? "provider_verified" : "manual_review", result: recorded }, 200, {}, req);
   }
 
   if (response.status !== 404) {

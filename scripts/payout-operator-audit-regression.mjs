@@ -12,14 +12,17 @@ const dispute = read('supabase/functions/process-dispute/index.ts')
 for (const required of [
   'seller_payout_operator_audit',
   'operator_id uuid NOT NULL REFERENCES auth.users(id)',
-  "action IN ('confirmed_not_created')",
-  'provider_http_status integer NOT NULL CHECK (provider_http_status = 404)',
+  "action IN ('confirmed_not_created','provider_status_reconciled','provider_mismatch_reviewed')",
+  'provider_http_status integer NOT NULL CHECK ((provider_http_status BETWEEN 200 AND 299) OR provider_http_status = 404)',
   'BEFORE UPDATE OR DELETE ON public.seller_payout_operator_audit',
   'DROP FUNCTION IF EXISTS public.confirm_paystack_transfer_not_created(text,text)',
   'p_operator_id uuid',
   "v_tx.payout_status IS DISTINCT FROM 'needs_attention'",
   'FOR UPDATE',
   'audit_recorded',
+  'record_paystack_transfer_with_operator_audit',
+  'provider_status_reconciled',
+  'provider_mismatch_reviewed',
   'GRANT EXECUTE ON FUNCTION public.confirm_paystack_transfer_not_created(text,text,uuid)',
  ]) assert.ok(migration.includes(required), `Payout audit migration missing: ${required}`)
 assert.ok(/GRANT EXECUTE ON FUNCTION public\.confirm_paystack_transfer_not_created\(text,text,uuid\)\s+TO service_role;/.test(migration), 'Service-role execution grant must be present')
@@ -32,10 +35,19 @@ for (const required of [
   'p_operator_id: operator.id',
   'response.status !== 404',
   'confirm_not_created !== true',
+  'record_paystack_transfer_with_operator_audit',
+  'p_operator_id: operator.id',
+  'p_provider_http_status: response.status',
+  'p_note: note',
 ]) assert.ok(recovery.includes(required), `Payout recovery operator guard missing: ${required}`)
 
 assert.ok(!recovery.includes('isServiceRoleRequest(req)) return jsonResponse({ error: "Forbidden"'), 'Manual recovery must not be service-role-only')
 assert.ok(dispute.includes('enqueue_plugscore_event'), 'Payout branch must preserve M13 idempotent jury rewards')
 assert.ok(!/profiles\\"?\.?from\(\\"profiles\\"\)\.update\(\{\s*plug_score/.test(dispute), 'Dispute worker must not directly mutate PlugScore')
+
+assert.ok(migration.includes('provider_status text'), 'Operator audit must retain the verified provider status')
+assert.ok(migration.includes('provider_transfer_id text'), 'Operator audit must retain provider transfer identity')
+assert.ok(migration.includes('p_action text'), 'Operator reconciliation RPC must distinguish verified and mismatch outcomes')
+assert.ok(recovery.includes('Provider status and operator audit could not be recorded atomically'), 'Provider reconciliation and its audit must fail together')
 
 console.log('Payout operator audit regression checks passed.')

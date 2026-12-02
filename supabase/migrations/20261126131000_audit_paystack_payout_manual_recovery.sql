@@ -249,4 +249,4 @@ COMMENT ON FUNCTION public.record_paystack_transfer_with_operator_audit(
   'Atomically records a provider-verified payout transition and immutable platform-admin operator audit evidence.';
 
 COMMENT ON TABLE public.seller_payout_operator_audit IS
-  'Append-only evidence of human platform-admin decisions during Paystack payout recovery. Provider 404 alone is not enough; the operator must also confirm the Paystack dashboard shows no transfer.';
+  'Append-only evidence of human platform-admin decisions during Paystack payout reconciliation and recovery. Provider status, mismatch and 404 outcomes retain the verified operator and support note; a 404 recovery additionally requires confirmation that the matching Paystack dashboard shows no transfer.';

@@ -113,6 +113,10 @@ Deno.serve(async (req: Request) => {
       p_provider_http_status: response.status,
       p_provider_status: rawStatus || "unknown",
       p_note: note,
+      // Keep the approved amount/currency above for the authoritative
+      // recorder, while retaining the exact provider response separately.
+      p_provider_amount: Number.isSafeInteger(amount) ? amount : null,
+      p_provider_currency: typeof data.currency === "string" ? data.currency.toUpperCase() : null,
     });
     if (recordError) return jsonResponse({ error: "Provider status and operator audit could not be recorded atomically", detail: recordError.message }, 500, {}, req);
     return jsonResponse({ success: true, resolution: statusMatches ? "provider_verified" : "manual_review", result: recorded }, 200, {}, req);

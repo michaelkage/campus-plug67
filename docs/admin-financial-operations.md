@@ -35,6 +35,8 @@ After the stacked PR is reviewed and explicitly approved for rollout:
 
 The first release intentionally excludes direct refund retry, seller payout execution, manual journal posting, and dispute settlement. Those require dedicated, separately reviewed mutation workflows.
 
+**Post-release refund boundary:** Paystack and Campus Wallet refunds are not initiated for transactions already in `released` or `completed`. The current escrow refund transition only supports pre-release escrow states. Refunding after release requires an atomic seller payout reversal or recoverable seller-debt workflow, plus compensating financial-journal entries and earnings correction. Until that complete workflow exists, both the Edge Function and `claim_paystack_refund` reject post-release requests before any provider call. Support must not issue a manual Paystack refund outside this guarded path.
+
 
 ## Seller payout reconciliation
 

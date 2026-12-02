@@ -74,6 +74,7 @@ Deno.serve(async (req: Request) => {
     .in("refund_status", ["pending", "processing", "needs-attention", "needs_attention"])
     .not("refund_request_reference", "is", null)
     .not("paystack_ref", "is", null)
+    .order("refund_last_reconciled_at", { ascending: true, nullsFirst: true })
     .order("refund_initiated_at", { ascending: true })
     .limit(50);
 
@@ -139,6 +140,20 @@ Deno.serve(async (req: Request) => {
         message: error instanceof Error ? error.message : String(error),
       });
       results.push({ transaction_id: tx.id, action: "deferred" });
+    }
+
+    // Advance the reconciliation cursor even when the provider still reports
+    // pending/not-visible. Otherwise the oldest 50 rows permanently starve
+    // every later refund once the queue exceeds the batch size.
+    const { error: cursorError } = await admin
+      .from("transactions")
+      .update({ refund_last_reconciled_at: new Date().toISOString() })
+      .eq("id", tx.id);
+    if (cursorError) {
+      console.error("Could not advance refund reconciliation cursor", {
+        transaction_id: tx.id,
+        message: cursorError.message,
+      });
     }
   }
 

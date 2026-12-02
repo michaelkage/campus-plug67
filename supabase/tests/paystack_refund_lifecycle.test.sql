@@ -107,15 +107,16 @@ INSERT INTO public.transactions (
   'f4100000-0000-4000-8000-000000000002',
   40000,'released','paystack','refund-fixture-reference-4',true,'paid'
 );
-SELECT is(
-  (public.claim_paystack_refund('f4300000-0000-4000-8000-000000000004')->>'claimed')::boolean,
-  true,
-  'A refund can be initiated after escrow release and seller payout'
+SELECT throws_ok(
+  $sql$ SELECT public.claim_paystack_refund('f4300000-0000-4000-8000-000000000004') $sql$,
+  'P0001',
+  'Post-release refunds are disabled until seller payout reversal and journal compensation are supported',
+  'Post-release refund cannot create a provider refund before seller payout reversal is supported'
 );
 SELECT ok(
-  (SELECT refund_status='processing' AND refund_request_reference IS NOT NULL
+  (SELECT refund_status IS NULL AND refund_request_reference IS NULL
      FROM public.transactions WHERE id='f4300000-0000-4000-8000-000000000004'),
-  'Post-payout refund claim persists its idempotent provider reference'
+  'Blocked post-release refund leaves provider and local refund state untouched'
 );
 
 SELECT * FROM finish();

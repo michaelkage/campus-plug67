@@ -209,3 +209,8 @@ The `resolve-paystack-payout-attention` endpoint is a human-operated recovery ac
 - Do not call this endpoint from scheduled workflows. The scheduled reconciler remains provider-lookup-only; payout creation remains separately feature-flagged.
 
 The audit log records the operator's decision and the machine-verifiable provider response. It does not prove that the operator inspected the dashboard; that remains a controlled operational checklist item and should be linked from the support incident/ticket.
+## Operator reconciliation audit
+
+Authenticated platform-admin provider verification is recorded atomically with the payout status transition. The append-only audit distinguishes provider status reconciled, provider mismatch reviewed, and confirmed-not-created recovery. It retains the operator ID, reference, provider HTTP/status data, provider transfer identifiers, approved amount/currency and support note.
+
+Provider mismatches remain in manual attention. A provider 404 does not automatically authorize a retry: the operator must attest that the matching Paystack dashboard/environment shows no transfer, and the database rechecks age, identifiers, released transaction, refund/dispute conflicts and competing attempts.

@@ -377,7 +377,7 @@ SELECT is(
   'Provider reconciliation audit binds to the verified operator'
 );
 SELECT throws_ok(
-  $ UPDATE public.seller_payout_operator_audit SET note='Tampered provider reconciliation audit evidence' WHERE provider_reference='cp_tr_operator_audit_6' $,
+  $audit$ UPDATE public.seller_payout_operator_audit SET note='Tampered provider reconciliation audit evidence' WHERE provider_reference='cp_tr_operator_audit_6' $audit$,
   'P0001',
   'Seller payout operator audit is append-only',
   'Provider reconciliation audit cannot be rewritten'

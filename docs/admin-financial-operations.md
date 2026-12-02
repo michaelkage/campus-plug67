@@ -52,7 +52,7 @@ The Financial ops tab exposes an operator recovery form for payout attempts in `
 
 Before submission, the operator records a 20-500 character note and attests that the exact reference was checked in the matching Paystack Dashboard environment. The Edge Function independently verifies the operator session and platform-admin permission, retrieves the persisted recipient snapshot, and checks the provider reference, amount, NGN currency and recipient.
 
-If Paystack returns a real transfer, the function records the provider status through `record_paystack_transfer`. If Paystack returns HTTP 404, the explicit operator attestation is required before the service-role RPC can record the append-only audit decision. The server also enforces the 30-minute age gate, absence of provider transfer identifiers, released transaction state, no refund/dispute conflict and no competing active transfer.
+If Paystack returns a real transfer, the function immediately records the provider status and operator audit together through `record_paystack_transfer_with_operator_audit`; verified success, pending, failed and reversed states are not delayed by the absence-recovery cool-off. If Paystack returns HTTP 404, the operator must independently check the matching dashboard/environment and explicitly attest that no transfer exists. Only this not-created path is subject to the 30-minute age gate, absence of provider transfer identifiers, released transaction state, no refund/dispute conflict and no competing active transfer.
 
 A provider mismatch remains in manual review. A 404 is not sufficient by itself: the dashboard attestation and all database guards must also pass. Never use this form to bypass OTP or create a transfer manually.
 ### Provider reconciliation audit

@@ -55,6 +55,7 @@ jobs:
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
             echo "VITE_SUPABASE_URL=$API_URL"
             echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "APP_URL=http://127.0.0.1:4173"
           } >> "$GITHUB_ENV"
 
       - name: Start local security gate

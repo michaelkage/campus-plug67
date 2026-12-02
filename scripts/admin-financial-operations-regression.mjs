@@ -77,6 +77,11 @@ for (const required of [
   'Stale payout attempts',
   'Manual payout recovery audit',
   'Append-only operator decisions',
+  'resolve-paystack-payout-attention',
+  'confirm_not_created:true',
+  'payout-recovery-reference',
+  'a 30-minute minimum age',
+  'No balance, escrow or payout status is written by this page.',
   'Nothing here moves money.',
 ]) assert.ok(admin.includes(required), `Admin Console financial operations UI missing: ${required}`)
 

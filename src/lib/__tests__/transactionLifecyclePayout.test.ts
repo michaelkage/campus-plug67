@@ -36,6 +36,20 @@ describe('seller payout lifecycle presentation', () => {
     expect(lifecycle.payout.settled).toBe(false)
   })
 
+  it('reports Campus Wallet settlement as PlugCredit rather than a bank transfer', () => {
+    const lifecycle = deriveTransactionLifecycle({
+      status: 'released',
+      payment_method: 'campus_wallet',
+      payout_status: 'paid',
+    })
+
+    expect(lifecycle.title).toBe('Transaction settled')
+    expect(lifecycle.payout.title).toBe('Campus Wallet credited')
+    expect(lifecycle.payout.description).toContain('PlugCredit')
+    expect(lifecycle.payout.description).not.toContain('bank transfer')
+    expect(lifecycle.payout.settled).toBe(true)
+  })
+
   it('marks seller payment complete only after the paid state', () => {
     const lifecycle = deriveTransactionLifecycle({
       status: 'released',

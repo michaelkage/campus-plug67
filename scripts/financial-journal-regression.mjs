@@ -79,7 +79,7 @@ for (const required of [
 
 const databaseTest = read('supabase/tests/financial_journal.test.sql');
 for (const required of [
-  'SELECT plan(34)',
+  'SELECT plan(42)',
   'paystack-escrow-funded:',
   'paystack-escrow-released:',
   'paystack-escrow-refunded:',
@@ -95,6 +95,12 @@ for (const required of [
   'Service role cannot post arbitrary double-entry journal transactions',
   'Service role cannot bypass the trusted PlugCredit-to-ledger writer',
   'Legacy Paystack auto-release marker does not double-post the seller payable',
+  'cp_tr_journalfixture0008',
+  'RCP_journalfixture8',
+  'public.record_paystack_transfer(',
+  'Payout status trigger automatically posts the success journal',
+  'Payout status trigger automatically posts the reversal journal',
+  'Duplicate provider reversal cannot create a second compensating journal',
 ]) if (!databaseTest.includes(required)) fail(`Financial journal database test missing coverage: ${required}`);
 
 console.log('Double-entry financial journal regression checks passed.');

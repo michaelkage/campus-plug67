@@ -55,3 +55,8 @@ Before submission, the operator records a 20-500 character note and attests that
 If Paystack returns a real transfer, the function records the provider status through `record_paystack_transfer`. If Paystack returns HTTP 404, the explicit operator attestation is required before the service-role RPC can record the append-only audit decision. The server also enforces the 30-minute age gate, absence of provider transfer identifiers, released transaction state, no refund/dispute conflict and no competing active transfer.
 
 A provider mismatch remains in manual review. A 404 is not sufficient by itself: the dashboard attestation and all database guards must also pass. Never use this form to bypass OTP or create a transfer manually.
+### Provider reconciliation audit
+
+Every operator-initiated provider verification now writes its payout transition and audit evidence atomically through `record_paystack_transfer_with_operator_audit`. The immutable audit records distinguish `provider_status_reconciled` from `provider_mismatch_reviewed`, retaining the verified operator, exact payout reference, provider HTTP status, provider status, transfer code/ID, approved amount/currency and operator note.
+
+A provider mismatch remains in `needs_attention`; it is never treated as a successful payout. The 404/manual-not-created path remains a separate `confirmed_not_created` action and still requires the dashboard attestation, minimum age and server-side payout/refund/dispute checks.

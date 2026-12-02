@@ -6,7 +6,6 @@ for (const invariant of [
   "v_tx.refund_status IN ('pending','processing','needs-attention','processed')",
   'FOR UPDATE',
   'refund_request_reference',
-  "v_tx.status NOT IN ('locked','meetup_initiated','release_requested','disputed','released','completed')",
   "v_tx.status = 'cancelled'",
   "v_tx.refund_status IN ('failed','pending','processing','needs-attention','processed')",
   'GRANT EXECUTE ON FUNCTION public.claim_paystack_refund(uuid) TO service_role',
@@ -15,13 +14,23 @@ for (const invariant of [
 }
 const databaseTest = fs.readFileSync('supabase/tests/paystack_refund_lifecycle.test.sql','utf8');
 for (const invariant of [
-  'A refund can be initiated after escrow release and seller payout',
   'A new refund claim is blocked while the seller bank payout is in flight',
   'SELECT plan(29)',
 ]) {
   if (!databaseTest.includes(invariant)) throw new Error(`Refund/payout SQL coverage missing invariant: ${invariant}`);
 }
 
+const postReleaseRefundMigration = fs.readFileSync('supabase/migrations/20261202163000_block_unsafe_post_release_paystack_refunds.sql','utf8');
+for (const invariant of [
+  "v_tx.status NOT IN ('locked','meetup_initiated','release_requested','disputed')",
+  'Post-release refunds are disabled until seller payout reversal and journal compensation are supported',
+  'REVOKE ALL ON FUNCTION public.claim_paystack_refund(uuid) FROM PUBLIC, anon, authenticated',
+  'GRANT EXECUTE ON FUNCTION public.claim_paystack_refund(uuid) TO service_role',
+]) {
+  if (!postReleaseRefundMigration.includes(invariant)) {
+    throw new Error(`Unsafe post-release refund guard missing invariant: ${invariant}`);
+  }
+}
 const cursorMigration = fs.readFileSync('supabase/migrations/20261202160000_add_refund_reconciliation_cursor.sql','utf8');
 const reconciler = fs.readFileSync('supabase/functions/reconcile-paystack-refunds/index.ts','utf8');
 for (const invariant of [
@@ -46,8 +55,18 @@ if (cursorUpdate < 0 || finallyBlock.indexOf('    }\n  }\n\n  return jsonRespons
 
 
 const refundEndpoint = fs.readFileSync('supabase/functions/admin-refund-escrow/index.ts','utf8');
-if (!refundEndpoint.includes('["locked","meetup_initiated","release_requested","disputed","released","completed"]')) {
-  throw new Error('Admin refund endpoint must allow guarded post-release and post-payout refunds');
+if (!refundEndpoint.includes('tx.status === "released" || tx.status === "completed"') ||
+    !refundEndpoint.includes('POST_RELEASE_REFUND_UNSUPPORTED') ||
+    !refundEndpoint.includes('["locked","meetup_initiated","release_requested","disputed"]')) {
+  throw new Error('Admin refund endpoint must block unsupported post-release refunds before calling Paystack');
+}
+for (const invariant of [
+  'Post-release refund cannot create a provider refund before seller payout reversal is supported',
+  'Blocked post-release refund leaves provider and local refund state untouched',
+]) {
+  if (!databaseTest.includes(invariant)) {
+    throw new Error(`Post-release refund SQL coverage missing invariant: ${invariant}`);
+  }
 }
 const e2eWorkflow = fs.readFileSync('.github/workflows/e2e.yml','utf8');
 if (!e2eWorkflow.includes('APP_URL=http://127.0.0.1:4173')) {

@@ -63,7 +63,7 @@ for (const invariant of ['prepare_offline_handoff', 'get_offline_handoff_commitm
   'Offline handoff context changed; a new QR token is required', 'offline-handoff-seller:', 'offlineHandoffCommitmentKey(', 'offlineHandoffReceiptKey(', 'safeZone={zones.find(zone=>zone.id===tx?.buyer_safe_zone_id)||null}']) {
   if (!safeSwap.includes(invariant)) throw new Error(`Safe Swap offline voucher wiring is missing: ${invariant}`)
 }
-for (const invariant of ['verifyOfflineHandoffTicket', 'confirm_offline_handoff', 'status:\'queued\'', 'Funds have not been released', 'sync it before the QR\'s 24-hour server expiry', 'safeZone.radius_m', 'position.coords.accuracy>50']) {
+for (const invariant of ['verifyOfflineHandoffTicket', 'confirm_offline_handoff', 'syncOfflineQueue(', 'status:\'queued\'', 'Funds have not been released', 'sync it before the QR\'s 24-hour server expiry', 'safeZone.radius_m', 'position.coords.accuracy>50']) {
   if (!meetup.includes(invariant)) throw new Error(`Mobile offline handoff wiring is missing: ${invariant}`)
 }
 
@@ -113,4 +113,7 @@ for (const invariant of ["now() + interval '48 hours'", 'handshake_receipt_buffe
   if (!sellerRequest.includes(invariant)) throw new Error(`Seller-requested release must retain its separate dispute window: ${invariant}`)
 }
 
+for (const invariant of ["supabase.rpc('confirm_offline_handoff'", 'p_transaction_id:', 'p_voucher_id:', 'p_token:', 'row.ownerId !== userId', "row.kind !== 'offline-handoff-receipt'"]) {
+  if (!dispatcher.includes(invariant)) throw new Error(`Central offline dispatcher is missing: ${invariant}`)
+}
 console.log('Offline handoff voucher security regression checks passed.')

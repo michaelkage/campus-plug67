@@ -46,3 +46,12 @@ The workbench also reads the Paystack seller-transfer subledger:
 - **Missing journal postings** includes successful seller transfers and reversals that lack their corresponding idempotent journal event.
 
 The console is intentionally read-only. It does not retry a transfer, mark a payout paid, confirm a provider 404, or edit the financial journal. Support must use the separately authenticated, audited recovery endpoint after independently checking the Paystack dashboard. A stale or failed API response alone never authorizes a new transfer reference.
+## Authenticated operator recovery
+
+The Financial ops tab exposes an operator recovery form for payout attempts in `needs_attention` only. It calls `resolve-paystack-payout-attention` with the signed-in platform-admin session; the browser never writes payout, wallet, escrow or ledger tables.
+
+Before submission, the operator records a 20-500 character note and attests that the exact reference was checked in the matching Paystack Dashboard environment. The Edge Function independently verifies the operator session and platform-admin permission, retrieves the persisted recipient snapshot, and checks the provider reference, amount, NGN currency and recipient.
+
+If Paystack returns a real transfer, the function records the provider status through `record_paystack_transfer`. If Paystack returns HTTP 404, the explicit operator attestation is required before the service-role RPC can record the append-only audit decision. The server also enforces the 30-minute age gate, absence of provider transfer identifiers, released transaction state, no refund/dispute conflict and no competing active transfer.
+
+A provider mismatch remains in manual review. A 404 is not sufficient by itself: the dashboard attestation and all database guards must also pass. Never use this form to bypass OTP or create a transfer manually.

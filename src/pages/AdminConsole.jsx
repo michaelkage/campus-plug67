@@ -58,7 +58,7 @@ export default function AdminConsole(){
         throw new Error(details?.error||error.message)
       }
       if(!data?.success)throw new Error(data?.error||'Payout verification could not be completed')
-      if(data.resolution==='provider_verified')toast.success('Paystack status verified and recorded.')
+      if(data.resolution==='provider_verified'){const providerState=data.result?.result?.status;toast.success(providerState==='needs_attention'?'Paystack status verified and audited. The non-terminal result does not clear manual attention.':'Paystack status verified and recorded.')}
       else if(data.resolution==='manual_review')toast.error('Provider details did not match the approved payout. The attempt remains in manual review.')
       else if(data.resolution==='provider_confirmed_not_created')toast.success('Provider absence confirmed. The audited payout attempt is now eligible for server-controlled retry.')
       else toast.success('Provider response recorded. Refresh the queue to review its current state.')

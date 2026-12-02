@@ -37,4 +37,14 @@ for (const invariant of [
   if (!reconciler.includes(invariant)) throw new Error(`Refund reconciliation rotation missing invariant: ${invariant}`);
 }
 
+
+const refundEndpoint = fs.readFileSync('supabase/functions/admin-refund-escrow/index.ts','utf8');
+if (!refundEndpoint.includes('["locked","meetup_initiated","release_requested","disputed","released","completed"]')) {
+  throw new Error('Admin refund endpoint must allow guarded post-release and post-payout refunds');
+}
+const e2eWorkflow = fs.readFileSync('.github/workflows/e2e.yml','utf8');
+if (!e2eWorkflow.includes('APP_URL=http://127.0.0.1:4173')) {
+  throw new Error('Browser E2E must allow the Playwright preview origin through security-gate CORS');
+}
+
 console.log('Refund/payout serialization regression checks passed.');

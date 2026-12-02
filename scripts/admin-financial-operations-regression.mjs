@@ -83,7 +83,8 @@ for (const required of [
   "details.error.includes('Paystack returned no transfer')",
   'payout-recovery-reference',
   'a 30-minute minimum age',
-  'No balance, escrow or payout status is written by this page.',
+  'This page never writes balances or escrow.',
+  'the only path that can record provider-verified payout state',
   'Nothing here moves money.',
 ]) assert.ok(admin.includes(required), `Admin Console financial operations UI missing: ${required}`)
 

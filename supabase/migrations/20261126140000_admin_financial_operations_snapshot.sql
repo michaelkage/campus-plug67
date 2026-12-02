@@ -88,7 +88,7 @@ BEGIN
           AND f.reference_id IS NOT NULL
           AND NOT EXISTS (
             SELECT 1 FROM public.financial_journal_transactions j
-            WHERE j.idempotency_key = 'plug-credit-ledger:' || f.reference_id::text
+            WHERE j.idempotency_key = 'financial-ledger:' || f.id::text
           )
       ),
       'disputed_transactions', (
@@ -222,7 +222,7 @@ BEGIN
           AND f.reference_id IS NOT NULL
           AND NOT EXISTS (
             SELECT 1 FROM public.financial_journal_transactions j
-            WHERE j.idempotency_key = 'plug-credit-ledger:' || f.reference_id::text
+            WHERE j.idempotency_key = 'financial-ledger:' || f.id::text
           )
         ORDER BY f.created_at DESC
         LIMIT v_limit

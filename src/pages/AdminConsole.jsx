@@ -47,7 +47,10 @@ export default function AdminConsole(){
       const {data,error}=await supabase.functions.invoke('resolve-paystack-payout-attention',{body:{reference:recoveryReference,note:recoveryNote.trim(),confirm_not_created:true}})
       if(error)throw error
       if(!data?.success)throw new Error(data?.error||'Payout verification could not be completed')
-      toast.success(data.resolution==='provider_verified'?'Paystack status verified and recorded.':'Provider absence confirmed. The audited payout attempt is now eligible for server-controlled retry.')
+      if(data.resolution==='provider_verified')toast.success('Paystack status verified and recorded.')
+      else if(data.resolution==='manual_review')toast.error('Provider details did not match the approved payout. The attempt remains in manual review.')
+      else if(data.resolution==='provider_confirmed_not_created')toast.success('Provider absence confirmed. The audited payout attempt is now eligible for server-controlled retry.')
+      else toast.success('Provider response recorded. Refresh the queue to review its current state.')
       setRecoveryNote('')
       setConfirmNotCreated(false)
       await refetchFinancialOps()

@@ -6,6 +6,8 @@ export const TRANSACTION_STATUSES = [
   'disputed',
   'released',
   'cancelled',
+  // Legacy persisted value. Terminal for transitions, but not proof of payout.
+  'completed',
 ] as const
 
 export type TransactionStatus = typeof TRANSACTION_STATUSES[number]
@@ -40,7 +42,7 @@ export type TransactionLifecycle = {
   terminal: boolean
 }
 
-const TERMINAL_STATUSES = new Set(['released', 'cancelled'])
+const TERMINAL_STATUSES = new Set(['released', 'cancelled', 'completed'])
 const DISPUTABLE_STATUSES = new Set(['locked', 'meetup_initiated', 'release_requested'])
 
 export function canOpenTransactionDispute(
@@ -119,6 +121,7 @@ export function deriveTransactionLifecycle(
     case 'disputed':
       return { ...base, phase: 'dispute', title: 'Dispute under review', description: 'Automatic settlement is paused while the dispute is resolved. Funds remain protected pending the authoritative verdict.', tone: 'danger', canDispute: false }
     case 'released':
+    case 'completed':
       return {
         ...base,
         phase: 'resolution',

@@ -32,9 +32,16 @@ for (const invariant of [
 }
 for (const invariant of [
   '.order("refund_last_reconciled_at", { ascending: true, nullsFirst: true })',
+  '.order("id", { ascending: true })',
   '.update({ refund_last_reconciled_at: new Date().toISOString() })',
+  'finally {',
 ]) {
   if (!reconciler.includes(invariant)) throw new Error(`Refund reconciliation rotation missing invariant: ${invariant}`);
+}
+const finallyBlock = reconciler.slice(reconciler.indexOf('    } finally {'));
+const cursorUpdate = finallyBlock.indexOf('.update({ refund_last_reconciled_at: new Date().toISOString() })');
+if (cursorUpdate < 0 || finallyBlock.indexOf('    }\n  }\n\n  return jsonResponse') < cursorUpdate) {
+  throw new Error('Refund reconciliation cursor must advance in finally for every inspected row, including early continue paths');
 }
 
 

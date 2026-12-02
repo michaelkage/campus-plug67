@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(59);
+SELECT plan(71);
 
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -303,6 +303,114 @@ SELECT * FROM public.claim_seller_payout_transfers(10);
 
 SELECT is((SELECT count(*)::integer FROM payout_manual_retry), 1, 'Manually confirmed absent transfer can be retried with a new attempt');
 SELECT is((SELECT attempt_number::integer FROM payout_manual_retry), 4, 'Manual recovery preserves attempt history and increments attempt number');
+
+
+-- Authenticated provider-status reconciliation must atomically record the
+-- actual transfer transition and the operator's immutable audit evidence.
+INSERT INTO public.listings (id,seller_id,title,category,price,status,university)
+VALUES
+  ('f5200000-0000-4000-8000-000000000006','f5100000-0000-4000-8000-000000000002','Operator reconcile fixture','Other',9000,'sold','University of Lagos'),
+  ('f5200000-0000-4000-8000-000000000007','f5100000-0000-4000-8000-000000000002','Operator mismatch fixture','Other',11000,'sold','University of Lagos');
+
+INSERT INTO public.transactions (
+  id,listing_id,buyer_id,seller_id,amount,status,payment_method,
+  paystack_ref,payment_verified,payout_status,payout_reference,released_at,completed_at
+) VALUES
+  ('f5300000-0000-4000-8000-000000000006','f5200000-0000-4000-8000-000000000006',
+   'f5100000-0000-4000-8000-000000000001','f5100000-0000-4000-8000-000000000002',
+   9000,'released','paystack','operator-audit-payment-6',true,'needs_attention','cp_tr_operator_audit_6',now(),now()),
+  ('f5300000-0000-4000-8000-000000000007','f5200000-0000-4000-8000-000000000007',
+   'f5100000-0000-4000-8000-000000000001','f5100000-0000-4000-8000-000000000002',
+   11000,'released','paystack','operator-audit-payment-7',true,'needs_attention','cp_tr_operator_mismatch_7',now(),now());
+
+INSERT INTO public.seller_payout_transfers (
+  transaction_id,seller_id,recipient_id,attempt_number,reference,
+  amount_kobo,currency,status,submission_attempts,created_at,updated_at
+)
+SELECT
+  tx.id,tx.seller_id,recipient.id,1,
+  CASE WHEN tx.id='f5300000-0000-4000-8000-000000000006'
+    THEN 'cp_tr_operator_audit_6' ELSE 'cp_tr_operator_mismatch_7' END,
+  tx.amount,'NGN','needs_attention',1,now()-interval '45 minutes',now()-interval '20 minutes'
+FROM public.transactions tx
+JOIN public.seller_payout_recipients recipient
+  ON recipient.seller_id=tx.seller_id AND recipient.recipient_code='RCP_payoutfixture2'
+WHERE tx.id IN ('f5300000-0000-4000-8000-000000000006','f5300000-0000-4000-8000-000000000007');
+
+SELECT is(
+  (public.record_paystack_transfer_with_operator_audit(
+    'cp_tr_operator_audit_6','pending',9000,'NGN','RCP_payoutfixture2',
+    'TRF_operatoraudit6','51006','Provider reports pending',
+    'f5100000-0000-4000-8000-000000000001','provider_status_reconciled',200,'pending',
+    'Checked provider transfer status and matched the approved payout reference.'
+  )->'result'->>'status'),
+  'pending',
+  'Operator reconciliation records the verified provider pending status'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.seller_payout_operator_audit
+    WHERE provider_reference='cp_tr_operator_audit_6'),
+  1,
+  'Provider status reconciliation creates one operator audit row'
+);
+SELECT is(
+  (SELECT action FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_audit_6'),
+  'provider_status_reconciled',
+  'Audit records the provider status reconciliation action'
+);
+SELECT is(
+  (SELECT provider_http_status FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_audit_6'),
+  200,
+  'Audit records the successful Paystack verification HTTP status'
+);
+SELECT is(
+  (SELECT provider_status||':'||provider_transfer_id FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_audit_6'),
+  'pending:51006',
+  'Audit retains the provider status and transfer identifier'
+);
+SELECT is(
+  (SELECT operator_id FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_audit_6'),
+  'f5100000-0000-4000-8000-000000000001'::uuid,
+  'Provider reconciliation audit binds to the verified operator'
+);
+SELECT throws_ok(
+  $ UPDATE public.seller_payout_operator_audit SET note='Tampered provider reconciliation audit evidence' WHERE provider_reference='cp_tr_operator_audit_6' $,
+  'P0001',
+  'Seller payout operator audit is append-only',
+  'Provider reconciliation audit cannot be rewritten'
+);
+
+SELECT is(
+  (public.record_paystack_transfer_with_operator_audit(
+    'cp_tr_operator_mismatch_7','needs_attention',11000,'NGN','RCP_payoutfixture2',
+    'TRF_mismatch7','51007','Provider amount differs from approved amount',
+    'f5100000-0000-4000-8000-000000000001','provider_mismatch_reviewed',200,'pending',
+    'Provider amount did not match the approved payout; retained for manual review.'
+  )->'result'->>'status'),
+  'needs_attention',
+  'Provider mismatch is recorded without marking the payout successful'
+);
+SELECT is(
+  (SELECT action FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_mismatch_7'),
+  'provider_mismatch_reviewed',
+  'Provider mismatch receives a distinct audited operator action'
+);
+SELECT is(
+  (SELECT status FROM public.seller_payout_transfers WHERE reference='cp_tr_operator_mismatch_7'),
+  'needs_attention',
+  'Provider mismatch remains in the manual attention queue'
+);
+SELECT is(
+  (SELECT payout_status FROM public.transactions WHERE id='f5300000-0000-4000-8000-000000000007'),
+  'needs_attention',
+  'Provider mismatch cannot mark the transaction payout paid'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.seller_payout_operator_audit
+    WHERE provider_reference='cp_tr_operator_mismatch_7' AND provider_http_status=200),
+  1,
+  'Provider mismatch and HTTP evidence are retained in the immutable audit'
+);
 
 SELECT * FROM finish();
 ROLLBACK;

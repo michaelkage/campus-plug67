@@ -347,8 +347,8 @@ SELECT is(
     'f5100000-0000-4000-8000-000000000001','provider_status_reconciled',200,'pending',
     'Checked provider transfer status and matched the approved payout reference.'
   )->'result'->>'status'),
-  'pending',
-  'Operator reconciliation records the verified provider pending status'
+  'needs_attention',
+  'Verified non-terminal pending status is audited without clearing the payout attention quarantine'
 );
 SELECT is(
   (SELECT count(*)::integer FROM public.seller_payout_operator_audit

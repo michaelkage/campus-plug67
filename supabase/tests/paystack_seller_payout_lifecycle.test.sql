@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(71);
+SELECT plan(73);
 
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -388,7 +388,8 @@ SELECT is(
     'cp_tr_operator_mismatch_7','needs_attention',11000,'NGN','RCP_payoutfixture2',
     'TRF_mismatch7','51007','Provider amount differs from approved amount',
     'f5100000-0000-4000-8000-000000000001','provider_mismatch_reviewed',200,'pending',
-    'Provider amount did not match the approved payout; retained for manual review.'
+    'Provider amount did not match the approved payout; retained for manual review.',
+    10999,'USD'
   )->'result'->>'status'),
   'needs_attention',
   'Provider mismatch is recorded without marking the payout successful'
@@ -397,6 +398,16 @@ SELECT is(
   (SELECT action FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_mismatch_7'),
   'provider_mismatch_reviewed',
   'Provider mismatch receives a distinct audited operator action'
+);
+SELECT is(
+  (SELECT provider_amount_kobo FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_mismatch_7'),
+  10999::bigint,
+  'Mismatch audit retains the actual provider amount separately from the approved amount'
+);
+SELECT is(
+  (SELECT provider_currency FROM public.seller_payout_operator_audit WHERE provider_reference='cp_tr_operator_mismatch_7'),
+  'USD',
+  'Mismatch audit retains the actual provider currency separately from the approved currency'
 );
 SELECT is(
   (SELECT status FROM public.seller_payout_transfers WHERE reference='cp_tr_operator_mismatch_7'),

@@ -75,7 +75,7 @@ for (const required of [
   'Trial balance integrity',
   'Payouts requiring attention',
   'Stale payout attempts',
-  'Manual payout recovery audit',
+  'Payout operator audit history',
   'Append-only operator decisions',
   'resolve-paystack-payout-attention',
   'confirm_not_created:providerNotFound&&confirmNotCreated',

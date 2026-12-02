@@ -62,7 +62,7 @@ function payoutPresentation(tx: TransactionLifecycleInput) {
       return {
         status,
         title: 'Campus Wallet credited',
-        description: "The seller's Campus Wallet was credited with PlugCredit. No bank transfer was made.",
+        description: "The seller's Campus Wallet was credited with PlugCredit. No external bank payout occurred.",
         settled: true,
       }
     }

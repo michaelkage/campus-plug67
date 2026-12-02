@@ -9,7 +9,7 @@ import TransactionTimeline from '@/components/admin/TransactionTimeline'
 const tabs=[['overview','Overview',LayoutDashboard],['transactions','Transactions',CreditCard],['rentals','Rental disputes',PackageCheck],['payments','Payments',WalletCards],['financial-ops','Financial ops',Banknote],['security','Security',Shield],['operations','Operations',Activity]]
 
 export default function AdminConsole(){
-  const { user }=useAuth(); const [tab,setTab]=useState('overview'); const [transactionId,setTransactionId]=useState(''); const [rentalShares,setRentalShares]=useState({}); const [rentalCustody,setRentalCustody]=useState({}); const [recoveryReference,setRecoveryReference]=useState(''); const [recoveryNote,setRecoveryNote]=useState(''); const [confirmNotCreated,setConfirmNotCreated]=useState(false); const [recoveryBusy,setRecoveryBusy]=useState(false)
+  const { user }=useAuth(); const [tab,setTab]=useState('overview'); const [transactionId,setTransactionId]=useState(''); const [rentalShares,setRentalShares]=useState({}); const [rentalCustody,setRentalCustody]=useState({}); const [recoveryReference,setRecoveryReference]=useState(''); const [recoveryNote,setRecoveryNote]=useState(''); const [confirmNotCreated,setConfirmNotCreated]=useState(false); const [providerNotFound,setProviderNotFound]=useState(false); const [recoveryBusy,setRecoveryBusy]=useState(false)
   const isAdmin=['admin','platform_admin'].includes(String(user?.app_metadata?.role ?? ''))
   const {data:snapshot,isLoading,isError,refetch}=useQuery({
     queryKey:['admin-console-snapshot'], enabled:isAdmin,
@@ -41,11 +41,22 @@ export default function AdminConsole(){
   const recoverPayoutAttention=async()=>{
     if(!recoveryReference){toast.error('Select a payout attempt first');return}
     if(recoveryNote.trim().length<20||recoveryNote.trim().length>500){toast.error('Operator note must be 20-500 characters');return}
-    if(!confirmNotCreated){toast.error('Confirm the Paystack dashboard check before proceeding');return}
+    if(providerNotFound&&!confirmNotCreated){toast.error('Confirm the matching Paystack dashboard check before recovery');return}
     setRecoveryBusy(true)
     try{
-      const {data,error}=await supabase.functions.invoke('resolve-paystack-payout-attention',{body:{reference:recoveryReference,note:recoveryNote.trim(),confirm_not_created:true}})
-      if(error)throw error
+      const {data,error}=await supabase.functions.invoke('resolve-paystack-payout-attention',{body:{reference:recoveryReference,note:recoveryNote.trim(),confirm_not_created:providerNotFound&&confirmNotCreated}})
+      if(error){
+        const response=error.context
+        let details=null
+        if(response&&typeof response.clone==='function'){try{details=await response.clone().json()}catch{}}
+        if(response?.status===409&&typeof details?.error==='string'&&details.error.includes('Paystack returned no transfer')){
+          setProviderNotFound(true)
+          setConfirmNotCreated(false)
+          toast.error('Paystack returned 404. Check the matching dashboard and environment, then confirm below before recovery.')
+          return
+        }
+        throw new Error(details?.error||error.message)
+      }
       if(!data?.success)throw new Error(data?.error||'Payout verification could not be completed')
       if(data.resolution==='provider_verified')toast.success('Paystack status verified and recorded.')
       else if(data.resolution==='manual_review')toast.error('Provider details did not match the approved payout. The attempt remains in manual review.')
@@ -53,6 +64,7 @@ export default function AdminConsole(){
       else toast.success('Provider response recorded. Refresh the queue to review its current state.')
       setRecoveryNote('')
       setConfirmNotCreated(false)
+      setProviderNotFound(false)
       await refetchFinancialOps()
     }catch(error){toast.error(error instanceof Error?error.message:'Could not verify payout attempt')}
     finally{setRecoveryBusy(false)}
@@ -103,9 +115,9 @@ export default function AdminConsole(){
           <OpsQueue title="Stale payout attempts" description="Processing or pending bank transfers with no update for more than 15 minutes." rows={financialOps?.stale_payouts||[]} kind="stale-payout" onInspect={id=>{setTransactionId(id);setTab('transactions')}}/>
         </div>
         <section className="surface space-y-4 p-5">
-          <div><h3 className="font-black">Audited payout verification and recovery</h3><p className="mt-1 text-xs text-[var(--md-on-surface)]/50">This sends the selected attempt to the authenticated operator Edge Function. Campus Plug verifies the exact Paystack reference, amount, NGN currency and recipient before recording provider state. A not-created recovery additionally requires your dashboard attestation and server-side eligibility checks.</p></div>
+          <div><h3 className="font-black">Audited payout verification and recovery</h3><p className="mt-1 text-xs text-[var(--md-on-surface)]/50">This sends the selected attempt to the authenticated operator Edge Function. Campus Plug first verifies the exact Paystack reference, amount, NGN currency and recipient. If Paystack returns 404, the form asks you to check the matching dashboard/environment and attest that no transfer exists before the server can consider recovery.</p></div>
           <label className="block space-y-1 text-xs font-semibold" htmlFor="payout-recovery-reference">Payout attempt requiring attention
-            <select id="payout-recovery-reference" className="input w-full" value={recoveryReference} onChange={event=>setRecoveryReference(event.target.value)}>
+            <select id="payout-recovery-reference" className="input w-full" value={recoveryReference} onChange={event=>{setRecoveryReference(event.target.value);setProviderNotFound(false);setConfirmNotCreated(false)}}>
               <option value="">Select a needs-attention payout</option>
               {(financialOps?.payout_attention||[]).filter(row=>row.status==='needs_attention').map(row=><option key={row.transfer_id||row.reference} value={row.reference}>{row.reference} · {formatKobo(row.amount_kobo)}</option>)}
             </select>
@@ -114,12 +126,12 @@ export default function AdminConsole(){
             <textarea id="payout-recovery-note" className="input min-h-24 w-full" minLength={20} maxLength={500} value={recoveryNote} onChange={event=>setRecoveryNote(event.target.value)} placeholder="Record what you checked in Paystack, the environment, and why this attempt needs reconciliation." aria-describedby="payout-recovery-note-help"/>
           </label>
           <p id="payout-recovery-note-help" className="text-[11px] text-[var(--md-on-surface)]/45">This note is retained with the operator identity and provider verification result.</p>
-          <label className="flex items-start gap-3 rounded-md border border-[var(--md-outline-variant)] p-3 text-xs leading-5">
+          {providerNotFound&&<label className="flex items-start gap-3 rounded-md border border-[var(--md-outline-variant)] p-3 text-xs leading-5">
             <input type="checkbox" className="mt-1" checked={confirmNotCreated} onChange={event=>setConfirmNotCreated(event.target.checked)}/>
             <span>I checked the matching Paystack dashboard in the correct environment and confirmed that no transfer exists for this exact reference. I understand Campus Plug will still require a Paystack 404, a 30-minute minimum age, no provider transfer identifiers, and server-side refund/dispute/payout checks.</span>
-          </label>
-          <button type="button" className="btn-primary" disabled={recoveryBusy||!recoveryReference||recoveryNote.trim().length<20||recoveryNote.trim().length>500||!confirmNotCreated} onClick={()=>void recoverPayoutAttention()}>
-            {recoveryBusy?'Verifying with Paystack…':'Verify provider status and submit audited recovery'}
+          </label>}
+          <button type="button" className="btn-primary" disabled={recoveryBusy||!recoveryReference||recoveryNote.trim().length<20||recoveryNote.trim().length>500||(providerNotFound&&!confirmNotCreated)} onClick={()=>void recoverPayoutAttention()}>
+            {recoveryBusy?'Verifying with Paystack…':providerNotFound?'Confirm no transfer and submit audited recovery':'Verify provider status'}
           </button>
           <p className="text-[11px] text-[var(--md-on-surface)]/45">No balance, escrow or payout status is written by this page. The Edge Function verifies the signed-in platform-admin session and performs the guarded server-side transition.</p>
         </section>

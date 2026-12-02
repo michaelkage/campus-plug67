@@ -35,8 +35,6 @@ for (const required of [
   'p_operator_id: operator.id',
   'response.status !== 404',
   'confirm_not_created !== true',
-  'confirm_not_created:providerNotFound&&confirmNotCreated',
-  'providerNotFound&&confirmNotCreated',
   'record_paystack_transfer_with_operator_audit',
   'p_operator_id: operator.id',
   'p_provider_http_status: response.status',

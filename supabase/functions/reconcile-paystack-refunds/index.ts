@@ -145,14 +145,23 @@ Deno.serve(async (req: Request) => {
       // Always rotate inspected rows, including not-yet-visible refunds,
       // mismatches, and RPC failures. A continue inside try still executes
       // this finally block, preventing a permanently pinned first batch.
-      const { error: cursorError } = await admin
-        .from("transactions")
-        .update({ refund_last_reconciled_at: new Date().toISOString() })
-        .eq("id", tx.id);
-      if (cursorError) {
-        console.error("Could not advance refund reconciliation cursor", {
+      try {
+        const { error: cursorError } = await admin
+          .from("transactions")
+          .update({ refund_last_reconciled_at: new Date().toISOString() })
+          .eq("id", tx.id);
+        if (cursorError) {
+          console.error("Could not advance refund reconciliation cursor", {
+            transaction_id: tx.id,
+            message: cursorError.message,
+          });
+        }
+      } catch (cursorError) {
+        // A cursor write failure must not prevent the remaining batch from
+        // being inspected. The next scheduled invocation can retry this row.
+        console.error("Refund reconciliation cursor update threw", {
           transaction_id: tx.id,
-          message: cursorError.message,
+          message: cursorError instanceof Error ? cursorError.message : String(cursorError),
         });
       }
     }

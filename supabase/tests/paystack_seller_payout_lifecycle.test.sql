@@ -8,6 +8,9 @@ INSERT INTO auth.users (
   ('f5100000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'payout-buyer@test.invalid', '', now(), '{}'::jsonb, '{"full_name":"Payout Buyer"}'::jsonb, now(), now()),
   ('f5100000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'payout-seller@test.invalid', '', now(), '{}'::jsonb, '{"full_name":"Payout Seller"}'::jsonb, now(), now());
 
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+
 INSERT INTO public.listings (id, seller_id, title, category, price, status, university)
 VALUES (
   'f5200000-0000-4000-8000-000000000001',

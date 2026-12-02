@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
   if (txError || !tx) return jsonResponse({ error: "Transaction not found" }, 404, {}, req);
   const retryingCancelledRefund = tx.status === "cancelled" &&
     ["failed","pending","processing","needs-attention","processed"].includes(tx.refund_status ?? "");
-  if (!["locked","meetup_initiated","release_requested","disputed"].includes(tx.status) && !retryingCancelledRefund) {
+  if (!["locked","meetup_initiated","release_requested","disputed","released","completed"].includes(tx.status) && !retryingCancelledRefund) {
     return jsonResponse({ error: "Transaction cannot be refunded from its current state" }, 400, {}, req);
   }
 

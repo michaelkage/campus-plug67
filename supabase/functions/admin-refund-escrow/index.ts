@@ -76,9 +76,20 @@ Deno.serve(async (req: Request) => {
     .select("id,listing_id,buyer_id,seller_id,amount,status,payment_method,paystack_ref,refund_status,paystack_refund_id")
     .eq("id", transactionId).single();
   if (txError || !tx) return jsonResponse({ error: "Transaction not found" }, 404, {}, req);
+  // Post-release refunds are deliberately blocked until the platform has an
+  // atomic seller payout reversal/debt-recovery and journal-compensation flow.
+  // Calling Paystack first and discovering that process_escrow_action rejects
+  // the transition would refund the buyer while leaving the seller paid.
+  if (tx.status === "released" || tx.status === "completed") {
+    return jsonResponse({
+      error: "Post-release refunds are disabled until seller payout reversal and financial journal compensation are supported",
+      code: "POST_RELEASE_REFUND_UNSUPPORTED",
+    }, 409, {}, req);
+  }
+
   const retryingCancelledRefund = tx.status === "cancelled" &&
     ["failed","pending","processing","needs-attention","processed"].includes(tx.refund_status ?? "");
-  if (!["locked","meetup_initiated","release_requested","disputed","released","completed"].includes(tx.status) && !retryingCancelledRefund) {
+  if (!["locked","meetup_initiated","release_requested","disputed"].includes(tx.status) && !retryingCancelledRefund) {
     return jsonResponse({ error: "Transaction cannot be refunded from its current state" }, 400, {}, req);
   }
 

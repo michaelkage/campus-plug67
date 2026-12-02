@@ -8,6 +8,9 @@ INSERT INTO auth.users (
   ('f4100000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'refund-buyer@test.invalid', '', now(), '{}'::jsonb, '{"full_name":"Refund Buyer"}'::jsonb, now(), now()),
   ('f4100000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'refund-seller@test.invalid', '', now(), '{}'::jsonb, '{"full_name":"Refund Seller"}'::jsonb, now(), now());
 
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
+
 INSERT INTO public.listings (id, seller_id, title, category, price, status, university)
 VALUES
   ('f4200000-0000-4000-8000-000000000001', 'f4100000-0000-4000-8000-000000000002', 'Refund fixture one', 'Other', 10000, 'reserved', 'University of Lagos'),

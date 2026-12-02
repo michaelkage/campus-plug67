@@ -58,6 +58,14 @@ export function canOpenTransactionDispute(
 function payoutPresentation(tx: TransactionLifecycleInput) {
   const status = tx.payout_status ?? 'not_applicable'
   if (status === 'paid') {
+    if (tx.payment_method === 'campus_wallet') {
+      return {
+        status,
+        title: 'Campus Wallet credited',
+        description: "The seller's Campus Wallet was credited with PlugCredit. No bank transfer was made.",
+        settled: true,
+      }
+    }
     return { status, title: 'Bank transfer successful', description: 'Paystack marked the bank transfer successful. The recipient bank may take additional time to post the funds.', settled: true }
   }
   if (status === 'failed') {

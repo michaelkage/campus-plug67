@@ -5,7 +5,9 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
-const migration = read('supabase/migrations/20261126140000_admin_financial_operations_snapshot.sql')
+const migration = read('supabase/migrations/20261202162000_expose_provider_mismatch_audit.sql')
+const baseMigration = read('supabase/migrations/20261126140000_admin_financial_operations_snapshot.sql')
+const auditMigration = read('supabase/migrations/20261202161000_audit_paystack_provider_mismatch_values.sql')
 const admin = read('src/pages/AdminConsole.jsx')
 const docs = read('docs/admin-financial-operations.md')
 const databaseTest = read('supabase/tests/admin_financial_operations.test.sql')
@@ -20,7 +22,7 @@ for (const required of [
   "'paystack-escrow-funded:' || t.id::text",
   "'paystack-escrow-released:' || t.id::text",
   "'paystack-escrow-refunded:' || t.id::text",
-  "'plug-credit-ledger:' || f.reference_id::text",
+  "'financial-ledger:' || f.id::text",
   'public.financial_journal_trial_balance',
   'journal_balance_imbalances',
   'payout_attention',
@@ -32,6 +34,8 @@ for (const required of [
   "'paystack-payout:' || p.reference || ':reversed'",
   'public.seller_payout_operator_audit',
   'provider_http_status',
+  'provider_amount_kobo',
+  'provider_currency',
   'last_reconciled_at',
   'lease_expires_at',
   'refund_attention',
@@ -43,20 +47,24 @@ for (const required of [
 ]) assert.ok(migration.includes(required), `Financial operations migration missing: ${required}`)
 
 assert.equal(
-  (migration.match(/paystack_payout_reversal_success_not_posted/g) || []).length,
+  (baseMigration.match(/paystack_payout_reversal_success_not_posted/g) || []).length,
   1,
   'Reversed payout success-posting exceptions must not be duplicated',
 )
 assert.match(
-  migration,
+  baseMigration,
   /GREATEST\(p\.updated_at, COALESCE\(p\.last_reconciled_at,p\.created_at\)\) <= now\(\) - interval '15 minutes'[\s\S]*?p\.lease_expires_at IS NULL OR p\.lease_expires_at <= now\(\)/,
   'Stale payout detection must respect the last reconciliation time and active lease',
 )
 assert.match(
-  migration,
+  baseMigration,
   /seller_payout_transfers_attention_idx[\s\S]*?'reversed'/,
   'Reversed payouts must be included in the attention index',
 )
+
+assert.ok(auditMigration.includes('p_provider_amount bigint'), 'Provider mismatch audit accepts actual provider amount')
+assert.ok(auditMigration.includes('p_provider_currency text'), 'Provider mismatch audit accepts actual provider currency')
+assert.ok(auditMigration.includes('provider_amount_kobo,provider_currency'), 'Provider mismatch values are stored separately')
 
 const functionBody = migration.slice(
   migration.indexOf('CREATE OR REPLACE FUNCTION public.get_admin_financial_operations_snapshot'),
@@ -76,6 +84,8 @@ for (const required of [
   'Payouts requiring attention',
   'Stale payout attempts',
   'Payout operator audit history',
+  'provider_amount_kobo',
+  'provider_currency',
   'Append-only operator decisions',
   'resolve-paystack-payout-attention',
   'confirm_not_created:providerNotFound&&confirmNotCreated',

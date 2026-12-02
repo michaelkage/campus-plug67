@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, fix/offline-handoff-expiry-integrity, feat/m17-audited-payout-recovery-rebased]
+    branches: [main, feat/blueprint-milestone-16-design-accessibility, fix/m16-accessibility-form-and-dialog-audit, fix/offline-handoff-expiry-integrity, feat/m17-audited-payout-recovery-rebased]
 
 permissions:
   contents: read

@@ -269,7 +269,8 @@ BEGIN
       FROM (
         SELECT a.id, a.transfer_id, a.transaction_id, a.operator_id,
                a.action, a.provider_reference, a.provider_http_status,
-               a.note, a.created_at
+               a.provider_status, a.provider_transfer_code, a.provider_transfer_id,
+               a.amount_kobo, a.currency, a.note, a.created_at
         FROM public.seller_payout_operator_audit a
         ORDER BY a.created_at DESC
         LIMIT v_limit

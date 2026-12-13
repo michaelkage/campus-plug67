@@ -108,7 +108,8 @@ GRANT EXECUTE ON FUNCTION public.claim_paystack_refund(uuid) TO service_role;
 -- cancels after a persisted Paystack refund claim and repeats all payout guards
 -- under the transaction row lock.
 CREATE OR REPLACE FUNCTION public.finalize_post_release_paystack_refund(
-  p_transaction_id uuid
+  p_transaction_id uuid,
+  p_operator_id uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -120,6 +121,9 @@ DECLARE
 BEGIN
   IF COALESCE(auth.jwt() ->> 'role','') <> 'service_role' THEN
     RAISE EXCEPTION 'Service role required';
+  END IF;
+  IF p_operator_id IS NULL THEN
+    RAISE EXCEPTION 'Verified operator identity is required';
   END IF;
 
   SELECT * INTO v_tx
@@ -188,7 +192,7 @@ BEGIN
 
   INSERT INTO public.audit_logs(user_id,entity_type,entity_id,action,metadata)
   VALUES (
-    v_tx.seller_id,
+    p_operator_id,
     'transaction',
     v_tx.id,
     'post_release_paystack_refund_finalized',
@@ -211,12 +215,12 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.finalize_post_release_paystack_refund(uuid)
+REVOKE ALL ON FUNCTION public.finalize_post_release_paystack_refund(uuid,uuid)
   FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.finalize_post_release_paystack_refund(uuid)
+GRANT EXECUTE ON FUNCTION public.finalize_post_release_paystack_refund(uuid,uuid)
   TO service_role;
 
 COMMENT ON FUNCTION public.claim_paystack_refund(uuid) IS
   'Claims Paystack refunds atomically with payout processing; post-release claims require no successful or ambiguous seller payout.';
-COMMENT ON FUNCTION public.finalize_post_release_paystack_refund(uuid) IS
+COMMENT ON FUNCTION public.finalize_post_release_paystack_refund(uuid,uuid) IS
   'Cancels a released Paystack escrow only after a persisted refund request and while seller payout is unpaid or conclusively reversed.';

@@ -144,7 +144,8 @@ SELECT is(
   'Post-release refund can be claimed before seller payout starts'
 );
 SELECT ok(
-  (SELECT refund_request_reference ~ '^cp_rf_[A-Fa-f0-9]{32}
+  (SELECT refund_request_reference ~ '^cp_rf_[A-Fa-f0-9]{32}$'
+     AND refund_status='processing'
      FROM public.transactions WHERE id='f4300000-0000-4000-8000-000000000005'),
   'Post-release refund claim persists one provider idempotency reference'
 );

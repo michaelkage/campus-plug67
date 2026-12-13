@@ -32,7 +32,7 @@ for (const invariant of [
   "v_tx.refund_status = 'processed'",
   'REVOKE ALL ON FUNCTION public.claim_paystack_refund(uuid) FROM PUBLIC, anon, authenticated',
   'GRANT EXECUTE ON FUNCTION public.claim_paystack_refund(uuid) TO service_role',
-  'GRANT EXECUTE ON FUNCTION public.finalize_post_release_paystack_refund(uuid)',
+  'GRANT EXECUTE ON FUNCTION public.finalize_post_release_paystack_refund(uuid,uuid)',
 ]) {
   if (!postReleaseRefundMigration.includes(invariant)) {
     throw new Error(`Safe post-release refund migration missing invariant: ${invariant}`);
@@ -67,6 +67,7 @@ for (const invariant of [
   'POST_RELEASE_WALLET_REFUND_UNSUPPORTED',
   'admin.rpc("claim_paystack_refund"',
   'admin.rpc("finalize_post_release_paystack_refund"',
+  'p_operator_id: user.id',
 ]) {
   if (!refundEndpoint.includes(invariant)) {
     throw new Error(`Admin refund endpoint missing guarded post-release flow: ${invariant}`);

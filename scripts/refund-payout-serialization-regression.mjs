@@ -21,15 +21,21 @@ for (const invariant of [
   if (!databaseTest.includes(invariant)) throw new Error(`Refund/payout SQL coverage missing invariant: ${invariant}`);
 }
 
-const postReleaseRefundMigration = fs.readFileSync('supabase/migrations/20261202163000_block_unsafe_post_release_paystack_refunds.sql','utf8');
+const postReleaseRefundMigration = fs.readFileSync('supabase/migrations/20261213120000_enable_safe_post_release_paystack_refunds.sql','utf8');
 for (const invariant of [
-  "v_tx.status NOT IN ('locked','meetup_initiated','release_requested','disputed')",
-  'Post-release refunds are disabled until seller payout reversal and journal compensation are supported',
+  "v_tx.status IN ('released','completed')",
+  "payout.status IN ('processing','pending','needs_attention','success')",
+  "v_tx.payout_status IS DISTINCT FROM 'approved_for_settlement'",
+  "v_tx.payout_status IS DISTINCT FROM 'failed'",
+  'FOR UPDATE',
+  'finalize_post_release_paystack_refund',
+  "v_tx.refund_status = 'processed'",
   'REVOKE ALL ON FUNCTION public.claim_paystack_refund(uuid) FROM PUBLIC, anon, authenticated',
   'GRANT EXECUTE ON FUNCTION public.claim_paystack_refund(uuid) TO service_role',
+  'GRANT EXECUTE ON FUNCTION public.finalize_post_release_paystack_refund(uuid)',
 ]) {
   if (!postReleaseRefundMigration.includes(invariant)) {
-    throw new Error(`Unsafe post-release refund guard missing invariant: ${invariant}`);
+    throw new Error(`Safe post-release refund migration missing invariant: ${invariant}`);
   }
 }
 const cursorMigration = fs.readFileSync('supabase/migrations/20261202160000_add_refund_reconciliation_cursor.sql','utf8');
@@ -56,21 +62,30 @@ if (cursorUpdate < 0 || finallyBlock.indexOf('    }\n  }\n\n  return jsonRespons
 
 
 const refundEndpoint = fs.readFileSync('supabase/functions/admin-refund-escrow/index.ts','utf8');
-if (!refundEndpoint.includes('tx.status === "released" || tx.status === "completed"') ||
-    !refundEndpoint.includes('POST_RELEASE_REFUND_UNSUPPORTED') ||
-    !refundEndpoint.includes('["locked","meetup_initiated","release_requested","disputed"]')) {
-  throw new Error('Admin refund endpoint must block unsupported post-release refunds before calling Paystack');
+for (const invariant of [
+  'const postReleaseRefund = tx.status === "released" || tx.status === "completed"',
+  'POST_RELEASE_WALLET_REFUND_UNSUPPORTED',
+  'admin.rpc("claim_paystack_refund"',
+  'admin.rpc("finalize_post_release_paystack_refund"',
+]) {
+  if (!refundEndpoint.includes(invariant)) {
+    throw new Error(`Admin refund endpoint missing guarded post-release flow: ${invariant}`);
+  }
 }
-const postReleaseGuardIndex = refundEndpoint.indexOf('if (tx.status === "released" || tx.status === "completed")');
+const postReleaseEligibilityIndex = refundEndpoint.indexOf('const postReleaseRefund');
 const refundClaimIndex = refundEndpoint.indexOf('admin.rpc("claim_paystack_refund"');
 const refundProviderCallIndex = refundEndpoint.indexOf('paystackRequest<PaystackRefund>(secret, "/refund"');
-if (postReleaseGuardIndex < 0 || refundClaimIndex < postReleaseGuardIndex ||
-    refundProviderCallIndex < postReleaseGuardIndex) {
-  throw new Error('Post-release guard must execute before both refund claim and Paystack provider request');
+const postReleaseFinalizeIndex = refundEndpoint.indexOf('admin.rpc("finalize_post_release_paystack_refund"');
+if (postReleaseEligibilityIndex < 0 || refundClaimIndex < postReleaseEligibilityIndex ||
+    refundProviderCallIndex < refundClaimIndex || postReleaseFinalizeIndex < 0) {
+  throw new Error('Post-release refund eligibility, claim, provider request and finalization must remain ordered');
 }
 for (const invariant of [
-  'Post-release refund cannot create a provider refund before seller payout reversal is supported',
-  'Blocked post-release refund leaves provider and local refund state untouched',
+  'A paid seller payout cannot be refunded until its provider transfer is reversed',
+  'Post-release refund can be claimed before seller payout starts',
+  'Inventory is restored only after the post-release refund is confirmed',
+  'Confirmed post-release refund posts its idempotent financial journal event',
+  'SELECT plan(38)',
 ]) {
   if (!databaseTest.includes(invariant)) {
     throw new Error(`Post-release refund SQL coverage missing invariant: ${invariant}`);

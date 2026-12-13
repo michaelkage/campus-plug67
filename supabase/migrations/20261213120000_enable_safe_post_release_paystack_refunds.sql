@@ -143,6 +143,7 @@ BEGIN
   IF v_tx.status NOT IN ('released','completed')
      OR COALESCE(v_tx.payment_method,'paystack') = 'campus_wallet'
      OR v_tx.payment_verified IS DISTINCT FROM true
+     OR v_tx.refund_status IS NULL
      OR v_tx.refund_status NOT IN ('pending','processing','needs-attention','processed')
      OR (v_tx.payout_status IS DISTINCT FROM 'approved_for_settlement'
          AND v_tx.payout_status IS DISTINCT FROM 'failed')

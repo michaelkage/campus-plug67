@@ -223,6 +223,7 @@ Deno.serve(async (req: Request) => {
   const { data, error } = postReleaseRefund
     ? await admin.rpc("finalize_post_release_paystack_refund", {
       p_transaction_id: tx.id,
+      p_operator_id: user.id,
     })
     : await admin.rpc("process_escrow_action", {
       p_transaction_id: tx.id,

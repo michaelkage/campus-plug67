@@ -54,7 +54,8 @@ BEGIN
     -- ambiguous or successful. A success must first be authoritatively
     -- reversed; failed/reversed attempts are safe because the funds returned
     -- to Paystack clearing and the journal restored the seller payable.
-    IF v_tx.payout_status NOT IN ('approved_for_settlement','failed')
+    IF v_tx.payout_status IS DISTINCT FROM 'approved_for_settlement'
+       AND v_tx.payout_status IS DISTINCT FROM 'failed'
        OR EXISTS (
          SELECT 1
            FROM public.seller_payout_transfers AS payout
@@ -143,7 +144,8 @@ BEGIN
      OR COALESCE(v_tx.payment_method,'paystack') = 'campus_wallet'
      OR v_tx.payment_verified IS DISTINCT FROM true
      OR v_tx.refund_status NOT IN ('pending','processing','needs-attention','processed')
-     OR v_tx.payout_status NOT IN ('approved_for_settlement','failed')
+     OR (v_tx.payout_status IS DISTINCT FROM 'approved_for_settlement'
+         AND v_tx.payout_status IS DISTINCT FROM 'failed')
      OR EXISTS (
        SELECT 1
          FROM public.seller_payout_transfers AS payout

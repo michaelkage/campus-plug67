@@ -155,7 +155,7 @@ SELECT is(
   'Provider pending state is recorded before post-release escrow cancellation'
 );
 SELECT is(
-  (public.finalize_post_release_paystack_refund('f4300000-0000-4000-8000-000000000005')->>'status'),
+  (public.finalize_post_release_paystack_refund('f4300000-0000-4000-8000-000000000005','f4100000-0000-4000-8000-000000000001')->>'status'),
   'cancelled',
   'Eligible post-release refund uses the dedicated guarded finalizer'
 );

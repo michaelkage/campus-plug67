@@ -176,6 +176,7 @@ BEGIN
          updated_at = clock_timestamp()
    WHERE listing.id = v_tx.listing_id
      AND listing.status IN ('reserved','sold')
+     AND v_tx.refund_status = 'processed'
      AND NOT EXISTS (
        SELECT 1
          FROM public.transactions AS other

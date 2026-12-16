@@ -64,6 +64,8 @@ if (cursorUpdate < 0 || finallyBlock.indexOf('    }\n  }\n\n  return jsonRespons
 const refundEndpoint = fs.readFileSync('supabase/functions/admin-refund-escrow/index.ts','utf8');
 for (const invariant of [
   'const postReleaseRefund = tx.status === "released" || tx.status === "completed"',
+  'const usePostReleaseFinalizer = postReleaseRefund || retryingCancelledRefund',
+  'const { data, error } = usePostReleaseFinalizer',
   'POST_RELEASE_WALLET_REFUND_UNSUPPORTED',
   'admin.rpc("claim_paystack_refund"',
   'admin.rpc("finalize_post_release_paystack_refund"',

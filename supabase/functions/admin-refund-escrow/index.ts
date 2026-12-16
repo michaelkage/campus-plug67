@@ -220,7 +220,11 @@ Deno.serve(async (req: Request) => {
     }, 502, {}, req);
   }
 
-  const { data, error } = postReleaseRefund
+  // A post-release refund is locally cancelled while Paystack may still be
+  // processing. Retries therefore arrive with status=cancelled; they must use
+  // the idempotent finalizer, never the pre-release escrow transition.
+  const usePostReleaseFinalizer = postReleaseRefund || retryingCancelledRefund;
+  const { data, error } = usePostReleaseFinalizer
     ? await admin.rpc("finalize_post_release_paystack_refund", {
       p_transaction_id: tx.id,
       p_operator_id: user.id,

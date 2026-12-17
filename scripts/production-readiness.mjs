@@ -96,7 +96,7 @@ for (const marker of [
   'Storage objects',
   'custom database roles',
   'measured RPO',
-  'actual backup restore performed: **NO',
+  'Actual backup restore performed: **NO',
 ]) {
   if (!drill.includes(marker)) fail(`Production readiness: backup restore runbook missing required safety/verification marker: ${marker}`);
 }

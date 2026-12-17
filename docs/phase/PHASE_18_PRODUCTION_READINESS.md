@@ -19,11 +19,11 @@ Production workflows reference secrets rather than hard-coded credentials. Requi
 
 Actual secret values are intentionally not stored in the repository and cannot be verified from source code alone.
 
-## 6. Two-user authorization tests — RUNTIME PENDING
-The repository contains automated security regression coverage, but a true authenticated two-user staging test requires live test accounts and a staging/production Supabase environment. No credentials or fake results are introduced into CI to manufacture a pass.
+## 6. Two-user authorization tests — LOCAL CI COVERAGE; LIVE STAGING PENDING
+The repository has a local pgTAP regression that switches between two authenticated JWT claim sets and verifies ledger row isolation, blocks forged ledger inserts, and denies access to private provider payment events. This is a database-policy regression, not proof of two independently issued user sessions. A live staging journey using two separately authenticated student accounts remains required.
 
-## 7. Backup/recovery verification — RUNTIME PENDING
-`RECOVERY_PLAN.md` and the Phase 2–17 implementation record document recovery architecture and operational requirements. A real restore drill must be performed against an actual Supabase backup/export in an isolated environment; source control alone cannot prove backup recoverability.
+## 7. Backup/recovery verification — RUNBOOK COMPLETE; RESTORE DRILL PENDING
+`docs/phase/BACKUP_RESTORE_DRILL.md` defines the isolated recovery procedure, safety boundary, database/Storage/Auth restoration checks, application acceptance criteria, evidence requirements, and pass/fail standard. The actual drill has **not** been run. It requires an authorized isolated Supabase destination and a real backup/PITR restore. A source-code or CI check cannot prove backup recoverability.
 
 ## 8. Fix findings — DONE FOR REPOSITORY-VERIFIABLE FINDINGS
 Phase 18 adds the production-readiness gate, migration uniqueness validation, explicit deployment/maintenance secret checks, Edge Function inventory validation, and protection against browser-exposed service-role variables.
@@ -39,8 +39,8 @@ Phase 18 changes are committed directly to `main`. The final workflow state is t
 Before declaring the system production-ready, complete these environment-only actions:
 
 - [ ] Confirm GitHub Actions secrets exist and are current.
-- [ ] Execute authenticated two-user authorization tests against staging.
-- [ ] Perform an isolated Supabase backup restoration drill.
+- [ ] Execute authenticated two-user authorization tests against staging using independently issued user sessions.
+- [ ] Perform and sign off the isolated Supabase backup restoration drill in `docs/phase/BACKUP_RESTORE_DRILL.md`.
 - [ ] Confirm scheduled maintenance can reach `maintenance-cleanup` with the service-role secret.
 - [ ] Confirm production Edge Function health checks after deployment.
 

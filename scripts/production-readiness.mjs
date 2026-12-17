@@ -15,6 +15,7 @@ for (const file of [
   '.github/workflows/maintenance.yml',
   '.github/workflows/deploy-supabase.yml',
   'docs/phase/RECOVERY_PLAN.md',
+  'docs/phase/BACKUP_RESTORE_DRILL.md',
 ]) {
   if (!exists(file)) fail(`Production readiness: required file missing: ${file}`);
 }
@@ -24,7 +25,7 @@ const migrationDir = path.join(root, 'supabase', 'migrations');
 const versions = new Map();
 for (const name of fs.readdirSync(migrationDir)) {
   if (!name.endsWith('.sql')) continue;
-  const match = name.match(/^(\d+)_/);
+  const match = name.match(/^(\\d+)_/);
   if (!match) fail(`Production readiness: migration has no numeric version prefix: ${name}`);
   const version = match[1];
   const previous = versions.get(version);
@@ -77,18 +78,27 @@ for (const fn of functions) {
 // 8. Config must explicitly identify service-to-service functions whose platform JWT verifier is disabled.
 const config = read('supabase/config.toml');
 for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
-  if (!config.includes(`[functions.${fn}]`) || !config.includes(`verify_jwt = false`)) {
+  if (!config.includes(`[functions.${fn}]`) || !config.includes('verify_jwt = false')) {
     fail(`Production readiness: function config missing explicit verify_jwt=false entry for ${fn}`);
   }
 }
 
-// 9. The recovery plan must not be mistaken for the current source of truth.
-// It is historical documentation, so Phase 18 records the current production state separately.
+// 9. Historical recovery documentation and the executable drill runbook must retain honest status markers.
 const recovery = read('docs/phase/RECOVERY_PLAN.md');
 if (!recovery.includes('Recovery Status')) fail('Production readiness: recovery document lost its status marker');
+const drill = read('docs/phase/BACKUP_RESTORE_DRILL.md');
+for (const marker of [
+  'Restore into a newly created, isolated Supabase project',
+  'Storage objects',
+  'custom database roles',
+  'measured RPO',
+  'actual backup restore performed: **NO',
+]) {
+  if (!drill.includes(marker)) fail(`Production readiness: backup restore runbook missing required safety/verification marker: ${marker}`);
+}
 
 // 10. Required production secrets cannot be inspected through the repository API.
 // The workflow itself is the authoritative runtime check; never invent secret values in source.
 if (!read('supabase/migrations/062_platform_integrity_ledger_observability.sql').includes('payment_events')) fail('Production readiness: platform integrity migration is incomplete');
-console.log(`Production readiness checks passed: ${versions.size} unique migrations, ${functions.length} Edge Functions, CI/deploy/maintenance gates present, platform integrity foundation present.`);
-console.log('Runtime-only checks remain: GitHub secret presence, real staging authorization tests, and backup restoration.');
+console.log(`Production readiness checks passed: ${versions.size} unique migrations, ${functions.length} Edge Functions, CI/deploy/maintenance gates and isolated backup restore runbook present, platform integrity foundation present.`);
+console.log('Runtime-only checks remain: GitHub secret presence, independent live staging authorization tests, and an actual isolated backup restoration drill.');

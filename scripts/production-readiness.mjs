@@ -34,7 +34,7 @@ for (const name of fs.readdirSync(migrationDir)) {
 
 // 3. The validation workflow must remain a real clean-room gate.
 const validation = read('.github/workflows/production-validation.yml');
-const pullRequestTrigger = validation.match(/^  pull_request:\s*\\n((?:    .*\\n)*)/m)?.[1] ?? '';
+const pullRequestTrigger = validation.split('  pull_request:')[1]?.split('\\n\\npermissions:')[0] ?? '';
 if (!pullRequestTrigger.includes('integration/m16-m17-financial-operations')) {
   fail('Production readiness: pull_request validation is not enabled for the integration branch');
 }

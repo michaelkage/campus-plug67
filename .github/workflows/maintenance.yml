@@ -14,8 +14,11 @@ concurrency:
 
 jobs:
   maintenance:
+    # Cleanup mutates retention and idempotency state. Manual dispatch must be
+    # restricted to the protected production branch just like scheduled runs.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - name: Run retention and idempotency cleanup
         env:
@@ -27,8 +30,9 @@ jobs:
           [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || { echo 'Missing GitHub Actions secret: SUPABASE_SERVICE_ROLE_KEY'; exit 1; }
 
           curl --fail-with-body --silent --show-error \
-            --retry 3 --retry-delay 3 --retry-all-errors --max-time 60 \
+            --retry 2 --retry-delay 3 --retry-all-errors --max-time 45 \
             -X POST \
             -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
             -H "Content-Type: application/json" \
             "${SUPABASE_URL}/functions/v1/maintenance-cleanup"

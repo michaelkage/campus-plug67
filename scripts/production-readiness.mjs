@@ -79,7 +79,7 @@ for (const fn of functions) {
 const config = read('supabase/config.toml');
 for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
   const sectionStart = config.indexOf(`[functions.${fn}]`);
-  const nextSection = sectionStart < 0 ? -1 : config.indexOf('\\n[functions.', sectionStart + 1);
+  const nextSection = sectionStart < 0 ? -1 : config.indexOf('\n[functions.', sectionStart + 1);
   const section = sectionStart < 0 ? '' : config.slice(sectionStart, nextSection < 0 ? undefined : nextSection);
   if (!section.includes('verify_jwt = false')) {
     fail(`Production readiness: function config missing explicit verify_jwt=false entry for ${fn}`);

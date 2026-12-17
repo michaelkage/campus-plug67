@@ -6,6 +6,24 @@ const fail = (message) => { throw new Error(message); };
 const exists = (file) => fs.existsSync(path.join(root, file));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
+const getTomlSection = (source, sectionName) => {
+  const lines = source.split(/\r?\n/);
+  const body = [];
+  let found = false;
+
+  for (const line of lines) {
+    const header = line.match(/^\s*\[([^\[\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      if (found) break;
+      found = header[1].trim() === sectionName;
+      continue;
+    }
+    if (found) body.push(line);
+  }
+
+  return found ? body.join('\n') : null;
+};
+
 // 1. Canonical repository inputs must exist.
 for (const file of [
   'package.json',
@@ -74,11 +92,17 @@ for (const fn of functions) {
   if (!exists(`supabase/functions/${fn}/index.ts`)) fail(`Production readiness: Edge Function ${fn} has no index.ts`);
 }
 
-// 8. Config must explicitly identify service-to-service functions whose platform JWT verifier is disabled.
+// 8. Each service-to-service function must explicitly disable the platform JWT
+// verifier in its own TOML section. A global search can incorrectly pass when
+// one function is configured correctly and another function is missing or true.
 const config = read('supabase/config.toml');
 for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
-  if (!config.includes(`[functions.${fn}]`) || !config.includes(`verify_jwt = false`)) {
-    fail(`Production readiness: function config missing explicit verify_jwt=false entry for ${fn}`);
+  const section = getTomlSection(config, `functions.${fn}`);
+  if (!section) fail(`Production readiness: function config section missing for ${fn}`);
+
+  const verifierSettings = [...section.matchAll(/^\s*verify_jwt\s*=\s*(true|false)\s*(?:#.*)?$/gm)];
+  if (verifierSettings.length !== 1 || verifierSettings[0][1] !== 'false') {
+    fail(`Production readiness: ${fn} must define verify_jwt = false exactly once in its own function section`);
   }
 }
 

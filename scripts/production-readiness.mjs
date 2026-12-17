@@ -25,7 +25,7 @@ const migrationDir = path.join(root, 'supabase', 'migrations');
 const versions = new Map();
 for (const name of fs.readdirSync(migrationDir)) {
   if (!name.endsWith('.sql')) continue;
-  const match = name.match(/^(\\d+)_/);
+  const match = name.match(/^(\d+)_/);
   if (!match) fail(`Production readiness: migration has no numeric version prefix: ${name}`);
   const version = match[1];
   const previous = versions.get(version);
@@ -78,7 +78,10 @@ for (const fn of functions) {
 // 8. Config must explicitly identify service-to-service functions whose platform JWT verifier is disabled.
 const config = read('supabase/config.toml');
 for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
-  if (!config.includes(`[functions.${fn}]`) || !config.includes('verify_jwt = false')) {
+  const sectionStart = config.indexOf(`[functions.${fn}]`);
+  const nextSection = sectionStart < 0 ? -1 : config.indexOf('\\n[functions.', sectionStart + 1);
+  const section = sectionStart < 0 ? '' : config.slice(sectionStart, nextSection < 0 ? undefined : nextSection);
+  if (!section.includes('verify_jwt = false')) {
     fail(`Production readiness: function config missing explicit verify_jwt=false entry for ${fn}`);
   }
 }

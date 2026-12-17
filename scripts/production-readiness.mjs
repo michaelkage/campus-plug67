@@ -42,6 +42,7 @@ for (const required of [
   'gitleaks/gitleaks-action@v2',
   'npm run typecheck',
   'npm run build',
+  'integration/m16-m17-financial-operations',
 ]) {
   if (!validation.includes(required)) fail(`Production readiness: validation workflow lost required gate: ${required}`);
 }

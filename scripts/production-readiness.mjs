@@ -47,15 +47,26 @@ for (const required of [
 
 // 4. Production deployment must not silently run without credential checks.
 const deploy = read('.github/workflows/deploy-supabase.yml');
-for (const secret of ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
+for (const secret of ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY']) {
   if (!deploy.includes(`secrets.${secret}`)) fail(`Production readiness: deploy workflow is missing secret reference: ${secret}`);
 }
+if (!deploy.includes('github.event.pull_request.merged == true')) {
+  fail('Production readiness: closed-but-unmerged pull requests must never deploy');
+}
 
-// 5. Maintenance must use the service-role key only through GitHub Actions secrets.
+// 5. Maintenance must be main-only, authenticated, bounded, and non-overlapping.
 const maintenance = read('.github/workflows/maintenance.yml');
-if (!maintenance.includes('secrets.SUPABASE_SERVICE_ROLE_KEY')) fail('Production readiness: maintenance service-role secret is not configured');
-if (!maintenance.includes('secrets.SUPABASE_URL')) fail('Production readiness: maintenance Supabase URL secret is not configured');
-if (!maintenance.includes('cancel-in-progress: false')) fail('Production readiness: maintenance concurrency must not cancel cleanup runs');
+for (const required of [
+  "if: github.ref == 'refs/heads/main'",
+  'secrets.SUPABASE_SERVICE_ROLE_KEY',
+  'secrets.SUPABASE_URL',
+  'cancel-in-progress: false',
+  'timeout-minutes: 5',
+  'Authorization: Bearer',
+  '--max-time 45',
+]) {
+  if (!maintenance.includes(required)) fail(`Production readiness: maintenance workflow missing safety control: ${required}`);
+}
 
 // 6. The service-role key must never be represented as a VITE/browser variable.
 const envExample = read('.env.example');
@@ -77,18 +88,20 @@ for (const fn of functions) {
 // 8. Config must explicitly identify service-to-service functions whose platform JWT verifier is disabled.
 const config = read('supabase/config.toml');
 for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
-  if (!config.includes(`[functions.${fn}]`) || !config.includes(`verify_jwt = false`)) {
+  if (!config.includes(`[functions.${fn}]`) || !config.includes('verify_jwt = false')) {
     fail(`Production readiness: function config missing explicit verify_jwt=false entry for ${fn}`);
   }
 }
 
-// 9. The recovery plan must not be mistaken for the current source of truth.
-// It is historical documentation, so Phase 18 records the current production state separately.
+// 9. Recovery documentation must clearly mark itself historical and defer release status to Phase 18.
 const recovery = read('docs/phase/RECOVERY_PLAN.md');
-if (!recovery.includes('Recovery Status')) fail('Production readiness: recovery document lost its status marker');
+if (!recovery.includes('Historical recovery snapshot') || !recovery.includes('not the current operational status')) {
+  fail('Production readiness: recovery document must be explicitly marked historical');
+}
 
 // 10. Required production secrets cannot be inspected through the repository API.
-// The workflow itself is the authoritative runtime check; never invent secret values in source.
-if (!read('supabase/migrations/062_platform_integrity_ledger_observability.sql').includes('payment_events')) fail('Production readiness: platform integrity migration is incomplete');
+if (!read('supabase/migrations/062_platform_integrity_ledger_observability.sql').includes('payment_events')) {
+  fail('Production readiness: platform integrity migration is incomplete');
+}
 console.log(`Production readiness checks passed: ${versions.size} unique migrations, ${functions.length} Edge Functions, CI/deploy/maintenance gates present, platform integrity foundation present.`);
 console.log('Runtime-only checks remain: GitHub secret presence, real staging authorization tests, and backup restoration.');

@@ -52,6 +52,7 @@ for (const name of fs.readdirSync(migrationDir)) {
 
 // 3. The validation workflow must remain a real clean-room gate.
 const validation = read('.github/workflows/production-validation.yml');
+if (!validation.includes('integration/m16-m17-financial-operations')) fail('Production readiness: integration pull requests are missing the full production-validation workflow');
 for (const required of [
   'supabase start',
   'supabase db reset --local',

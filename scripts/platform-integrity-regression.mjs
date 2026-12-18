@@ -140,9 +140,13 @@ const deployWorkflow = read('.github/workflows/deploy-supabase.yml');
 for (const required of [
   'pull_request:',
   'types: [closed]',
-  "if: github.event_name != 'pull_request' || github.event.pull_request.merged == true",
+  "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+  "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+  "github.event.pull_request.merged == true",
+  "github.event.pull_request.base.ref == 'main'",
+  'github.event.pull_request.merge_commit_sha || github.sha',
   'supabase db push --linked --include-all',
-]) if (!deployWorkflow.includes(required)) fail(`Supabase deployment workflow missing merged-PR safety invariant: ${required}`);
+]) if (!deployWorkflow.includes(required)) fail(`Supabase deployment workflow missing main-only deployment safety invariant: ${required}`);
 
 console.log('Platform integrity regression checks passed.');
 

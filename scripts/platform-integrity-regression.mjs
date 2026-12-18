@@ -49,6 +49,26 @@ for (const invariant of [
 
 const config = read('supabase/config.toml');
 if (!config.includes('project_id = "etwsfdovcgofhqseejjo"')) fail('Supabase project ref mismatch');
+const getTomlSection = (source, sectionName) => {
+  const lines = source.split(/\r?\n/);
+  const body = [];
+  let found = false;
+  for (const line of lines) {
+    const header = line.match(/^\s*\[([^\[\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      if (found) break;
+      found = header[1].trim() === sectionName;
+      continue;
+    }
+    if (found) body.push(line);
+  }
+  return found ? body.join('\n') : null;
+};
+for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
+  const section = getTomlSection(config, `functions.${fn}`);
+  const settings = section ? [...section.matchAll(/^\s*verify_jwt\s*=\s*(true|false)\s*(?:#.*)?$/gm)] : [];
+  if (settings.length !== 1 || settings[0][1] !== 'false') fail(`Function ${fn} must define verify_jwt=false exactly once in its own section`);
+}
 
 
 const groupsMigration = read('supabase/migrations/20261014180000_skills_department_groups_bulletin_and_purchase_conflicts.sql');
@@ -138,11 +158,29 @@ for (const required of [
 
 const deployWorkflow = read('.github/workflows/deploy-supabase.yml');
 for (const required of [
-  'pull_request:',
-  'types: [closed]',
-  "if: github.event_name != 'pull_request' || github.event.pull_request.merged == true",
+  'branches: [main]',
+  "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+  "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+  "github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'main'",
+  'ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}',
   'supabase db push --linked --include-all',
-]) if (!deployWorkflow.includes(required)) fail(`Supabase deployment workflow missing merged-PR safety invariant: ${required}`);
+]) if (!deployWorkflow.includes(required)) fail(`Supabase deployment workflow missing main-only safety invariant: ${required}`);
+
+const maintenanceWorkflow = read('.github/workflows/maintenance.yml');
+for (const required of [
+  "if: github.ref == 'refs/heads/main'",
+  'Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}',
+  '--max-time 60',
+]) if (!maintenanceWorkflow.includes(required)) fail(`Maintenance workflow missing safety invariant: ${required}`);
+
+const locationCleanupWorkflow = read('.github/workflows/cleanup-location.yml');
+if (!locationCleanupWorkflow.includes("if: github.ref == 'refs/heads/main'")) fail('Location retention workflow must be main-only');
+
+const operationsWorkflow = read('.github/workflows/keep-warm.yml');
+for (const required of [
+  "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'",
+  "github.ref == 'refs/heads/main' && github.event_name == 'schedule'",
+]) if (!operationsWorkflow.includes(required)) fail(`Mutating operations workflow missing main-only guard: ${required}`);
 
 console.log('Platform integrity regression checks passed.');
 

@@ -7,9 +7,10 @@ on:
       - 'supabase/**'
       - 'scripts/normalize-migrations.mjs'
       - '.github/workflows/deploy-supabase.yml'
-  # Some merge integrations suppress push-triggered workflows. Deploy after
-  # a merged same-repository PR as a second, auditable path.
+  # Deploy after a merged PR to main as an auditable fallback when push
+  # workflows are suppressed by repository integration settings.
   pull_request:
+    branches: [main]
     types: [closed]
     paths:
       - 'supabase/**'
@@ -32,15 +33,24 @@ env:
 
 jobs:
   deploy:
-    # A closed but unmerged PR must never deploy. On merged PRs, checkout uses
-    # the base ref (main), so the complete merged migration set is deployed.
-    if: github.event_name != 'pull_request' || github.event.pull_request.merged == true
+    # Every event path is explicitly constrained to main. A manually
+    # dispatched run on another branch must be a no-op.
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.merged == true &&
+       github.event.pull_request.base.ref == 'main')
     name: Deploy database and Edge Functions
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Checkout
+      - name: Checkout trusted main revision
         uses: actions/checkout@v4
+        with:
+          # For merged PR events, use the actual merge commit. For push and
+          # manual dispatch, use the triggering main-branch commit.
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
 
       - name: Validate deployment credentials
         shell: bash

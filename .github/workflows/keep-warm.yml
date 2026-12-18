@@ -93,7 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     needs: validate-secrets
-    if: github.event_name == 'schedule' && github.event.schedule == '0,15,30,45 * * * *'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.event.schedule == '0,15,30,45 * * * *'
     steps:
       - name: Run weighted gravity + anti-collusion + rookie boost
         env:
@@ -121,7 +121,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     needs: validate-secrets
-    if: github.event_name == 'workflow_dispatch' && (github.event.inputs.action == 'auto-release' || github.event.inputs.action == 'all')
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (github.event.inputs.action == 'auto-release' || github.event.inputs.action == 'all')
     steps:
       - name: Trigger auto-release
         env:
@@ -136,7 +136,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     needs: validate-secrets
-    if: github.event_name == 'schedule' && github.event.schedule == '0,15,30,45 * * * *'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule' && github.event.schedule == '0,15,30,45 * * * *'
     steps:
       - name: Auto-release timed-out escrow transactions
         env:

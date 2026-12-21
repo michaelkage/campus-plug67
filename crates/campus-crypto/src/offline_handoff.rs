@@ -21,9 +21,7 @@ const HEX: &[u8; 16] = b"0123456789abcdef";
 pub fn hash_offline_handoff_token(token: &str) -> Result<[u8; 32], HandoffTokenError> {
     let bytes = token.as_bytes();
     if !(40..=64).contains(&bytes.len())
-        || !bytes
-            .iter()
-            .all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-')
+        || !bytes.iter().all(|byte| byte.is_ascii_alphanumeric() || *byte == b'_' || *byte == b'-')
     {
         return Err(HandoffTokenError::InvalidToken);
     }
@@ -59,10 +57,8 @@ fn decode_lower_hex_32(value: &str) -> Result<[u8; 32], HandoffTokenError> {
 
     let mut output = [0_u8; 32];
     for (index, pair) in bytes.chunks_exact(2).enumerate() {
-        let high = decode_lower_hex_nibble(pair[0])
-            .ok_or(HandoffTokenError::InvalidCommitment)?;
-        let low = decode_lower_hex_nibble(pair[1])
-            .ok_or(HandoffTokenError::InvalidCommitment)?;
+        let high = decode_lower_hex_nibble(pair[0]).ok_or(HandoffTokenError::InvalidCommitment)?;
+        let low = decode_lower_hex_nibble(pair[1]).ok_or(HandoffTokenError::InvalidCommitment)?;
         output[index] = (high << 4) | low;
     }
     Ok(output)

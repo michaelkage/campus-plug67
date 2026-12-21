@@ -104,26 +104,23 @@ mod tests {
     #[test]
     fn rejects_wrong_token_without_accepting_a_commitment() {
         assert_eq!(
-            verify_offline_handoff_token(
-                "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
-                HASH
-            ),
+            verify_offline_handoff_token("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", HASH),
             Err(HandoffTokenError::CommitmentMismatch)
         );
     }
 
     #[test]
     fn rejects_malformed_token() {
-        assert_eq!(
-            hash_offline_handoff_token("not a token"),
-            Err(HandoffTokenError::InvalidToken)
-        );
+        assert_eq!(hash_offline_handoff_token("not a token"), Err(HandoffTokenError::InvalidToken));
     }
 
     #[test]
     fn rejects_malformed_or_noncanonical_commitment() {
         assert_eq!(
-            verify_offline_handoff_token(TOKEN, "0F007385B6F9D4B7EEB2748605AFE1A984A0A3BFA3F014D09E2A784CE9E5CD1A"),
+            verify_offline_handoff_token(
+                TOKEN,
+                "0F007385B6F9D4B7EEB2748605AFE1A984A0A3BFA3F014D09E2A784CE9E5CD1A"
+            ),
             Err(HandoffTokenError::InvalidCommitment)
         );
         assert_eq!(

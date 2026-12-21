@@ -238,7 +238,7 @@ const EMPTY_INPUT: TransactionLifecycleInput<'static> = TransactionLifecycleInpu
 };
 
 pub fn derive_transaction_lifecycle<'a>(
-    input: Option<&'a TransactionLifecycleInput<'a>>,
+    input: Option<&TransactionLifecycleInput<'a>>,
     now_ms: i64,
 ) -> TransactionLifecycle<'a> {
     let tx = input.unwrap_or(&EMPTY_INPUT);

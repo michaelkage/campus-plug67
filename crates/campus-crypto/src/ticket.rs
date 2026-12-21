@@ -36,6 +36,7 @@ pub enum TicketError {
     CommitmentMismatch,
     InvalidToken(HandoffTokenError),
     InvalidCommitment,
+    InvalidExpiry,
 }
 
 /// Parses the v1 QR and binds every security-relevant field to the buyer's
@@ -62,6 +63,12 @@ pub fn verify_offline_handoff_ticket(
     {
         return Err(TicketError::CommitmentMismatch);
     }
+
+    time::OffsetDateTime::parse(
+        &ticket.expires_at,
+        &time::format_description::well_known::Rfc3339,
+    )
+    .map_err(|_| TicketError::InvalidExpiry)?;
 
     let digest = hash_offline_handoff_token(&ticket.token)
         .map_err(TicketError::InvalidToken)?;
@@ -122,6 +129,17 @@ mod tests {
         ] {
             assert_eq!(verify_offline_handoff_ticket(&raw, &commitment()), Err(TicketError::CommitmentMismatch));
         }
+    }
+
+    #[test]
+    fn rejects_invalid_expiry_metadata_without_using_local_time() {
+        let raw = RAW.replace("2026-12-21T22:00:00+00:00", "not-a-timestamp");
+        let mut expected = commitment();
+        expected.expires_at = "not-a-timestamp";
+        assert_eq!(
+            verify_offline_handoff_ticket(&raw, &expected),
+            Err(TicketError::InvalidExpiry)
+        );
     }
 
     #[test]

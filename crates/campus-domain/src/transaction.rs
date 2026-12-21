@@ -179,9 +179,7 @@ pub fn can_open_transaction_dispute(
     }
 }
 
-fn payout_presentation<'a>(
-    input: &TransactionLifecycleInput<'a>,
-) -> PayoutPresentation<'a> {
+fn payout_presentation<'a>(input: &TransactionLifecycleInput<'a>) -> PayoutPresentation<'a> {
     let status = PayoutStatus::parse(input.payout_status);
     match status {
         PayoutStatus::Paid if input.payment_method == Some("campus_wallet") => {
@@ -450,11 +448,7 @@ mod tests {
 
     #[test]
     fn locked_and_meetup_states_remain_disputable() {
-        assert!(can_open_transaction_dispute(
-            TransactionStatus::Locked,
-            Deadline::NotSet,
-            1_000
-        ));
+        assert!(can_open_transaction_dispute(TransactionStatus::Locked, Deadline::NotSet, 1_000));
         assert!(can_open_transaction_dispute(
             TransactionStatus::MeetupInitiated,
             Deadline::NotSet,

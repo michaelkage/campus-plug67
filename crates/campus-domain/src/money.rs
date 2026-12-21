@@ -77,7 +77,9 @@ impl Money {
 
         let fractional_minor = match fraction {
             None => 0,
-            Some(digits) if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) => {
+            Some(digits)
+                if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) =>
+            {
                 return Err(MoneyError::InvalidDecimal);
             }
             Some(digits) if digits.len() > exponent as usize => {
@@ -85,18 +87,17 @@ impl Money {
             }
             Some(digits) => {
                 let parsed = digits.parse::<i64>().map_err(|_| MoneyError::Overflow)?;
-                if digits.len() == 1 { parsed * 10 } else { parsed }
+                if digits.len() == 1 {
+                    parsed * 10
+                } else {
+                    parsed
+                }
             }
         };
 
-        let amount = major_minor
-            .checked_add(fractional_minor)
-            .ok_or(MoneyError::Overflow)?;
-        let amount = if negative {
-            amount.checked_neg().ok_or(MoneyError::Overflow)?
-        } else {
-            amount
-        };
+        let amount = major_minor.checked_add(fractional_minor).ok_or(MoneyError::Overflow)?;
+        let amount =
+            if negative { amount.checked_neg().ok_or(MoneyError::Overflow)? } else { amount };
         Ok(Self::from_minor_units(amount, currency))
     }
 
@@ -110,13 +111,15 @@ impl Money {
 
     pub fn checked_add(self, rhs: Self) -> Result<Self, MoneyError> {
         self.ensure_same_currency(rhs)?;
-        let minor_units = self.minor_units.checked_add(rhs.minor_units).ok_or(MoneyError::Overflow)?;
+        let minor_units =
+            self.minor_units.checked_add(rhs.minor_units).ok_or(MoneyError::Overflow)?;
         Ok(Self::from_minor_units(minor_units, self.currency))
     }
 
     pub fn checked_sub(self, rhs: Self) -> Result<Self, MoneyError> {
         self.ensure_same_currency(rhs)?;
-        let minor_units = self.minor_units.checked_sub(rhs.minor_units).ok_or(MoneyError::Overflow)?;
+        let minor_units =
+            self.minor_units.checked_sub(rhs.minor_units).ok_or(MoneyError::Overflow)?;
         Ok(Self::from_minor_units(minor_units, self.currency))
     }
 
@@ -146,10 +149,7 @@ mod tests {
 
     #[test]
     fn rejects_excess_precision() {
-        assert_eq!(
-            Money::parse_major("1.234", Currency::Ngn),
-            Err(MoneyError::ExcessPrecision)
-        );
+        assert_eq!(Money::parse_major("1.234", Currency::Ngn), Err(MoneyError::ExcessPrecision));
     }
 
     #[test]

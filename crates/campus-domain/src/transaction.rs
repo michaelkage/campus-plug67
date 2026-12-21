@@ -228,7 +228,8 @@ fn payout_presentation<'a>(input: &TransactionLifecycleInput<'a>) -> PayoutPrese
 }
 
 fn empty_input<'a>() -> TransactionLifecycleInput<'a> {
-    status: None,
+    TransactionLifecycleInput {
+        status: None,
     handshake_receipt_buffer: None,
     auto_release_at: Deadline::NotSet,
     payout_status: None,

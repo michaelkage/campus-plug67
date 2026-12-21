@@ -235,7 +235,8 @@ fn empty_input<'a>() -> TransactionLifecycleInput<'a> {
     payout_failure_reason: None,
     refund_status: None,
     payment_method: None,
-};
+    }
+}
 
 pub fn derive_transaction_lifecycle<'a>(
     input: Option<&TransactionLifecycleInput<'a>>,

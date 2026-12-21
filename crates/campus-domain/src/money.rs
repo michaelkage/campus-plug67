@@ -70,9 +70,8 @@ impl Money {
             return Err(MoneyError::InvalidDecimal);
         }
 
-        let scale = currency.minor_unit_scale();
-        let exponent = 2;
-        let whole_value = whole.parse::<i64>().map_err(|_| MoneyError::Overflow)?;
+        let scale = i128::from(currency.minor_unit_scale());
+        let whole_value = whole.parse::<i128>().map_err(|_| MoneyError::Overflow)?;
         let major_minor = whole_value.checked_mul(scale).ok_or(MoneyError::Overflow)?;
 
         let fractional_minor = match fraction {
@@ -82,11 +81,9 @@ impl Money {
             {
                 return Err(MoneyError::InvalidDecimal);
             }
-            Some(digits) if digits.len() > exponent as usize => {
-                return Err(MoneyError::ExcessPrecision);
-            }
+            Some(digits) if digits.len() > 2 => return Err(MoneyError::ExcessPrecision),
             Some(digits) => {
-                let parsed = digits.parse::<i64>().map_err(|_| MoneyError::Overflow)?;
+                let parsed = digits.parse::<i128>().map_err(|_| MoneyError::Overflow)?;
                 if digits.len() == 1 {
                     parsed * 10
                 } else {
@@ -96,9 +93,13 @@ impl Money {
         };
 
         let amount = major_minor.checked_add(fractional_minor).ok_or(MoneyError::Overflow)?;
-        let amount =
-            if negative { amount.checked_neg().ok_or(MoneyError::Overflow)? } else { amount };
-        Ok(Self::from_minor_units(amount, currency))
+        let signed = if negative {
+            amount.checked_neg().ok_or(MoneyError::Overflow)?
+        } else {
+            amount
+        };
+        let minor_units = i64::try_from(signed).map_err(|_| MoneyError::Overflow)?;
+        Ok(Self::from_minor_units(minor_units, currency))
     }
 
     pub const fn minor_units(self) -> i64 {
@@ -145,6 +146,20 @@ mod tests {
     fn pads_single_fractional_digit() {
         let amount = Money::parse_major("12.5", Currency::Ngn).unwrap();
         assert_eq!(amount.minor_units(), 1_250);
+    }
+
+    #[test]
+    fn parses_the_full_negative_i64_boundary() {
+        let amount = Money::parse_major("-92233720368547758.08", Currency::Ngn).unwrap();
+        assert_eq!(amount.minor_units(), i64::MIN);
+    }
+
+    #[test]
+    fn rejects_positive_values_outside_i64_minor_units() {
+        assert_eq!(
+            Money::parse_major("92233720368547758.08", Currency::Ngn),
+            Err(MoneyError::Overflow)
+        );
     }
 
     #[test]

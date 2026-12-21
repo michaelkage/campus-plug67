@@ -8,3 +8,5 @@ rust-version.workspace = true
 [dependencies]
 sha2 = "0.10.8"
 subtle = "2.6.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

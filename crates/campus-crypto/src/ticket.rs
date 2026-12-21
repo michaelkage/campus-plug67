@@ -64,14 +64,10 @@ pub fn verify_offline_handoff_ticket(
         return Err(TicketError::CommitmentMismatch);
     }
 
-    time::OffsetDateTime::parse(
-        &ticket.expires_at,
-        &time::format_description::well_known::Rfc3339,
-    )
-    .map_err(|_| TicketError::InvalidExpiry)?;
+    time::OffsetDateTime::parse(&ticket.expires_at, &time::format_description::well_known::Rfc3339)
+        .map_err(|_| TicketError::InvalidExpiry)?;
 
-    let digest = hash_offline_handoff_token(&ticket.token)
-        .map_err(TicketError::InvalidToken)?;
+    let digest = hash_offline_handoff_token(&ticket.token).map_err(TicketError::InvalidToken)?;
     let expected = crate::offline_handoff::decode_lower_hex_32(commitment.token_hash)
         .map_err(|_| TicketError::InvalidCommitment)?;
     if !bool::from(digest.ct_eq(&expected)) {
@@ -111,9 +107,15 @@ mod tests {
 
     #[test]
     fn rejects_invalid_json_and_unknown_version() {
-        assert_eq!(verify_offline_handoff_ticket("{", &commitment()), Err(TicketError::InvalidJson));
+        assert_eq!(
+            verify_offline_handoff_ticket("{", &commitment()),
+            Err(TicketError::InvalidJson)
+        );
         let raw = RAW.replace("\"v\":1", "\"v\":2");
-        assert_eq!(verify_offline_handoff_ticket(&raw, &commitment()), Err(TicketError::UnsupportedVersion));
+        assert_eq!(
+            verify_offline_handoff_ticket(&raw, &commitment()),
+            Err(TicketError::UnsupportedVersion)
+        );
     }
 
     #[test]
@@ -127,7 +129,10 @@ mod tests {
             RAW.replace("125000", "125001"),
             RAW.replace("22:00:00", "22:00:01"),
         ] {
-            assert_eq!(verify_offline_handoff_ticket(&raw, &commitment()), Err(TicketError::CommitmentMismatch));
+            assert_eq!(
+                verify_offline_handoff_ticket(&raw, &commitment()),
+                Err(TicketError::CommitmentMismatch)
+            );
         }
     }
 
@@ -136,15 +141,15 @@ mod tests {
         let raw = RAW.replace("2026-12-21T22:00:00+00:00", "not-a-timestamp");
         let mut expected = commitment();
         expected.expires_at = "not-a-timestamp";
-        assert_eq!(
-            verify_offline_handoff_ticket(&raw, &expected),
-            Err(TicketError::InvalidExpiry)
-        );
+        assert_eq!(verify_offline_handoff_ticket(&raw, &expected), Err(TicketError::InvalidExpiry));
     }
 
     #[test]
     fn rejects_token_that_does_not_match_commitment() {
         let raw = RAW.replace(TOKEN, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
-        assert_eq!(verify_offline_handoff_ticket(&raw, &commitment()), Err(TicketError::CommitmentMismatch));
+        assert_eq!(
+            verify_offline_handoff_ticket(&raw, &commitment()),
+            Err(TicketError::CommitmentMismatch)
+        );
     }
 }

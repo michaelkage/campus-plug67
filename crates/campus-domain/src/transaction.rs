@@ -239,7 +239,8 @@ pub fn derive_transaction_lifecycle<'a>(
     let payout = input.map(payout_presentation).unwrap_or(PayoutPresentation {
         status: PayoutStatus::NotApplicable,
         title: "Settlement status unavailable",
-        description: "Check the latest server settlement record before treating the seller as paid.",
+        description:
+            "Check the latest server settlement record before treating the seller as paid.",
         settled: false,
     });
     let base = TransactionLifecycle {

@@ -227,27 +227,21 @@ fn payout_presentation<'a>(input: &TransactionLifecycleInput<'a>) -> PayoutPrese
     }
 }
 
-fn empty_input<'a>() -> TransactionLifecycleInput<'a> {
-    TransactionLifecycleInput {
-        status: None,
-        handshake_receipt_buffer: None,
-        auto_release_at: Deadline::NotSet,
-        payout_status: None,
-        payout_failure_reason: None,
-        refund_status: None,
-        payment_method: None,
-    }
-}
-
 pub fn derive_transaction_lifecycle<'a>(
     input: Option<&TransactionLifecycleInput<'a>>,
     now_ms: i64,
 ) -> TransactionLifecycle<'a> {
-    let empty = empty_input();
-    let tx = input.unwrap_or(&empty);
-    let status = TransactionStatus::parse(tx.status);
-    let handoff_confirmed = tx.handshake_receipt_buffer.is_some_and(|value| !value.is_empty());
-    let payout = payout_presentation(tx);
+    let status = TransactionStatus::parse(input.and_then(|tx| tx.status));
+    let handoff_confirmed = input
+        .and_then(|tx| tx.handshake_receipt_buffer)
+        .is_some_and(|value| !value.is_empty());
+    let deadline = input.map_or(Deadline::NotSet, |tx| tx.auto_release_at);
+    let payout = input.map(payout_presentation).unwrap_or(PayoutPresentation {
+        status: PayoutStatus::NotApplicable,
+        title: "Settlement status unavailable",
+        description: "Check the latest server settlement record before treating the seller as paid.",
+        settled: false,
+    });
     let base = TransactionLifecycle {
         status,
         phase: TransactionPhase::Unknown,
@@ -255,9 +249,9 @@ pub fn derive_transaction_lifecycle<'a>(
         description: "The server status could not be mapped to a known transaction stage. No financial action should be inferred.",
         tone: Tone::Neutral,
         handoff_confirmed,
-        inspection_deadline: tx.auto_release_at,
+        inspection_deadline: deadline,
         payout,
-        can_dispute: can_open_transaction_dispute(status, tx.auto_release_at, now_ms),
+        can_dispute: can_open_transaction_dispute(status, deadline, now_ms),
         terminal: status.is_terminal(),
     };
 
@@ -284,7 +278,7 @@ pub fn derive_transaction_lifecycle<'a>(
             ..base
         },
         TransactionStatus::ReleaseRequested if handoff_confirmed => {
-            let expired = matches!(tx.auto_release_at, Deadline::At(deadline) if deadline <= now_ms);
+            let expired = matches!(deadline, Deadline::At(deadline) if deadline <= now_ms);
             TransactionLifecycle {
                 phase: TransactionPhase::Inspection,
                 title: if expired {
@@ -334,7 +328,7 @@ pub fn derive_transaction_lifecycle<'a>(
             ..base
         },
         TransactionStatus::Cancelled => {
-            let (title, description, tone) = match tx.refund_status {
+            let (title, description, tone) = match input.and_then(|tx| tx.refund_status) {
                 Some("processed") => (
                     "Transaction cancelled · refund complete",
                     "Paystack confirmed that the buyer refund was processed. Bank posting may still take additional time.",

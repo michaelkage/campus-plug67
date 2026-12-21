@@ -180,7 +180,7 @@ pub fn can_open_transaction_dispute(
 }
 
 fn payout_presentation<'a>(
-    input: &'a TransactionLifecycleInput<'a>,
+    input: &TransactionLifecycleInput<'a>,
 ) -> PayoutPresentation<'a> {
     let status = PayoutStatus::parse(input.payout_status);
     match status {
@@ -324,8 +324,7 @@ pub fn derive_transaction_lifecycle<'a>(
             description: if payout.settled {
                 "The transaction has been resolved and seller settlement is recorded."
             } else if payout.status == PayoutStatus::NeedsAttention {
-                // The source lifecycle uses the provider failure reason as the description.
-                "Payout requires manual attention; inspect the payout record for the provider response."
+                payout.description
             } else {
                 "The transaction resolution is recorded, but seller payout is not yet confirmed. Do not treat this as paid."
             },
@@ -485,5 +484,14 @@ mod tests {
         let state = derive_transaction_lifecycle(Some(&tx), 1_000);
         assert_eq!(state.phase, TransactionPhase::Dispute);
         assert!(!state.can_dispute);
+    }
+
+    #[test]
+    fn payout_attention_preserves_provider_failure_reason() {
+        let mut tx = input("released");
+        tx.payout_status = Some("needs_attention");
+        tx.payout_failure_reason = Some("Recipient account requires verification");
+        let state = derive_transaction_lifecycle(Some(&tx), 1_000);
+        assert_eq!(state.description, "Recipient account requires verification");
     }
 }

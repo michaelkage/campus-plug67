@@ -229,20 +229,21 @@ fn payout_presentation<'a>(
     }
 }
 
+const EMPTY_INPUT: TransactionLifecycleInput<'static> = TransactionLifecycleInput {
+    status: None,
+    handshake_receipt_buffer: None,
+    auto_release_at: Deadline::NotSet,
+    payout_status: None,
+    payout_failure_reason: None,
+    refund_status: None,
+    payment_method: None,
+};
+
 pub fn derive_transaction_lifecycle<'a>(
     input: Option<&'a TransactionLifecycleInput<'a>>,
     now_ms: i64,
 ) -> TransactionLifecycle<'a> {
-    let empty = TransactionLifecycleInput {
-        status: None,
-        handshake_receipt_buffer: None,
-        auto_release_at: Deadline::NotSet,
-        payout_status: None,
-        payout_failure_reason: None,
-        refund_status: None,
-        payment_method: None,
-    };
-    let tx = input.unwrap_or(&empty);
+    let tx = input.unwrap_or(&EMPTY_INPUT);
     let status = TransactionStatus::parse(tx.status);
     let handoff_confirmed = tx.handshake_receipt_buffer.is_some_and(|value| !value.is_empty());
     let payout = payout_presentation(tx);

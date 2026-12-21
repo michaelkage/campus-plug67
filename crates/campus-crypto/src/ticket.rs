@@ -1,5 +1,6 @@
 //! Versioned offline handoff ticket parsing and commitment binding.
 use serde::Deserialize;
+use subtle::ConstantTimeEq;
 
 use crate::{hash_offline_handoff_token, HandoffTokenError};
 
@@ -34,6 +35,7 @@ pub enum TicketError {
     UnsupportedVersion,
     CommitmentMismatch,
     InvalidToken(HandoffTokenError),
+    InvalidCommitment,
 }
 
 /// Parses the v1 QR and binds every security-relevant field to the buyer's
@@ -63,9 +65,9 @@ pub fn verify_offline_handoff_ticket(
 
     let digest = hash_offline_handoff_token(&ticket.token)
         .map_err(TicketError::InvalidToken)?;
-    let expected = crate::offline_handoff::decode_commitment(commitment.token_hash)
-        .map_err(TicketError::InvalidToken)?;
-    if !bool::from(subtle::ConstantTimeEq::ct_eq(&digest, &expected)) {
+    let expected = crate::offline_handoff::decode_lower_hex_32(commitment.token_hash)
+        .map_err(|_| TicketError::InvalidCommitment)?;
+    if !bool::from(digest.ct_eq(&expected)) {
         return Err(TicketError::CommitmentMismatch);
     }
 

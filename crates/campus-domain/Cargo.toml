@@ -7,3 +7,10 @@ rust-version.workspace = true
 
 [lib]
 path = "src/lib.rs"
+
+[dev-dependencies]
+criterion = "0.5.1"
+
+[[bench]]
+name = "domain_hot_paths"
+harness = false

@@ -93,11 +93,8 @@ impl Money {
         };
 
         let amount = major_minor.checked_add(fractional_minor).ok_or(MoneyError::Overflow)?;
-        let signed = if negative {
-            amount.checked_neg().ok_or(MoneyError::Overflow)?
-        } else {
-            amount
-        };
+        let signed =
+            if negative { amount.checked_neg().ok_or(MoneyError::Overflow)? } else { amount };
         let minor_units = i64::try_from(signed).map_err(|_| MoneyError::Overflow)?;
         Ok(Self::from_minor_units(minor_units, currency))
     }

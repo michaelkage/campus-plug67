@@ -6,18 +6,22 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Currency {
     Ngn,
+    Usd,
+    Gbp,
 }
 
 impl Currency {
     pub const fn minor_unit_scale(self) -> i64 {
         match self {
-            Self::Ngn => 100,
+            Self::Ngn | Self::Usd | Self::Gbp => 100,
         }
     }
 
     pub const fn code(self) -> &'static str {
         match self {
             Self::Ngn => "NGN",
+            Self::Usd => "USD",
+            Self::Gbp => "GBP",
         }
     }
 }
@@ -67,7 +71,7 @@ impl Money {
         }
 
         let scale = currency.minor_unit_scale();
-        let exponent = if scale == 100 { 2 } else { 0 };
+        let exponent = 2;
         let whole_value = whole.parse::<i64>().map_err(|_| MoneyError::Overflow)?;
         let major_minor = whole_value.checked_mul(scale).ok_or(MoneyError::Overflow)?;
 
@@ -175,8 +179,9 @@ mod tests {
             Err(MoneyError::Overflow)
         );
         assert_eq!(
-            amount.checked_add(Money::from_minor_units(1, Currency::Ngn)),
-            Err(MoneyError::Overflow)
+            Money::from_minor_units(100, Currency::Ngn)
+                .checked_add(Money::from_minor_units(100, Currency::Usd)),
+            Err(MoneyError::CurrencyMismatch)
         );
     }
 }

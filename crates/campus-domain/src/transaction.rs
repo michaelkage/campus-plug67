@@ -220,7 +220,8 @@ fn payout_presentation<'a>(input: &TransactionLifecycleInput<'a>) -> PayoutPrese
             PayoutPresentation {
                 status,
                 title: "Settlement status unavailable",
-                description: "Check the latest server settlement record before treating the seller as paid.",
+                description:
+            "Check the latest server settlement record before treating the seller as paid.",
                 settled: false,
             }
         }
@@ -232,9 +233,8 @@ pub fn derive_transaction_lifecycle<'a>(
     now_ms: i64,
 ) -> TransactionLifecycle<'a> {
     let status = TransactionStatus::parse(input.and_then(|tx| tx.status));
-    let handoff_confirmed = input
-        .and_then(|tx| tx.handshake_receipt_buffer)
-        .is_some_and(|value| !value.is_empty());
+    let handoff_confirmed =
+        input.and_then(|tx| tx.handshake_receipt_buffer).is_some_and(|value| !value.is_empty());
     let deadline = input.map_or(Deadline::NotSet, |tx| tx.auto_release_at);
     let payout = input.map(payout_presentation).unwrap_or(PayoutPresentation {
         status: PayoutStatus::NotApplicable,

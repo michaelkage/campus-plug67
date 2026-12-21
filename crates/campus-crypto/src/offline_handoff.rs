@@ -49,7 +49,7 @@ pub fn verify_offline_handoff_token(
     }
 }
 
-fn decode_lower_hex_32(value: &str) -> Result<[u8; 32], HandoffTokenError> {
+pub(crate) fn decode_lower_hex_32(value: &str) -> Result<[u8; 32], HandoffTokenError> {
     let bytes = value.as_bytes();
     if bytes.len() != 64 {
         return Err(HandoffTokenError::InvalidCommitment);

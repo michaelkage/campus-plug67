@@ -2,7 +2,7 @@ name: Department API
 on:
   push:
     branches: [main, feat/departmental-campus-platform]
-    paths: ['department-api/**', 'supabase/migrations/065_department_platform.sql']
+    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql']
   pull_request:
     paths: ['department-api/**', 'supabase/migrations/065_department_platform.sql']
 jobs:

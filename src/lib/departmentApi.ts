@@ -18,6 +18,14 @@ export async function departmentLogin(matric_number:string,password:string){cons
 export async function departmentMe(){return request<{student:DepartmentStudent}>('/api/v1/auth/me')}
 export async function changeDepartmentPassword(current_password:string,new_password:string){const result=await request<{success:boolean;access_token:string}>('/api/v1/auth/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})});setDepartmentToken(result.access_token);return result}
 export async function departmentSessions(){return request<{sessions:DepartmentSession[]}>('/api/v1/attendance/sessions')}
+export async function exportDepartmentAttendance(session_id:string):Promise<string>{
+ if(!API_BASE)throw new Error('Department service is not configured yet.')
+ const token=getDepartmentToken()
+ const response=await fetch(`${API_BASE}/api/v1/attendance/sessions/${encodeURIComponent(session_id)}/export`,{headers:token?{Authorization:`Bearer ${token}`}:{}})
+ if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.error||'Unable to export attendance')}
+ return response.text()
+}
+
 export async function departmentFeed(){return request<{posts:DepartmentPost[]}>('/api/v1/feed')}
 export async function departmentResources(){return request<{resources:{id:string;title:string;url:string;kind:string;created_at:string}[]}>('/api/v1/resources')}
 export async function departmentCheckIn(session_id:string,challenge_id:string,nonce:string){return request<{success:boolean}>('/api/v1/attendance/check-in',{method:'POST',body:JSON.stringify({session_id,challenge_id,nonce})})}

@@ -160,3 +160,45 @@ CREATE INDEX IF NOT EXISTS cp_messages_feed_idx ON public.cp_messages(department
 ALTER TABLE public.cp_messages ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS cp_messages_no_browser_access ON public.cp_messages;
 CREATE POLICY cp_messages_no_browser_access ON public.cp_messages FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);
+
+-- A non-login capability role keeps the API's database permissions limited to
+-- departmental tables. Create a separate LOGIN member with a secret password
+-- in the Supabase SQL editor before wiring Render's DATABASE_URL.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cp_department_api') THEN
+    CREATE ROLE cp_department_api NOLOGIN;
+  END IF;
+END
+$$;
+GRANT USAGE ON SCHEMA public TO cp_department_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON
+  public.cp_students,
+  public.cp_attendance_sessions,
+  public.cp_attendance_challenges,
+  public.cp_attendance_records,
+  public.cp_department_posts,
+  public.cp_resources,
+  public.cp_reports,
+  public.cp_attendance_exports,
+  public.cp_messages
+TO cp_department_api;
+
+DROP POLICY IF EXISTS cp_students_api_access ON public.cp_students;
+CREATE POLICY cp_students_api_access ON public.cp_students FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_sessions_api_access ON public.cp_attendance_sessions;
+CREATE POLICY cp_sessions_api_access ON public.cp_attendance_sessions FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_challenges_api_access ON public.cp_attendance_challenges;
+CREATE POLICY cp_challenges_api_access ON public.cp_attendance_challenges FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_records_api_access ON public.cp_attendance_records;
+CREATE POLICY cp_records_api_access ON public.cp_attendance_records FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_posts_api_access ON public.cp_department_posts;
+CREATE POLICY cp_posts_api_access ON public.cp_department_posts FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_resources_api_access ON public.cp_resources;
+CREATE POLICY cp_resources_api_access ON public.cp_resources FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_reports_api_access ON public.cp_reports;
+CREATE POLICY cp_reports_api_access ON public.cp_reports FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_exports_api_access ON public.cp_attendance_exports;
+CREATE POLICY cp_exports_api_access ON public.cp_attendance_exports FOR ALL TO cp_department_api USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS cp_messages_api_access ON public.cp_messages;
+CREATE POLICY cp_messages_api_access ON public.cp_messages FOR ALL TO cp_department_api USING (true) WITH CHECK (true);

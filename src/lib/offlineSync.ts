@@ -8,7 +8,8 @@ let activeSync: Promise<void> | null = null
 
 function isTransient(error: unknown): boolean {
   if (!navigator.onLine) return true
-  const value = error as { status?: number; message?: string; code?: string } | null
+  const value = error as { status?: number; message?: string; code?: string; permanent?: boolean } | null
+  if (value?.permanent === true) return false
   const status = Number(value?.status ?? 0)
   if ([0, 408, 425, 429, 500, 502, 503, 504].includes(status)) return true
   if (error instanceof TypeError) return true
@@ -47,7 +48,7 @@ async function syncHandoffReceipt(row: LocalTransaction, userId: string): Promis
     window.dispatchEvent(new CustomEvent('campusplug:offline-sync', { detail: { kind: row.kind, id: row.id, status: 'synced' } }))
   } catch (error) {
     const attempts = (row.attempts ?? 0) + 1
-    const transient = isTransient(error) && attempts < 12
+    const transient = isTransient(error)
     const nextAttemptAt = transient ? Date.now() + retryDelay(attempts - 1) : undefined
     const message = error instanceof Error ? error.message : 'Handoff proof synchronization failed.'
     await saveLocalTransaction({

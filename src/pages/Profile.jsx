@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { DEPARTMENTS, getProgrammesForDepartment } from '@/data/academicOptions'
 import { listPasskeys, removePasskey } from '@/lib/passkeys'
 import toast from 'react-hot-toast'
+import SellerInventoryPanel from '@/features/marketplace/SellerInventoryPanel'
 import { Edit2, Shield, Download, CreditCard, Package, TrendingUp, Star, Loader, Fingerprint, Trash2, Plus } from 'lucide-react'
 
 const BADGE_EMOJI = {
@@ -512,6 +513,8 @@ export default function Profile() {
           </div>
         </div>
       )}
+
+      {viewingOwn && <SellerInventoryPanel sellerId={targetId} />}
 
       {/* Listings grid */}
       <div>

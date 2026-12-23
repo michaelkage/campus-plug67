@@ -95,7 +95,7 @@ async fn attendance_challenge(State(s):State<AppState>,headers:HeaderMap,Json(in
     if !matches!(belongs,Ok(Some(_))){return response_error(StatusCode::NOT_FOUND,"Attendance session is unavailable").into_response()}
     let student_id=Uuid::parse_str(&c.sub).unwrap();let recent=sqlx::query("SELECT count(*) AS n FROM cp_attendance_challenges WHERE student_id=$1 AND created_at>now()-interval '5 minutes'").bind(student_id).fetch_one(&s.db).await;let count=recent.ok().map(|r|r.get::<i64,_>("n")).unwrap_or(99);if count>=3{return response_error(StatusCode::TOO_MANY_REQUESTS,"Too many attendance attempts. Wait a few minutes.").into_response()}
     let mut bytes=[0u8;32];OsRng.fill_bytes(&mut bytes);let token=bytes.iter().map(|b|format!("{b:02x}")).collect::<String>();let id=Uuid::new_v4();
-    let inserted=sqlx::query("undefined").bind(id).bind(session_id).bind(student_id).bind(&token).execute(&s.db).await;
+    let inserted=sqlx::query("INSERT INTO cp_attendance_challenges(id,session_id,student_id,token_hash,expires_at) VALUES($1,$2,$3,encode(digest($4,'sha256'),'hex'),now()+interval '90 seconds')").bind(id).bind(session_id).bind(student_id).bind(&token).execute(&s.db).await;
     match inserted{Ok(_)=>Json(json!({"challenge_id":id,"nonce":token,"expires_in":90})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to issue attendance challenge").into_response()}
 }
 async fn checkin(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CheckIn>)->impl IntoResponse{

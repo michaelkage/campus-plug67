@@ -24,5 +24,5 @@ if (!engine.includes("window.addEventListener('online'")) throw new Error('Offli
 if (!engine.includes("document.addEventListener('visibilitychange'")) throw new Error('Offline sync must resume when the app becomes visible')
 if (!app.includes('<OfflineSyncEngine/>')) throw new Error('Offline sync lifecycle coordinator is not mounted')
 if (!meetup.includes('syncOfflineQueue(offlineCommitment.buyer_id)')) throw new Error('Offline handoff must use the centralized sync dispatcher')
-if (!state.includes("value.kind!=='offline-handoff-receipt'")) throw new Error('Account cleanup must preserve another user’s pending handoff proof without exposing it')
+if (!state.includes('if(value.ownerId!==activeUserId)store.delete(value.id)')) throw new Error('Account cleanup must purge another user’s private offline proof and reject stale-user work')
 console.log('Offline synchronization regression checks passed.')

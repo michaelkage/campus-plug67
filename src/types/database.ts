@@ -493,6 +493,22 @@ export type Database = {
           rental_security_deposit_kobo?: number | null
           rental_min_days?: number | null
           rental_max_days?: number | null
+          verification_source_device?: string | null
+          mobile_verification_required?: boolean | null
+          mobile_verification_requested_at?: string | null
+          mobile_verification_completed_at?: string | null
+          global_sku_id?: string | null
+          plugpay_protected?: boolean | null
+          visibility_score?: number | null
+          trust_score?: number | null
+          negotiation_count?: number | null
+          views?: number | null
+          viewer_count?: number | null
+          avg_days_to_sell?: number | null
+          share_count?: number | null
+          is_flash_deal?: boolean | null
+          flash_expires_at?: string | null
+          emergency_token_id?: string | null
         }
         Insert: Omit<Database['public']['Tables']['listings']['Row'], 'id' | 'created_at' | 'updated_at' | 'view_count'>
         Update: Partial<Database['public']['Tables']['listings']['Row']>

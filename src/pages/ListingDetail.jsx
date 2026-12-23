@@ -209,7 +209,7 @@ export default function ListingDetail() {
     if (updated.status === 'disputed') toast('🚨 Dispute filed — under review')
   })
 
-  const activeTx = liveTx || existingTx
+  const activeTx = liveTx?.id === existingTx?.id ? liveTx : existingTx
   const isSeller = user?.id === listing?.seller_id
 
   const handleBuy = async () => {

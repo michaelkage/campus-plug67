@@ -174,7 +174,7 @@ function PurchaseJourneyGuide() {
           </li>
         ))}
       </ol>
-      <p className="text-[11px] leading-5 text-on-surface/50">Never scan the QR or confirm receipt before you have inspected and received the item. If something is wrong, dispute within two hours after QR handoff or within 48 hours after a seller-requested release. Server settlement is still being confirmed after the deadline; seller payout confirmation follows separately.</p>
+      <p className="text-[11px] leading-5 text-on-surface/50">Never scan the QR or confirm receipt before you have inspected and received the item. If something is wrong, dispute within two hours after QR handoff or within 48 hours after a seller-requested release. Server settlement is still being confirmed. After the deadline, seller payout confirmation follows separately.</p>
     </section>
   )
 }

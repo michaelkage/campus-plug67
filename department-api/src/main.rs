@@ -11,7 +11,7 @@ use tower_http::{cors::{Any, CorsLayer}, limit::RequestBodyLimitLayer, trace::Tr
 use uuid::Uuid;
 
 #[derive(Clone)] struct AppState { db: PgPool, jwt_secret: Arc<String> }
-#[derive(Debug, Serialize, Deserialize)] struct Claims { sub: String, matric: String, role: String, exp: usize, iat: usize }
+#[derive(Debug, Serialize, Deserialize)] struct Claims { sub: String, matric: String, role: String, must_change_password: bool, exp: usize, iat: usize }
 #[derive(Deserialize)] struct Login { matric_number: String, password: String }
 #[derive(Deserialize)] struct ChangePassword { current_password: String, new_password: String }
 #[derive(Deserialize)] struct CheckIn { session_id: Uuid, challenge_id: Uuid, nonce: String }
@@ -42,7 +42,7 @@ async fn login(State(s):State<AppState>,Json(input):Json<Login>)->impl IntoRespo
     if !row.get::<bool,_>("is_active") || !verify_password(&input.password,&hash) { return response_error(StatusCode::UNAUTHORIZED,"Invalid matric number or password").into_response(); }
     let id:Uuid=row.get("id"); let role:String=row.get("role"); let must:bool=row.get("must_change_password");
     let now=Utc::now();
-    let claims=Claims{sub:id.to_string(),matric:matric.clone(),role:role.clone(),iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};
+    let claims=Claims{sub:id.to_string(),matric:matric.clone(),role:role.clone(),must_change_password:must,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};
     let token=match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())) {Ok(t)=>t,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to create session").into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(id).execute(&s.db).await;
     (StatusCode::OK,Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":id,"matric_number":matric,"role":role}}))).into_response()
@@ -66,7 +66,8 @@ async fn change_password(State(s):State<AppState>,headers:HeaderMap,Json(input):
         Ok(_)=>Json(json!({"success":true})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()
     }
 }
-fn require_role(c:&Claims, allowed:&[&str])->Result<(),(StatusCode,Json<Value>)>{if allowed.contains(&c.role.as_str()){Ok(())}else{Err(response_error(StatusCode::FORBIDDEN,"Insufficient permissions"))}}
+fn require_role(c:&Claims, allowed:&[&str])->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{return Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}if allowed.contains(&c.role.as_str()){Ok(())}else{Err(response_error(StatusCode::FORBIDDEN,"Insufficient permissions"))}}
+fn require_onboarded(c:&Claims)->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}else{Ok(())}}
 async fn create_session(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreateSession>)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
     if i.ends_at<=i.starts_at || i.title.trim().is_empty() || i.course_code.trim().is_empty(){return response_error(StatusCode::BAD_REQUEST,"Valid title, course code and time range are required").into_response()}

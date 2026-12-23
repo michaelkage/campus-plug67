@@ -15,7 +15,7 @@ export default function DepartmentAdminPanel({isAdmin=false,sessions=[],onSessio
  const[reports,setReports]=useState([]),[requests,setRequests]=useState([]),[requestResponses,setRequestResponses]=useState({}),[busy,setBusy]=useState(false)
  async function loadReports(){try{const [r,q]=await Promise.all([departmentReports(),adminDepartmentRequests()]);setReports(r.reports);setRequests(q.requests)}catch(e){toast.error(e.message)}}
  useEffect(()=>{if(isAdmin)loadReports()},[isAdmin])
- async function submit(action){setBusy(true);try{await action();toast.success('Saved');await loadReports();await onSessionsChanged?.()}catch(e){toast.error(e.message)}finally{setBusy(false)}}
+ async function submit(action){setBusy(true);try{await action();toast.success('Saved');if(isAdmin)await loadReports();await onSessionsChanged?.()}catch(e){toast.error(e.message)}finally{setBusy(false)}}
  async function exportAttendance(session){setBusy(true);try{const content=await exportDepartmentAttendance(session.id);const blob=new Blob([content],{type:'text/plain;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=`attendance-${session.course_code.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${new Date(session.starts_at).toISOString().slice(0,10)}.txt`;document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url)}catch(e){toast.error(e.message)}finally{setBusy(false)}}
  return <section className="space-y-4"><div><p className="text-xs font-bold uppercase tracking-widest text-primary">Department controls</p><h2 className="text-2xl font-black">Admin & course-rep tools</h2></div>
  <div className="grid gap-4 lg:grid-cols-2">

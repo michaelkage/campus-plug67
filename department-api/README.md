@@ -85,3 +85,4 @@ from departmental API features until they set a new 12-character minimum passwor
 The API uses a short-lived one-time attendance challenge but cannot prove that a
 human is physically present; supervisors must use operational controls as well.
 \n\nThe API tables remain inaccessible to Supabase `anon` and `authenticated` roles; only the trusted backend role receives the departmental table policies.\n
+CI formats the Rust workspace, then runs cargo check, strict Clippy, and all Rust tests.

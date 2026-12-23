@@ -2,7 +2,7 @@ use axum::{extract::{Path, State}, http::{header, HeaderMap, StatusCode}, respon
 use argon2::{password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString}, Argon2};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
-use rand_core::OsRng;
+use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::{postgres::PgPoolOptions, PgPool, Row};
@@ -80,6 +80,15 @@ async fn list_sessions(State(s):State<AppState>,headers:HeaderMap)->impl IntoRes
         Ok(rows)=>Json(json!({"sessions":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"course_code":r.get::<String,_>("course_code"),"title":r.get::<String,_>("title"),"starts_at":r.get::<chrono::DateTime<Utc>,_>("starts_at"),"ends_at":r.get::<chrono::DateTime<Utc>,_>("ends_at"),"venue":r.get::<Option<String>,_>("venue"),"status":r.get::<String,_>("status")})).collect::<Vec<_>>()})).into_response(),
         Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load attendance sessions").into_response()
     }
+}
+async fn attendance_challenge(State(s):State<AppState>,headers:HeaderMap,Json(input):Json<serde_json::Value>)->impl IntoResponse{
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let session_id=match input.get("session_id").and_then(Value::as_str).and_then(|v|Uuid::parse_str(v).ok()){Some(v)=>v,None=>return response_error(StatusCode::BAD_REQUEST,"Valid session_id is required").into_response()};
+    let belongs=sqlx::query("SELECT 1 FROM cp_attendance_sessions a JOIN cp_students st ON st.department=a.department WHERE a.id=$1 AND st.id=$2 AND a.status='scheduled' AND now() BETWEEN a.starts_at-interval '10 minutes' AND a.ends_at").bind(session_id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
+    if !matches!(belongs,Ok(Some(_))){return response_error(StatusCode::NOT_FOUND,"Attendance session is unavailable").into_response()}
+    let mut bytes=[0u8;32];OsRng.fill_bytes(&mut bytes);let token=bytes.iter().map(|b|format!("{b:02x}")).collect::<String>();let id=Uuid::new_v4();
+    let inserted=sqlx::query("INSERT INTO cp_attendance_challenges(id,session_id,token_hash,expires_at) VALUES($1,$2,encode(digest($3,'sha256'),'hex'),now()+interval '90 seconds')").bind(id).bind(session_id).bind(&token).execute(&s.db).await;
+    match inserted{Ok(_)=>Json(json!({"challenge_id":id,"nonce":token,"expires_in":90})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to issue attendance challenge").into_response()}
 }
 async fn checkin(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CheckIn>)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};

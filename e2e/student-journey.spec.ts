@@ -5,6 +5,7 @@ const password = process.env.E2E_TEST_PASSWORD
 
 const journeyRoutes = [
   '/marketplace',
+  '/department',
   '/study-pools',
   '/lost-found',
   '/profile',
@@ -28,11 +29,14 @@ test.describe('authenticated student journey', () => {
 
   test('marketplace discovery and listing form journey works', async ({ page }) => {
     await signIn(page)
+    await page.goto('/department')
+    await expect(page.getByLabel('Matric number')).toBeVisible()
+    await expect(page.getByLabel('Password')).toBeVisible()
     await page.goto('/marketplace')
     await expect(page).toHaveURL(/\/marketplace$/)
     await expect(page.getByRole('heading', { name: 'Marketplace', exact: true })).toBeVisible()
 
-    const search = page.getByPlaceholder('Search listings...')
+    const search = page.getByLabel('Search listings')
     await search.fill('__campus_plug_no_match__')
     await expect(page.getByText('No listings found')).toBeVisible()
     await search.fill('')

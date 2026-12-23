@@ -130,7 +130,7 @@ export function deriveTransactionLifecycle(
           ? 'The transaction has been resolved and seller settlement is recorded.'
           : payout.status === 'needs_attention'
             ? payout.description
-            : 'The transaction resolution is recorded, but seller payout is not yet confirmed. Do not treat this as paid.',
+            : 'The transaction resolution is recorded. Server settlement is still being confirmed, and seller payout is not yet confirmed. Do not treat this as paid.',
         tone: payout.settled ? 'success' : 'warning',
       }
     case 'cancelled': {

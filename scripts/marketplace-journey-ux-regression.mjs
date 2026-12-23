@@ -53,14 +53,18 @@ assertIncludes(states, "label: 'Resolved'",
 
 assertIncludes(gigs, 'How service bookings work',
   'Service listings must explain the booking journey');
-assertIncludes(gigs, 'does not charge your wallet or hold money in escrow',
-  'Service booking UI must disclose that it does not collect or hold payment');
+assertIncludes(gigs, "table: 'service_booking_escrows'",
+  'Service booking UI must refresh authoritative escrow state');
 assertIncludes(gigs, 'Message {isSeller ? \'customer\' : \'provider\'}',
   'Both service booking participants must have a direct chat action');
 assertIncludes(serviceActions, 'Mark delivered',
   'Provider must explicitly mark service delivery');
-assertIncludes(serviceActions, 'Confirm service received',
-  'Customer must explicitly confirm service receipt');
+assertIncludes(serviceActions, 'Confirm service and release funds',
+  'Customer must explicitly confirm service receipt and release held funds');
+assertIncludes(serviceActions, 'Funds stay held until customer confirmation',
+  'Service booking UI must disclose the protected escrow hold');
+assertIncludes(serviceActions, 'automatic release 72 hours after delivery',
+  'Service booking UI must disclose the bounded post-delivery review window');
 
 for (const source of [gigs, booking]) {
   if (source.includes('Payment collected on confirmation via PlugPay')) {

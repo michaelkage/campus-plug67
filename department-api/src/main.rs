@@ -76,14 +76,14 @@ async fn create_session(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<
     }
 }
 async fn list_sessions(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     match sqlx::query("SELECT id,course_code,title,starts_at,ends_at,venue,status FROM cp_attendance_sessions WHERE department=(SELECT department FROM cp_students WHERE id=$1) ORDER BY starts_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
         Ok(rows)=>Json(json!({"sessions":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"course_code":r.get::<String,_>("course_code"),"title":r.get::<String,_>("title"),"starts_at":r.get::<chrono::DateTime<Utc>,_>("starts_at"),"ends_at":r.get::<chrono::DateTime<Utc>,_>("ends_at"),"venue":r.get::<Option<String>,_>("venue"),"status":r.get::<String,_>("status")})).collect::<Vec<_>>()})).into_response(),
         Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load attendance sessions").into_response()
     }
 }
 async fn attendance_challenge(State(s):State<AppState>,headers:HeaderMap,Json(input):Json<serde_json::Value>)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     let session_id=match input.get("session_id").and_then(Value::as_str).and_then(|v|Uuid::parse_str(v).ok()){Some(v)=>v,None=>return response_error(StatusCode::BAD_REQUEST,"Valid session_id is required").into_response()};
     let belongs=sqlx::query("SELECT 1 FROM cp_attendance_sessions a JOIN cp_students st ON st.department=a.department WHERE a.id=$1 AND st.id=$2 AND a.status='scheduled' AND now() BETWEEN a.starts_at-interval '10 minutes' AND a.ends_at").bind(session_id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
     if !matches!(belongs,Ok(Some(_))){return response_error(StatusCode::NOT_FOUND,"Attendance session is unavailable").into_response()}
@@ -92,7 +92,7 @@ async fn attendance_challenge(State(s):State<AppState>,headers:HeaderMap,Json(in
     match inserted{Ok(_)=>Json(json!({"challenge_id":id,"nonce":token,"expires_in":90})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to issue attendance challenge").into_response()}
 }
 async fn checkin(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CheckIn>)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     if i.nonce.len()<24 || i.nonce.len()>160{return response_error(StatusCode::BAD_REQUEST,"Invalid attendance proof").into_response()}
     let id=Uuid::parse_str(&c.sub).unwrap();
     let result=sqlx::query("WITH claimed AS (UPDATE cp_attendance_challenges SET consumed_at=now() WHERE id=$3 AND session_id=$1 AND token_hash=encode(digest($4,'sha256'),'hex') AND consumed_at IS NULL AND expires_at>now() RETURNING session_id) INSERT INTO cp_attendance_records(session_id,student_id,challenge_id,proof_hash,status) SELECT c.session_id,$2,$3,encode(digest($4,'sha256'),'hex'),'present' FROM claimed c JOIN cp_attendance_sessions s ON s.id=c.session_id JOIN cp_students st ON st.id=$2 AND st.department=s.department WHERE s.status='scheduled' AND now() BETWEEN s.starts_at-interval '10 minutes' AND s.ends_at ON CONFLICT(session_id,student_id) DO NOTHING")
@@ -100,28 +100,28 @@ async fn checkin(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CheckIn
     match result {Ok(r) if r.rows_affected()==1=>Json(json!({"success":true,"status":"present"})).into_response(),Ok(_)=>response_error(StatusCode::CONFLICT,"Already checked in, session closed, or invalid session").into_response(),Err(_)=>response_error(StatusCode::BAD_REQUEST,"Attendance check-in could not be accepted").into_response()}
 }
 async fn list_posts(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     match sqlx::query("SELECT p.id,p.kind,p.title,p.body,p.category,p.source_url,p.created_at,p.author_id,st.full_name AS author_name FROM cp_department_posts p JOIN cp_students st ON st.id=p.author_id WHERE p.department=(SELECT department FROM cp_students WHERE id=$1) AND p.status='published' ORDER BY p.created_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
         Ok(rows)=>Json(json!({"posts":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"kind":r.get::<String,_>("kind"),"title":r.get::<String,_>("title"),"body":r.get::<String,_>("body"),"category":r.get::<Option<String>,_>("category"),"source_url":r.get::<Option<String>,_>("source_url"),"created_at":r.get::<chrono::DateTime<Utc>,_>("created_at"),"author_name":r.get::<String,_>("author_name")})).collect::<Vec<_>>()})).into_response(),
         Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load department feed").into_response()
     }
 }
 async fn create_post(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreatePost>)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     if !["news","assignment","test_topic","student_update","rumour","resource","alert"].contains(&i.kind.as_str()) || i.title.trim().is_empty() || i.body.trim().is_empty(){return response_error(StatusCode::BAD_REQUEST,"Invalid post type, title or content").into_response()}
     if i.kind=="news"||i.kind=="assignment"||i.kind=="test_topic"||i.kind=="alert"||i.kind=="resource"{if require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]).is_err(){return response_error(StatusCode::FORBIDDEN,"Only authorised department staff can publish this content").into_response()}}
     let id=Uuid::new_v4();let result=sqlx::query("INSERT INTO cp_department_posts(id,department,author_id,kind,title,body,category,source_url,status) SELECT $1,department,$2,$3,$4,$5,$6,$7,'published' FROM cp_students WHERE id=$2").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).bind(i.kind).bind(i.title.trim()).bind(i.body.trim()).bind(i.category).bind(i.source_url).execute(&s.db).await;
     match result{Ok(_)=>(StatusCode::CREATED,Json(json!({"id":id}))).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to publish post").into_response()}
 }
 async fn report(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreateReport>)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     if i.reason.trim().len()<3 || !["post","message","resource","student"].contains(&i.target_type.as_str()){return response_error(StatusCode::BAD_REQUEST,"Select a valid target and report reason").into_response()}
     match sqlx::query("INSERT INTO cp_reports(reporter_id,target_type,target_id,reason,details) VALUES($1,$2,$3,$4,$5)").bind(Uuid::parse_str(&c.sub).unwrap()).bind(i.target_type).bind(i.target_id).bind(i.reason.trim()).bind(i.details).execute(&s.db).await{
         Ok(_)=>(StatusCode::CREATED,Json(json!({"success":true}))).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to submit report").into_response()
     }
 }
 async fn import_student(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<ImportStudent>)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
     let matric=i.matric_number.trim().to_uppercase();let surname=i.surname.trim().to_lowercase();
     if matric.is_empty()||surname.len()<2||i.full_name.trim().is_empty()||i.department.trim().is_empty(){return response_error(StatusCode::BAD_REQUEST,"Student record is incomplete").into_response()}
     let hash=match hash_password(&surname){Ok(h)=>h,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to prepare account").into_response()};
@@ -131,14 +131,14 @@ async fn import_student(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<
     }
 }
 async fn routes(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     match sqlx::query("SELECT id,title,url,kind,created_at FROM cp_resources WHERE department=(SELECT department FROM cp_students WHERE id=$1) AND is_active=true ORDER BY created_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
         Ok(rows)=>Json(json!({"resources":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"title":r.get::<String,_>("title"),"url":r.get::<String,_>("url"),"kind":r.get::<String,_>("kind"),"created_at":r.get::<chrono::DateTime<Utc>,_>("created_at")})).collect::<Vec<_>>()})).into_response(),
         Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load resources").into_response()
     }
 }
 async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>)->impl IntoResponse{
-    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
+    let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
     match sqlx::query("UPDATE cp_attendance_sessions SET status='cancelled',updated_at=now() WHERE id=$1 AND created_by=$2 AND status='scheduled'").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{
         Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),Ok(_)=>response_error(StatusCode::NOT_FOUND,"Session not found or cannot be cancelled").into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to cancel session").into_response()
     }

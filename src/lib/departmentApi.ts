@@ -1,0 +1,23 @@
+const API_BASE=(import.meta.env.VITE_DEPARTMENT_API_URL||'').replace(/\/$/,'')
+export type DepartmentSession={id:string;course_code:string;title:string;starts_at:string;ends_at:string;venue:string|null;status:string}
+export type DepartmentPost={id:string;kind:string;title:string;body:string;category:string|null;source_url:string|null;created_at:string;author_name:string}
+export type DepartmentStudent={id:string;matric_number:string;full_name:string;department:string;programme:string|null;level:string|null;role:string;must_change_password:boolean}
+const TOKEN_KEY='cp_department_token_v1'
+export function getDepartmentToken(){return sessionStorage.getItem(TOKEN_KEY)}
+export function setDepartmentToken(token:string){sessionStorage.setItem(TOKEN_KEY,token)}
+export function clearDepartmentToken(){sessionStorage.removeItem(TOKEN_KEY)}
+async function request<T>(path:string,init:RequestInit={}):Promise<T>{
+ if(!API_BASE)throw new Error('Department service is not configured yet. Contact the Campus Plug team.')
+ const token=getDepartmentToken()
+ const response=await fetch(API_BASE+path,{...init,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}),...init.headers}})
+ const payload=await response.json().catch(()=>({error:'Unexpected server response'}))
+ if(!response.ok)throw new Error(payload.error||'Department request failed')
+ return payload as T
+}
+export async function departmentLogin(matric_number:string,password:string){const result=await request<{access_token:string;must_change_password:boolean;student:{id:string;matric_number:string;role:string}}>('/api/v1/auth/login',{method:'POST',body:JSON.stringify({matric_number,password})});setDepartmentToken(result.access_token);return result}
+export async function departmentMe(){return request<{student:DepartmentStudent}>('/api/v1/auth/me')}
+export async function changeDepartmentPassword(current_password:string,new_password:string){return request<{success:boolean}>('/api/v1/auth/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})})}
+export async function departmentSessions(){return request<{sessions:DepartmentSession[]}>('/api/v1/attendance/sessions')}
+export async function departmentFeed(){return request<{posts:DepartmentPost[]}>('/api/v1/feed')}
+export async function departmentResources(){return request<{resources:{id:string;title:string;url:string;kind:string;created_at:string}[]}>('/api/v1/resources')}
+export async function departmentCheckIn(session_id:string,challenge_id:string,nonce:string){return request<{success:boolean}>('/api/v1/attendance/check-in',{method:'POST',body:JSON.stringify({session_id,challenge_id,nonce})})}

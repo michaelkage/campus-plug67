@@ -70,6 +70,9 @@ export const queryKeys = {
     profile: (userId: string) => ['trust', 'profile', userId] as const,
     reports: (userId: string) => ['trust', 'reports', userId] as const,
   },
+  workspace: {
+    overview: (userId: string) => ['workspace', 'overview', userId] as const,
+  },
   search: {
     listings: (query: string, filters: Record<string, unknown> = {}) =>
       ['search', 'listings', query, filters] as const,

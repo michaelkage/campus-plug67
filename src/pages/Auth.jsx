@@ -1,6 +1,6 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { useAuth } from '@/contexts/AuthContext'
 import { ArrowRight, Eye, EyeOff, Fingerprint, LockKeyhole, Mail, ShieldCheck, Zap } from 'lucide-react'
@@ -285,6 +285,15 @@ export default function Auth() {
                   After confirming your email, you can use Campus Plug while campus membership is pending. Submit your student evidence in Settings to request verification.
                 </p>
               )}
+            </div>
+
+            <div className="mt-5 rounded-md border border-primary/20 bg-primary/[0.04] p-4 text-center">
+              <p className="text-sm font-bold text-on-surface">Building Department student or staff?</p>
+              <p className="mt-1 text-xs leading-5 text-on-surface-variant">Use your matric number and department-issued password in the separate department portal.</p>
+              <Link to="/department" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-primary/30 px-4 text-sm font-bold text-primary transition-colors hover:bg-primary/10">
+                Open department login
+                <ArrowRight size={15} className="ml-2" />
+              </Link>
             </div>
 
             <div className="mt-6 flex items-center justify-center gap-2 text-[11px] text-on-surface/20">

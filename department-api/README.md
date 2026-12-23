@@ -13,12 +13,25 @@ unchanged.
 - Health check: `/healthz`
 
 Required environment:
-- `DATABASE_URL`: private PostgreSQL connection string for the existing Supabase project.
+- `DATABASE_URL`: private PostgreSQL connection string for the existing Supabase project. On Render, use the Supabase **shared Session pooler** (IPv4, port `5432`), not the direct `db.<project-ref>.supabase.co` endpoint (IPv6-only on projects without the IPv4 add-on). Copy the exact pooler host from Supabase → Connect → Session pooler. Authenticate with the dedicated role using username `cp_department_api_login.<project-ref>` and require TLS (`sslmode=require`). The shared Session pooler supports persistent connections and prepared statements.
 - `DEPARTMENT_JWT_SECRET`: independently generated random secret of at least 32 characters.
 - `CORS_ORIGINS`: comma-separated exact frontend origins, including the deployed GitHub Pages origin.
 - `PORT`: supplied by Render.
 
 Do not put database credentials or the JWT secret in GitHub Pages/Vite variables.
+
+## Render-to-Supabase connectivity
+
+Render web services use IPv4 networking. Supabase direct database endpoints are IPv6-only
+unless the project has the IPv4 add-on, so a direct `db.<project-ref>.supabase.co:5432`
+URL can fail at startup with a network-unreachable error even when `DATABASE_URL` is set.
+Use the shared **Session pooler** connection copied from the Supabase Connect dialog instead.
+It is IPv4-compatible, uses port `5432`, and supports prepared statements.
+
+For the dedicated department login, the shared-pooler username format is
+`cp_department_api_login.<project-ref>`. Keep the database password only in Render's
+`DATABASE_URL`; never commit it or place it in a Vite/GitHub Pages variable. Do not guess
+the pooler hostname from the region: copy the exact hostname shown in the Connect dialog.
 
 ## Database
 
@@ -56,14 +69,14 @@ official register before loading.
 ## Security boundary / remaining rollout gates
 
 Attendance is server-validated against the scheduled session window and enforces one
-record per student/session. Browser signals cannot prove human presence; production
-rollout must add challenge issuance/verification, rate limits, anomaly review, and
-a physical attendance policy. Do not advertise QR/nonce attendance as macro-proof.
+record per student/session. A short-lived, single-use nonce challenge and per-student
+rate limit protect check-in against replay. Browser signals cannot prove human presence;
+retain an operational physical-attendance policy and anomaly review.
 
-Email recovery and delayed attendance exports require an approved mail provider and
-worker credentials; these are not enabled until configured. Chat media moderation,
-resource writes, and admin report-review endpoints are follow-on API work. Existing
-Campus Plug chat remains untouched.
+Email delivery and delayed attendance exports require the separate Render worker and
+valid mail-provider credentials. The Department Portal includes scoped resource writes,
+moderation reports, request submission/review, department chat, student imports, and
+attendance exports. Existing Campus Plug marketplace chat remains untouched.
 
 
 ## Deployment sequence
@@ -74,8 +87,7 @@ Campus Plug chat remains untouched.
 3. Set GitHub repository Actions variable `VITE_DEPARTMENT_API_URL` to the API origin,
    then run the existing Pages workflow.
 4. Provision the first administrator with the bootstrap binary.
-5. Import verified students with the admin API. The current import route accepts one
-   JSON student record per request.
+5. Import the verified register with the bulk admin endpoint or add students individually. The bulk endpoint does not return student identity details to the administrator.
 6. The separate `render.worker.yaml` worker needs a paid Render worker plan plus
    `RESEND_API_KEY` and `ATTENDANCE_FROM_EMAIL`. It is not part of the free API
    Blueprint and cannot send email until these are configured.

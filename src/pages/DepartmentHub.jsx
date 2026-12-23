@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react'
-import {BookOpen,CalendarCheck,FileText,LogOut,ShieldCheck,TriangleAlert,Users} from 'lucide-react'
+import {BookOpen,CalendarCheck,FileText,LogOut,ShieldCheck,AlertTriangle,Users} from 'lucide-react'
 import {changeDepartmentPassword,clearDepartmentToken,createAttendanceChallenge,createDepartmentReport,departmentCheckIn,departmentChat,departmentFeed,sendDepartmentMessage,departmentLogin,departmentMe,departmentResources,departmentSessions} from '@/lib/departmentApi'
 import toast from 'react-hot-toast'
 import DepartmentAdminPanel from '@/components/department/DepartmentAdminPanel'

@@ -352,7 +352,7 @@ export type Database = {
           subcategory?: string | null
           condition: string
           seller_id: string
-          status: 'active' | 'reserved' | 'sold' | 'removed' | 'pending'
+          status: 'active' | 'reserved' | 'sold' | 'removed' | 'pending' | 'deleted'
           images: string[]
           location_lat?: number | null
           location_long?: number | null

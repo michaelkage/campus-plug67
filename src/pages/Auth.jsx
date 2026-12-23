@@ -172,6 +172,7 @@ export default function Auth() {
                   ? 'Use your email address to continue where you left off.'
                   : 'Join your campus community in a few quick steps.'}
               </p>
+              <Link to="/department" className="mt-4 inline-flex items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2.5 text-sm font-bold text-primary transition-colors hover:bg-primary/10">Department student? Sign in with your matric number <ArrowRight size={15}/></Link>
             </header>
 
             <div className="mb-7 grid grid-cols-2 rounded-md border border-outline-variant bg-surface-container p-1">

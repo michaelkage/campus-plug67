@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase, formatNaira } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
+import { useMarketplaceListing } from '@/features/marketplace/useMarketplaceListings'
 import { isReleaseGateOpen } from '@/lib/escrowTiming'
 import { useTransactionStatus } from '@/hooks/useRealtime'
 import toast from 'react-hot-toast'
@@ -178,17 +179,7 @@ export default function ListingDetail() {
   const [buying, setBuying] = useState(false)
   const [liveTx, setLiveTx] = useState(null)
 
-  const { data: listing, isLoading } = useQuery({
-    queryKey: ['listing', id],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('listings')
-        .select('*, profiles!listings_seller_id_fkey(id, full_name, university, plug_score, total_sales, avatar_url, badges, is_verified)')
-        .eq('id', id).single()
-      if (error) throw error
-      return data
-    },
-  })
+  const { data: listing, isLoading } = useMarketplaceListing(id)
 
   const { data: existingTx } = useQuery({
     queryKey: ['transaction', id, user?.id],

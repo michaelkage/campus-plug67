@@ -347,12 +347,13 @@ export type Database = {
           id: string
           title: string
           description: string
+          search_vector?: string | null
           price: number
           category: string
           subcategory?: string | null
           condition: string
           seller_id: string
-          status: 'active' | 'reserved' | 'sold' | 'removed' | 'pending' | 'deleted'
+          status: 'active' | 'reserved' | 'sold' | 'removed' | 'deleted' | 'pending'
           images: string[]
           location_lat?: number | null
           location_long?: number | null
@@ -364,9 +365,24 @@ export type Database = {
           featured?: boolean | null
           is_trending?: boolean | null
           exif_flagged?: boolean | null
+          hostel?: string | null
+          metadata_verified?: boolean | null
+          floor_override?: boolean | null
+          listing_mode?: 'sale' | 'both' | null
+          rental_daily_rate_kobo?: number | null
+          rental_security_deposit_kobo?: number | null
+          rental_min_days?: number | null
+          rental_max_days?: number | null
         }
         Insert: Omit<Database['public']['Tables']['listings']['Row'], 'id' | 'created_at' | 'updated_at' | 'view_count'>
         Update: Partial<Database['public']['Tables']['listings']['Row']>
+        Relationships: [{
+          foreignKeyName: 'listings_seller_id_fkey'
+          columns: ['seller_id']
+          isOneToOne: false
+          referencedRelation: 'profiles'
+          referencedColumns: ['id']
+        }]
       }
 
       // ── ticker_events ────────────────────────────────────────────────────────

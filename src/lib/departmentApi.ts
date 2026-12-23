@@ -23,3 +23,8 @@ export async function departmentResources(){return request<{resources:{id:string
 export async function departmentCheckIn(session_id:string,challenge_id:string,nonce:string){return request<{success:boolean}>('/api/v1/attendance/check-in',{method:'POST',body:JSON.stringify({session_id,challenge_id,nonce})})}
 
 export async function createAttendanceChallenge(session_id:string){return request<{challenge_id:string;nonce:string;expires_in:number}>('/api/v1/attendance/challenge',{method:'POST',body:JSON.stringify({session_id})})}
+
+export type DepartmentMessage={id:string;body:string;media_url:string|null;created_at:string;author_name:string}
+export async function departmentChat(){return request<{messages:DepartmentMessage[]}>('/api/v1/chat')}
+export async function sendDepartmentMessage(body:string,media_url?:string){return request<{id:string}>('/api/v1/chat',{method:'POST',body:JSON.stringify({body,media_url})})}
+export async function updateDepartmentPrivacy(show_email:boolean,show_level:boolean){return request<{success:boolean}>('/api/v1/auth/privacy',{method:'PATCH',body:JSON.stringify({show_email,show_level})})}

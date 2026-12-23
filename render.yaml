@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: campus-plug-department-api
+    runtime: rust
+    region: singapore
+    plan: starter
+    rootDir: department-api
+    buildCommand: cargo build --release
+    startCommand: ./target/release/campus-plug-department-api
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DEPARTMENT_JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://michaelkage.github.io

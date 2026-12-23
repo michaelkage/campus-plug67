@@ -42,6 +42,10 @@ for (const required of [
   'paystack-escrow-refunded:',
   'post_seller_payout_journal_event',
   'paystack-payout:',
+  'public.record_paystack_transfer(',
+  'Payout status trigger automatically posts the success journal',
+  'Payout status trigger automatically posts the reversal journal',
+  'Duplicate provider reversal cannot create a second compensating journal',
   'Campus Wallet escrow hold',
   'Campus Wallet micro-escrow release',
   'Campus Wallet micro-escrow refund',
@@ -79,11 +83,13 @@ for (const required of [
 
 const databaseTest = read('supabase/tests/financial_journal.test.sql');
 for (const required of [
-  'SELECT plan(34)',
+  'SELECT plan(42)',
   'paystack-escrow-funded:',
   'paystack-escrow-released:',
   'paystack-escrow-refunded:',
   'paystack-payout:',
+  'cp_tr_journalfixture0008',
+  'RCP_journalfixture8',
   'financial_journal_trial_balance',
   'Journal entry history cannot be edited',
   'Unbalanced journal postings are rejected before commit',

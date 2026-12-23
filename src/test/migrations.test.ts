@@ -78,9 +78,9 @@ describe('escrow status vocabulary', () => {
     return [...effective!.matchAll(/'([a-z_]+)'/g)].map(match => match[1]).sort()
   }
 
-  it('accepts exactly the seven escrow states the client engine models', () => {
+  it('accepts the eight supported escrow states including the legacy terminal value', () => {
     expect(transactionStatuses()).toEqual([
-      'cancelled', 'disputed', 'locked', 'meetup_initiated',
+      'cancelled', 'completed', 'disputed', 'locked', 'meetup_initiated',
       'pending', 'release_requested', 'released',
     ])
   })

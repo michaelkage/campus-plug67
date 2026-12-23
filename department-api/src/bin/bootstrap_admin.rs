@@ -15,7 +15,7 @@ async fn main()->Result<(),Box<dyn std::error::Error>>{
  let salt=SaltString::generate(&mut OsRng);
  let hash=Argon2::default().hash_password(password.as_bytes(),&salt).map_err(|e|std::io::Error::other(e.to_string()))?.to_string();
  let pool=PgPoolOptions::new().max_connections(1).connect(&db).await?;
- sqlx::query("INSERT INTO cp_students(matric_number,full_name,department,password_hash,role,must_change_password) VALUES($1,$2,$3,$4,'department_admin',false) ON CONFLICT(matric_number) DO UPDATE SET full_name=excluded.full_name,department=excluded.department,password_hash=excluded.password_hash,role='department_admin',must_change_password=false,is_active=true,updated_at=now()")
+ sqlx::query("INSERT INTO cp_students(matric_number,full_name,department,password_hash,role,must_change_password) VALUES($1,$2,$3,$4,'department_admin',true) ON CONFLICT(matric_number) DO UPDATE SET full_name=excluded.full_name,department=excluded.department,password_hash=excluded.password_hash,role='department_admin',must_change_password=true,is_active=true,updated_at=now()")
   .bind(matric).bind(name).bind(department).bind(hash).execute(&pool).await?;
  println!("Department administrator provisioned. Credentials were not printed.");
  Ok(())

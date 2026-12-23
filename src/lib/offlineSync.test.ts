@@ -16,15 +16,6 @@ const mocks = vi.hoisted(() => {
       if (index >= 0) rows.splice(index, 1)
     }),
   }
-  
-  it('keeps transient server failures retryable beyond the old attempt cap', async () => {
-    rows.push({ id: 'offline-handoff-receipt:tx-4', ownerId: 'buyer-1', kind: 'offline-handoff-receipt', payload: { transactionId: 'tx-4', voucherId: 'v-4', token: 'secret' }, status: 'queued', updatedAt: Date.now(), attempts: 15 })
-    rpc.mockResolvedValue({ data: null, error: Object.assign(new Error('service temporarily unavailable'), { status: 503 }) })
-    await syncOfflineQueue('buyer-1')
-    expect(rows[0].status).toBe('queued')
-    expect(rows[0].attempts).toBe(16)
-    expect(rows[0].nextAttemptAt).toBeGreaterThan(Date.now())
-  })
 })
 const { rows, rpc, list, save, remove } = mocks
 
@@ -35,7 +26,7 @@ vi.mock('@/lib/transactionState', () => ({
   removeLocalTransaction: mocks.remove,
 }))
 vi.mock('@/lib/offlineHandoff', () => ({
-  offlineHandoffReceiptKey: (id: string) => `offline-handoff-receipt:${id}`,
+  offlineHandoffReceiptKey: (id: string) => 'offline-handoff-receipt:' + id,
 }))
 
 import { syncOfflineQueue } from './offlineSync'
@@ -76,6 +67,15 @@ describe('offline outbox replay policy', () => {
     await syncOfflineQueue('buyer-1')
     expect(rows[0].status).toBe('queued')
     expect(rows[0].attempts).toBe(1)
+    expect(rows[0].nextAttemptAt).toBeGreaterThan(Date.now())
+  })
+
+  it('keeps transient server failures retryable beyond the old attempt cap', async () => {
+    rows.push({ id: 'offline-handoff-receipt:tx-4', ownerId: 'buyer-1', kind: 'offline-handoff-receipt', payload: { transactionId: 'tx-4', voucherId: 'v-4', token: 'secret' }, status: 'queued', updatedAt: Date.now(), attempts: 15 })
+    rpc.mockResolvedValue({ data: null, error: Object.assign(new Error('service temporarily unavailable'), { status: 503 }) })
+    await syncOfflineQueue('buyer-1')
+    expect(rows[0].status).toBe('queued')
+    expect(rows[0].attempts).toBe(16)
     expect(rows[0].nextAttemptAt).toBeGreaterThan(Date.now())
   })
 })

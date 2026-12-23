@@ -44,3 +44,5 @@ export async function myDepartmentRequests(){return request<{requests:Department
 export async function adminDepartmentRequests(){return request<{requests:DepartmentRequest[]}>('/api/v1/admin/requests')}
 export async function reviewDepartmentRequest(id:string,status:string,response:string){return request<{success:boolean}>(`/api/v1/admin/requests/${id}`,{method:'PATCH',body:JSON.stringify({status,response})})}
 export async function bulkImportDepartmentStudents(items:{matric_number:string;full_name:string;surname:string;programme?:string;level?:string}[]){return request<{created:number;skipped_existing:number;total_processed:number;student_details_returned:boolean}>('/api/v1/admin/students/bulk',{method:'POST',body:JSON.stringify(items)})}
+
+export async function departmentHealth(){return request<{status:string;service:string}>('/healthz')}

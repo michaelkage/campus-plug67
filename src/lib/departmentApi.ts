@@ -37,3 +37,10 @@ export async function departmentReports(){return request<{reports:{id:string;tar
 export async function reviewDepartmentReport(id:string,status:string){return request<{success:boolean}>(`/api/v1/reports/${id}/review`,{method:'PATCH',body:JSON.stringify({status})})}
 
 export async function createDepartmentReport(target_type:string,target_id:string,reason:string,details?:string){return request<{success:boolean}>('/api/v1/reports',{method:'POST',body:JSON.stringify({target_type,target_id,reason,details})})}
+
+export type DepartmentRequest={id:string;category:string;subject:string;description:string;status:string;response:string|null;created_at:string;updated_at:string}
+export async function createDepartmentRequest(input:{category:string;subject:string;description:string}){return request<{id:string;status:string}>('/api/v1/requests',{method:'POST',body:JSON.stringify(input)})}
+export async function myDepartmentRequests(){return request<{requests:DepartmentRequest[]}>('/api/v1/requests/me')}
+export async function adminDepartmentRequests(){return request<{requests:DepartmentRequest[]}>('/api/v1/admin/requests')}
+export async function reviewDepartmentRequest(id:string,status:string,response:string){return request<{success:boolean}>(`/api/v1/admin/requests/${id}`,{method:'PATCH',body:JSON.stringify({status,response})})}
+export async function bulkImportDepartmentStudents(items:{matric_number:string;full_name:string;surname:string;programme?:string;level?:string}[]){return request<{created:number;skipped_existing:number;total_processed:number;student_details_returned:boolean}>('/api/v1/admin/students/bulk',{method:'POST',body:JSON.stringify(items)})}

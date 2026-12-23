@@ -35,3 +35,5 @@ export async function importDepartmentStudent(input:{matric_number:string;full_n
 export async function createDepartmentResource(input:{title:string;url:string;kind:string}){return request<{id:string}>('/api/v1/resources',{method:'POST',body:JSON.stringify(input)})}
 export async function departmentReports(){return request<{reports:{id:string;target_type:string;target_id:string;reason:string;details:string|null;status:string;created_at:string;reporter:string}[]}>('/api/v1/reports')}
 export async function reviewDepartmentReport(id:string,status:string){return request<{success:boolean}>(`/api/v1/reports/${id}/review`,{method:'PATCH',body:JSON.stringify({status})})}
+
+export async function createDepartmentReport(target_type:string,target_id:string,reason:string,details?:string){return request<{success:boolean}>('/api/v1/reports',{method:'POST',body:JSON.stringify({target_type,target_id,reason,details})})}

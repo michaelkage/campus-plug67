@@ -18,6 +18,9 @@ use uuid::Uuid;
 #[derive(Deserialize)] struct CreateSession { course_code: String, title: String, starts_at: chrono::DateTime<Utc>, ends_at: chrono::DateTime<Utc>, venue: Option<String> }
 #[derive(Deserialize)] struct CreatePost { kind: String, title: String, body: String, category: Option<String>, source_url: Option<String> }
 #[derive(Deserialize)] struct CreateReport { target_type: String, target_id: Uuid, reason: String, details: Option<String> }
+#[derive(Deserialize)] struct CreateResource { title:String, url:String, kind:String }
+#[derive(Deserialize)] struct ReviewReport { status:String }
+#[derive(Deserialize)] struct RoleChange { role:String }
 #[derive(Deserialize)] struct ImportStudent { matric_number: String, full_name: String, surname: String, email: Option<String>, department: String, programme: Option<String>, level: Option<String> }
 
 fn response_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) { (status, Json(json!({"error":message}))) }
@@ -130,6 +133,30 @@ async fn import_student(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<
         Ok(_)=>(StatusCode::CREATED,Json(json!({"success":true,"must_change_password":true}))).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to import student").into_response()
     }
 }
+async fn create_resource(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreateResource>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
+ if i.title.trim().is_empty()||i.url.trim().is_empty()||!["drive","pdf","slides","document","video","other"].contains(&i.kind.as_str())||!(i.url.starts_with("https://")||i.url.starts_with("http://")){return response_error(StatusCode::BAD_REQUEST,"Provide a title, valid URL and resource type").into_response()}
+ let id=Uuid::new_v4();match sqlx::query("INSERT INTO cp_resources(id,department,title,url,kind,uploaded_by) SELECT $1,department,$2,$3,$4,id FROM cp_students WHERE id=$5").bind(id).bind(i.title.trim()).bind(i.url.trim()).bind(i.kind).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{Ok(_)=>(StatusCode::CREATED,Json(json!({"id":id}))).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to save resource").into_response()}
+}
+async fn review_report(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>,Json(i):Json<ReviewReport>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+ if !["reviewing","resolved","dismissed"].contains(&i.status.as_str()){return response_error(StatusCode::BAD_REQUEST,"Invalid report status").into_response()}
+ match sqlx::query("UPDATE cp_reports SET status=$1,reviewed_by=$2,reviewed_at=now() WHERE id=$3 AND reporter_id IN (SELECT id FROM cp_students WHERE department=(SELECT department FROM cp_students WHERE id=$2))").bind(i.status).bind(Uuid::parse_str(&c.sub).unwrap()).bind(id).execute(&s.db).await{Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),Ok(_)=>response_error(StatusCode::NOT_FOUND,"Report not found").into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to review report").into_response()}
+}
+async fn set_student_role(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>,Json(i):Json<RoleChange>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+ if !["student","course_rep","assistant_course_rep","class_governor"].contains(&i.role.as_str()){return response_error(StatusCode::BAD_REQUEST,"Invalid departmental role").into_response()}
+ match sqlx::query("UPDATE cp_students target SET role=$1,updated_at=now() WHERE target.id=$2 AND target.department=(SELECT department FROM cp_students WHERE id=$3)").bind(i.role).bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),Ok(_)=>response_error(StatusCode::NOT_FOUND,"Student not found in your department").into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update role").into_response()}
+}
+async fn attendance_export(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
+ let session=sqlx::query("SELECT title,course_code,starts_at,ends_at FROM cp_attendance_sessions WHERE id=$1 AND department=(SELECT department FROM cp_students WHERE id=$2)").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
+ let session=match session{Ok(Some(v))=>v,Ok(None)=>return response_error(StatusCode::NOT_FOUND,"Session not found").into_response(),Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to export attendance").into_response()};
+ let rows=match sqlx::query("SELECT st.full_name,st.matric_number,r.status,r.checked_in_at FROM cp_attendance_records r JOIN cp_students st ON st.id=r.student_id WHERE r.session_id=$1 ORDER BY st.matric_number").bind(id).fetch_all(&s.db).await{Ok(v)=>v,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to export attendance").into_response()};
+ let mut out=format!("CAMPUS PLUG ATTENDANCE LOG\n{} ({})\n{} - {}\n\nFULL NAME | MATRIC NUMBER | STATUS | CHECKED IN\n",session.get::<String,_>("title"),session.get::<String,_>("course_code"),session.get::<chrono::DateTime<Utc>,_>("starts_at"),session.get::<chrono::DateTime<Utc>,_>("ends_at"));
+ for row in rows{out.push_str(&format!("{} | {} | {} | {}\n",row.get::<String,_>("full_name"),row.get::<String,_>("matric_number"),row.get::<String,_>("status"),row.get::<chrono::DateTime<Utc>,_>("checked_in_at")));}
+ (StatusCode::OK,[(header::CONTENT_TYPE,"text/plain; charset=utf-8")],out).into_response()
+}
 async fn routes(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     match sqlx::query("SELECT id,title,url,kind,created_at FROM cp_resources WHERE department=(SELECT department FROM cp_students WHERE id=$1) AND is_active=true ORDER BY created_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
@@ -152,7 +179,7 @@ async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path
     let state=AppState{db,jwt_secret:Arc::new(jwt_secret)};
     let origin=env::var("CORS_ORIGINS").unwrap_or_else(|_|"https://michaelkage.github.io".into());
     let cors=CorsLayer::new().allow_origin(origin.split(',').filter_map(|v|v.trim().parse().ok()).collect::<Vec<_>>()).allow_methods(Any).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE]);
-    let app=Router::new().route("/healthz",get(health)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/resources",get(routes)).route("/api/v1/reports",post(report)).route("/api/v1/admin/students",post(import_student)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
+    let app=Router::new().route("/healthz",get(health)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/reports",post(report)).route("/api/v1/admin/students",post(import_student)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
     let addr:SocketAddr=format!("0.0.0.0:{}",env::var("PORT").unwrap_or_else(|_|"10000".into())).parse().expect("invalid PORT");
     tracing::info!("department API listening on {addr}");let listener=tokio::net::TcpListener::bind(addr).await.expect("bind failed");axum::serve(listener,app).await.expect("server failed");
 }

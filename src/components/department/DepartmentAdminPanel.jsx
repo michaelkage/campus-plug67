@@ -11,7 +11,7 @@ export default function DepartmentAdminPanel({isAdmin=false}){
  const[resourceTitle,setResourceTitle]=useState(''),[resourceUrl,setResourceUrl]=useState(''),[resourceKind,setResourceKind]=useState('drive')
  const[reports,setReports]=useState([]),[busy,setBusy]=useState(false)
  async function loadReports(){try{const r=await departmentReports();setReports(r.reports)}catch(e){toast.error(e.message)}}
- useEffect(()=>{loadReports()},[])
+ useEffect(()=>{if(isAdmin)loadReports()},[isAdmin])
  async function submit(action){setBusy(true);try{await action();toast.success('Saved');await loadReports()}catch(e){toast.error(e.message)}finally{setBusy(false)}}
  return <section className="space-y-4"><div><p className="text-xs font-bold uppercase tracking-widest text-primary">Department controls</p><h2 className="text-2xl font-black">Admin & course-rep tools</h2></div>
  <div className="grid gap-4 lg:grid-cols-2">

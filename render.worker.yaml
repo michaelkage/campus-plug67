@@ -1,0 +1,17 @@
+services:
+  - type: worker
+    name: campus-plug-attendance-worker
+    runtime: rust
+    region: frankfurt
+    plan: starter
+    rootDir: department-api
+    buildCommand: cargo build --release --bin attendance_worker
+    startCommand: ./target/release/attendance_worker
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: ATTENDANCE_FROM_EMAIL
+        sync: false

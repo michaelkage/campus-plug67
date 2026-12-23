@@ -1,0 +1,25 @@
+name: Department API
+on:
+  push:
+    branches: [main, feat/departmental-campus-platform]
+    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql']
+  pull_request:
+    paths: ['department-api/**', 'supabase/migrations/065_department_platform.sql']
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: department-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: department-api
+      - run: cargo fmt --all
+      - run: cargo check --all-targets
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --all-targets

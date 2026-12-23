@@ -22,7 +22,7 @@ Do not put database credentials or the JWT secret in GitHub Pages/Vite variables
 
 ## Database
 
-Apply `supabase/migrations/065_department_platform.sql` to the existing Supabase
+Apply `supabase/migrations/20261223120000_department_platform.sql` to the existing Supabase
 project using the normal reviewed migration process. The API uses a privileged
 server-side database connection. Browser roles are explicitly denied access to
 departmental tables. Use a dedicated least-privilege database login in production;

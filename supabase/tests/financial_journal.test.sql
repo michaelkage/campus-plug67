@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(34);
+SELECT plan(42);
 
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -398,5 +398,120 @@ SELECT is(
   has_table_privilege('service_role','public.financial_ledger','INSERT'),
   false,'Service role cannot bypass the trusted PlugCredit-to-ledger writer'
 );
+
+-- Exercise the real seller_payout_transfers trigger path. Provider-confirmed
+-- success and reversal must post journals without calling the journal writer
+-- directly from this test.
+INSERT INTO public.listings (
+  id,seller_id,title,category,price,status,university
+) VALUES (
+  'f6200000-0000-4000-8000-000000000008',
+  'f6100000-0000-4000-8000-000000000002',
+  'Payout trigger journal fixture','Other',8000,'sold','University of Lagos'
+);
+INSERT INTO public.transactions (
+  id,listing_id,buyer_id,seller_id,amount,status,payment_method,
+  paystack_ref,payment_verified,payout_status,escrow_status,
+  released_at,completed_at
+) VALUES (
+  'f6300000-0000-4000-8000-000000000008',
+  'f6200000-0000-4000-8000-000000000008',
+  'f6100000-0000-4000-8000-000000000001',
+  'f6100000-0000-4000-8000-000000000002',
+  8000,'released','paystack','journal-fixture-payment-8',true,
+  'approved_for_settlement','released',now(),now()
+);
+INSERT INTO public.seller_payout_recipients (
+  seller_id,recipient_code,bank_code,bank_name,
+  account_name,account_last4,is_active,verified_at
+) VALUES (
+  'f6100000-0000-4000-8000-000000000002',
+  'RCP_journalfixture8','044','Access Bank',
+  'Journal Seller','4321',true,now()
+);
+INSERT INTO public.seller_payout_transfers (
+  transaction_id,seller_id,recipient_id,attempt_number,
+  reference,amount_kobo,currency,status,submission_attempts,
+  lease_expires_at,created_at,updated_at
+)
+SELECT
+  'f6300000-0000-4000-8000-000000000008',
+  'f6100000-0000-4000-8000-000000000002',
+  id,1,'cp_tr_journalfixture0008',8000,'NGN','processing',1,
+  now()+interval '10 minutes',now(),now()
+FROM public.seller_payout_recipients
+WHERE recipient_code='RCP_journalfixture8';
+
+SELECT is(
+  (public.record_paystack_transfer(
+    'cp_tr_journalfixture0008','success',8000,'NGN',
+    'RCP_journalfixture8','TRF_journalfixture8','51008','Provider confirmed success'
+  )->>'status'),
+  'success',
+  'Provider success is accepted through the payout lifecycle RPC'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.financial_journal_transactions
+    WHERE idempotency_key='paystack-payout:cp_tr_journalfixture0008:success'),
+  1,
+  'Payout status trigger automatically posts the success journal'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.financial_journal_entries e
+    JOIN public.financial_journal_transactions j ON j.id=e.journal_transaction_id
+    WHERE j.idempotency_key='paystack-payout:cp_tr_journalfixture0008:success'
+      AND e.debit=8000 AND e.credit=0)
+  +
+  (SELECT count(*)::integer FROM public.financial_journal_entries e
+    JOIN public.financial_journal_transactions j ON j.id=e.journal_transaction_id
+    WHERE j.idempotency_key='paystack-payout:cp_tr_journalfixture0008:success'
+      AND e.debit=0 AND e.credit=8000),
+  2,
+  'Success journal contains equal debit and credit lines for the provider amount'
+);
+SELECT is(
+  (public.record_paystack_transfer(
+    'cp_tr_journalfixture0008','success',8000,'NGN',
+    'RCP_journalfixture8','TRF_journalfixture8','51008','Duplicate success'
+  )->>'duplicate_or_stale')::boolean,
+  true,
+  'Duplicate provider success is idempotent at the lifecycle boundary'
+);
+SELECT is(
+  (public.record_paystack_transfer(
+    'cp_tr_journalfixture0008','reversed',8000,'NGN',
+    'RCP_journalfixture8','TRF_journalfixture8','51008','Provider reversed transfer'
+  )->>'status'),
+  'reversed',
+  'Provider reversal is accepted through the payout lifecycle RPC'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.financial_journal_transactions
+    WHERE idempotency_key='paystack-payout:cp_tr_journalfixture0008:reversed'),
+  1,
+  'Payout status trigger automatically posts the reversal journal'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM public.financial_journal_entries e
+    JOIN public.financial_journal_transactions j ON j.id=e.journal_transaction_id
+    WHERE j.idempotency_key='paystack-payout:cp_tr_journalfixture0008:reversed'
+      AND e.debit=8000 AND e.credit=0)
+  +
+  (SELECT count(*)::integer FROM public.financial_journal_entries e
+    JOIN public.financial_journal_transactions j ON j.id=e.journal_transaction_id
+    WHERE j.idempotency_key='paystack-payout:cp_tr_journalfixture0008:reversed'
+      AND e.debit=0 AND e.credit=8000),
+  2,
+  'Reversal journal contains equal compensating debit and credit lines'
+);
+SELECT is(
+  (public.record_paystack_transfer(
+    'cp_tr_journalfixture0008','reversed',8000,'NGN',
+    'RCP_journalfixture8','TRF_journalfixture8','51008','Duplicate reversal'
+  )->>'duplicate_or_stale')::boolean,
+  true,
+  'Duplicate provider reversal cannot create a second compensating journal'
+);
+
 SELECT * FROM finish();
 ROLLBACK;

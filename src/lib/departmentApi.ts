@@ -28,3 +28,10 @@ export type DepartmentMessage={id:string;body:string;media_url:string|null;creat
 export async function departmentChat(){return request<{messages:DepartmentMessage[]}>('/api/v1/chat')}
 export async function sendDepartmentMessage(body:string,media_url?:string){return request<{id:string}>('/api/v1/chat',{method:'POST',body:JSON.stringify({body,media_url})})}
 export async function updateDepartmentPrivacy(show_email:boolean,show_level:boolean){return request<{success:boolean}>('/api/v1/auth/privacy',{method:'PATCH',body:JSON.stringify({show_email,show_level})})}
+
+export async function createDepartmentSession(input:{course_code:string;title:string;starts_at:string;ends_at:string;venue?:string}){return request<{id:string}>('/api/v1/attendance/sessions',{method:'POST',body:JSON.stringify(input)})}
+export async function createDepartmentPost(input:{kind:string;title:string;body:string;category?:string;source_url?:string}){return request<{id:string}>('/api/v1/feed',{method:'POST',body:JSON.stringify(input)})}
+export async function importDepartmentStudent(input:{matric_number:string;full_name:string;surname:string;email?:string;department:string;programme?:string;level?:string}){return request<{success:boolean}>('/api/v1/admin/students',{method:'POST',body:JSON.stringify(input)})}
+export async function createDepartmentResource(input:{title:string;url:string;kind:string}){return request<{id:string}>('/api/v1/resources',{method:'POST',body:JSON.stringify(input)})}
+export async function departmentReports(){return request<{reports:{id:string;target_type:string;target_id:string;reason:string;details:string|null;status:string;created_at:string;reporter:string}[]}>('/api/v1/reports')}
+export async function reviewDepartmentReport(id:string,status:string){return request<{success:boolean}>(`/api/v1/reports/${id}/review`,{method:'PATCH',body:JSON.stringify({status})})}

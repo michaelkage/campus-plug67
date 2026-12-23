@@ -23,6 +23,10 @@ use uuid::Uuid;
 #[derive(Deserialize)] struct RoleChange { role:String }
 #[derive(Deserialize)] struct CreateMessage { body:String, media_url:Option<String> }
 #[derive(Deserialize)] struct PrivacyUpdate { show_email:bool, show_level:bool }
+#[derive(Deserialize)] struct CreateRequest { category:String, subject:String, description:String }
+#[derive(Deserialize)] struct ReviewRequest { status:String, response:Option<String> }
+#[derive(Deserialize)] struct BulkImportStudent { matric_number:String, full_name:String, surname:String, email:Option<String>, programme:Option<String>, level:Option<String> }
+
 #[derive(Deserialize)] struct ImportStudent { matric_number: String, full_name: String, surname: String, email: Option<String>, department: String, programme: Option<String>, level: Option<String> }
 
 fn response_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) { (status, Json(json!({"error":message}))) }
@@ -127,6 +131,61 @@ async fn report(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreateRe
         Ok(_)=>(StatusCode::CREATED,Json(json!({"success":true}))).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to submit report").into_response()
     }
 }
+
+async fn create_request(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreateRequest>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};
+ if let Err(e)=require_onboarded(&c){return e.into_response()}
+ let category=i.category.trim();let subject=i.subject.trim();let description=i.description.trim();
+ if !["account","registration","course","attendance","academic","other"].contains(&category)||subject.len()<5||subject.len()>120||description.len()<10||description.len()>4000{return response_error(StatusCode::BAD_REQUEST,"Choose a valid category and provide a subject and description").into_response()}
+ let id=Uuid::new_v4();
+ match sqlx::query("INSERT INTO cp_department_requests(id,requester_id,department,category,subject,description) SELECT $1,id,department,$2,$3,$4 FROM cp_students WHERE id=$5 AND is_active=true").bind(id).bind(category).bind(subject).bind(description).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{
+  Ok(r) if r.rows_affected()==1=>(StatusCode::CREATED,Json(json!({"id":id,"status":"open"}))).into_response(),
+  Ok(_)=>response_error(StatusCode::UNAUTHORIZED,"Account unavailable").into_response(),
+  Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to submit request").into_response()
+ }
+}
+async fn my_requests(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
+ match sqlx::query("SELECT id,category,subject,description,status,response,created_at,updated_at FROM cp_department_requests WHERE requester_id=$1 ORDER BY created_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
+  Ok(rows)=>Json(json!({"requests":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"category":r.get::<String,_>("category"),"subject":r.get::<String,_>("subject"),"description":r.get::<String,_>("description"),"status":r.get::<String,_>("status"),"response":r.get::<Option<String>,_>("response"),"created_at":r.get::<chrono::DateTime<Utc>,_>("created_at"),"updated_at":r.get::<chrono::DateTime<Utc>,_>("updated_at")})).collect::<Vec<_>>()})).into_response(),
+  Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load your requests").into_response()
+ }
+}
+async fn admin_requests(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+ match sqlx::query("SELECT id,category,subject,description,status,response,created_at,updated_at FROM cp_department_requests WHERE department=(SELECT department FROM cp_students WHERE id=$1) ORDER BY created_at DESC LIMIT 200").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
+  Ok(rows)=>Json(json!({"requests":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"category":r.get::<String,_>("category"),"subject":r.get::<String,_>("subject"),"description":r.get::<String,_>("description"),"status":r.get::<String,_>("status"),"response":r.get::<Option<String>,_>("response"),"created_at":r.get::<chrono::DateTime<Utc>,_>("created_at"),"updated_at":r.get::<chrono::DateTime<Utc>,_>("updated_at")})).collect::<Vec<_>>()})).into_response(),
+  Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load requests").into_response()
+ }
+}
+async fn review_request(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>,Json(i):Json<ReviewRequest>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+ if !["reviewing","approved","rejected","closed"].contains(&i.status.as_str())||i.response.as_ref().is_some_and(|v|v.len()>4000){return response_error(StatusCode::BAD_REQUEST,"Invalid request status or response").into_response()}
+ match sqlx::query("UPDATE cp_department_requests SET status=$1,response=$2,reviewed_by=$3,reviewed_at=now(),updated_at=now() WHERE id=$4 AND department=(SELECT department FROM cp_students WHERE id=$3)").bind(i.status).bind(i.response).bind(Uuid::parse_str(&c.sub).unwrap()).bind(id).execute(&s.db).await{
+  Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),
+  Ok(_)=>response_error(StatusCode::NOT_FOUND,"Request not found").into_response(),
+  Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update request").into_response()
+ }
+}
+async fn bulk_import_students(State(s):State<AppState>,headers:HeaderMap,Json(items):Json<Vec<BulkImportStudent>>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+ if items.is_empty()||items.len()>100{return response_error(StatusCode::BAD_REQUEST,"Submit between 1 and 100 student records").into_response()}
+ let department=match sqlx::query("SELECT department FROM cp_students WHERE id=$1").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_one(&s.db).await{Ok(r)=>r.get::<String,_>("department"),Err(_)=>return response_error(StatusCode::UNAUTHORIZED,"Administrator account unavailable").into_response()};
+ let mut tx=match s.db.begin().await{Ok(t)=>t,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to start import").into_response()};
+ let mut created=0u64;let mut skipped=0u64;
+ for item in items{
+  let matric=item.matric_number.trim().to_uppercase();let surname=item.surname.trim().to_lowercase();let name=item.full_name.trim();
+  if matric.is_empty()||surname.len()<2||name.len()<2||name.len()>160{let _=tx.rollback().await;return response_error(StatusCode::BAD_REQUEST,"One or more student records are invalid; no records were imported").into_response()}
+  let hash=match hash_password(&surname){Ok(v)=>v,Err(_)=>{let _=tx.rollback().await;return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to prepare student credentials").into_response()}};
+  match sqlx::query("INSERT INTO cp_students(matric_number,full_name,email,department,programme,level,password_hash,must_change_password,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,true,$8) ON CONFLICT(matric_number) DO NOTHING")
+   .bind(matric).bind(name).bind(item.email).bind(&department).bind(item.programme).bind(item.level).bind(hash).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&mut *tx).await{
+    Ok(r) if r.rows_affected()==1=>created+=1,Ok(_)=>skipped+=1,Err(_)=>{let _=tx.rollback().await;return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Import failed; transaction rolled back").into_response()}
+   }
+ }
+ if tx.commit().await.is_err(){return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to commit student import").into_response()}
+ (StatusCode::CREATED,Json(json!({"created":created,"skipped_existing":skipped,"total_processed":created+skipped,"student_details_returned":false}))).into_response()
+}
+
 async fn import_student(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<ImportStudent>)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
     let matric=i.matric_number.trim().to_uppercase();let surname=i.surname.trim().to_lowercase();
@@ -201,7 +260,7 @@ async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path
     let state=AppState{db,jwt_secret:Arc::new(jwt_secret)};
     let origin=env::var("CORS_ORIGINS").unwrap_or_else(|_|"https://michaelkage.github.io".into());
     let cors=CorsLayer::new().allow_origin(origin.split(',').filter_map(|v|v.trim().parse().ok()).collect::<Vec<_>>()).allow_methods(Any).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE]);
-    let app=Router::new().route("/healthz",get(health)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
+    let app=Router::new().route("/healthz",get(health)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).route("/api/v1/admin/students/bulk",post(bulk_import_students)).route("/api/v1/requests",post(create_request)).route("/api/v1/requests/me",get(my_requests)).route("/api/v1/admin/requests",get(admin_requests)).route("/api/v1/admin/requests/:id",patch(review_request)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
     let addr:SocketAddr=format!("0.0.0.0:{}",env::var("PORT").unwrap_or_else(|_|"10000".into())).parse().expect("invalid PORT");
     tracing::info!("department API listening on {addr}");let listener=tokio::net::TcpListener::bind(addr).await.expect("bind failed");axum::serve(listener,app).await.expect("server failed");
 }

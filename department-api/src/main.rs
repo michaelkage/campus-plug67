@@ -63,7 +63,7 @@ async fn change_password(State(s):State<AppState>,headers:HeaderMap,Json(input):
     if !verify_password(&input.current_password,&row.get::<String,_>("password_hash")) {return response_error(StatusCode::UNAUTHORIZED,"Current password is incorrect").into_response()}
     let hash=match hash_password(&input.new_password){Ok(h)=>h,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()};
     match sqlx::query("UPDATE cp_students SET password_hash=$1,must_change_password=false,password_changed_at=now(),updated_at=now() WHERE id=$2").bind(hash).bind(id).execute(&s.db).await {
-        Ok(_)=>Json(json!({"success":true})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()
+        Ok(_)=>{let now=Utc::now();let claims=Claims{sub:c.sub,matric:c.matric,role:c.role,must_change_password:false,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())){Ok(token)=>Json(json!({"success":true,"access_token":token})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Password updated; sign in again").into_response()}},Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()
     }
 }
 fn require_role(c:&Claims, allowed:&[&str])->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{return Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}if allowed.contains(&c.role.as_str()){Ok(())}else{Err(response_error(StatusCode::FORBIDDEN,"Insufficient permissions"))}}

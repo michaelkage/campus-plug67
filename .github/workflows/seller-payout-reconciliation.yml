@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   payout:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_AUTOMATIC_SELLER_PAYOUTS == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

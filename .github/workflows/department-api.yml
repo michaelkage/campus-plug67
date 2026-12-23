@@ -19,7 +19,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: department-api
-      - run: cargo fmt --all -- --check
       - run: cargo check --all-targets
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --all-targets

@@ -87,4 +87,11 @@ describe('Campus Plug database transaction state machine', () => {
     expect(deriveTransactionLifecycle({ status: 'cancelled' }).description)
       .toContain('Check the refund record')
   })
+  
+  it('treats legacy completed rows as terminal without assuming payout is paid', () => {
+    const lifecycle = deriveTransactionLifecycle({ status: 'completed', payout_status: 'processing' })
+    expect(lifecycle.phase).toBe('resolution')
+    expect(lifecycle.terminal).toBe(true)
+    expect(lifecycle.payout.settled).toBe(false)
+  })
 })

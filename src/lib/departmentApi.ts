@@ -16,7 +16,7 @@ async function request<T>(path:string,init:RequestInit={}):Promise<T>{
 }
 export async function departmentLogin(matric_number:string,password:string){const result=await request<{access_token:string;must_change_password:boolean;student:{id:string;matric_number:string;role:string}}>('/api/v1/auth/login',{method:'POST',body:JSON.stringify({matric_number,password})});setDepartmentToken(result.access_token);return result}
 export async function departmentMe(){return request<{student:DepartmentStudent}>('/api/v1/auth/me')}
-export async function changeDepartmentPassword(current_password:string,new_password:string){return request<{success:boolean}>('/api/v1/auth/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})})}
+export async function changeDepartmentPassword(current_password:string,new_password:string){const result=await request<{success:boolean;access_token:string}>('/api/v1/auth/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})});setDepartmentToken(result.access_token);return result}
 export async function departmentSessions(){return request<{sessions:DepartmentSession[]}>('/api/v1/attendance/sessions')}
 export async function departmentFeed(){return request<{posts:DepartmentPost[]}>('/api/v1/feed')}
 export async function departmentResources(){return request<{resources:{id:string;title:string;url:string;kind:string;created_at:string}[]}>('/api/v1/resources')}

@@ -1,6 +1,9 @@
 import { useState, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '@/lib/queryKeys'
+import { useMarketplaceListings } from '@/features/marketplace/useMarketplaceListings'
+import { matchesMarketplaceListing, upsertMarketplaceListing, removeMarketplaceListing } from '@/features/marketplace/listingRepository'
 import { useDropzone } from 'react-dropzone'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase, formatNaira, toKobo, uploadImage } from '@/lib/supabase'
@@ -253,43 +256,65 @@ export default function Marketplace() {
   const { profile } = useAuth(); const [searchParams] = useSearchParams(); const qc = useQueryClient()
   const [showCreate, setShowCreate] = useState(searchParams.get('action') === 'create')
   const [search, setSearch] = useState(''); const [category, setCategory] = useState(searchParams.get('cat') || '')
-  const [hostel, setHostel] = useState(searchParams.get('hostel') || ''); const [myOnly, setMyOnly] = useState(searchParams.get('tab') === 'my-listings'); const [verifiedOnly, setVerifiedOnly] = useState(false); const [sort, setSort] = useState('newest'); const [showMoreCategories, setShowMoreCategories] = useState(false)
-  const { data: listings = [], isLoading } = useQuery({
-    queryKey: ['listings', category, hostel, myOnly, verifiedOnly, profile?.id, profile?.university],
-    // Wait for the profile to resolve, but do not require a university: a new
-    // account with no campus set should still be able to browse. RLS already
-    // allows reading active listings campus-wide, so the campus filter below is
-    // a scoping preference rather than an access boundary.
+  const [hostel, setHostel] = useState(searchParams.get('hostel') || ''); const [myOnly, setMyOnly] = useState(searchParams.get('tab') === 'my-listings'); const [verifiedOnly, setVerifiedOnly] = useState(false); const [sort, setSort] = useState('newest'); const [page, setPage] = useState(0); const [showMoreCategories, setShowMoreCategories] = useState(false)
+  const feedKey = queryKeys.listings.marketplaceFeed({
+    category, hostel, myOnly, verifiedOnly, userId: profile?.id || '',
+    university: profile?.university || '', search: search.trim(), sort, page,
+  })
+  const feedFilters = {
+    category: category || undefined,
+    hostel: hostel || undefined,
+    sellerId: myOnly ? profile?.id || undefined : undefined,
+    verifiedOnly,
+  }
+  const { data: listings = [], isLoading } = useMarketplaceListings({
+    category, hostel, myOnly, verifiedOnly, userId: profile?.id,
+    university: profile?.university, search, sort, page, pageSize: 24,
+  })
+  useRealtimeTable({
+    table: 'listings',
     enabled: Boolean(profile?.id),
-    queryFn: async () => {
-      let q = supabase.from('listings').select('*, profiles!listings_seller_id_fkey(full_name, university, avatar_url, is_verified)').eq('status', 'active')
-      // Do not hard-filter by university: keep same-campus listings prominent,
-      // but allow other listings to appear (ranked below same-campus ones).
-      q = q.order('created_at', { ascending: false })
-      if (category) q = q.eq('category', category); if (hostel) q = q.eq('hostel', hostel); if (myOnly) q = q.eq('seller_id', profile?.id); if (verifiedOnly) q = q.eq('metadata_verified', true)
-      const { data, error } = await q; if (error) throw error; return data || []
+    onInsert: (incoming) => {
+      const rows = Array.isArray(incoming) ? incoming : [incoming]
+      if (search.trim() || page > 0 || sort !== 'newest') {
+        void qc.invalidateQueries({ queryKey: feedKey })
+        return
+      }
+      for (const row of rows) {
+        if (!matchesMarketplaceListing(row, feedFilters)) continue
+        qc.setQueryData(feedKey, (current = []) => upsertMarketplaceListing(current, row))
+      }
+      if (rows.some(row => matchesMarketplaceListing(row, feedFilters))) {
+        void qc.invalidateQueries({ queryKey: feedKey })
+      }
+    },
+    onUpdate: (updated) => {
+      if (search.trim() || page > 0 || sort !== 'newest') {
+        void qc.invalidateQueries({ queryKey: feedKey })
+        return
+      }
+      qc.setQueryData(feedKey, (current = []) => {
+        if (!matchesMarketplaceListing(updated, feedFilters)) return removeMarketplaceListing(current, updated.id)
+        const existing = current.find(row => row.id === updated.id)
+        return upsertMarketplaceListing(current, { ...existing, ...updated })
+      })
+    },
+    onDelete: (deleted) => {
+      qc.setQueryData(feedKey, (current = []) => removeMarketplaceListing(current, deleted.id))
     },
   })
-  useRealtimeTable({ table: 'listings', onInsert: (l) => { if (profile?.university && l.university !== profile.university) return; if (myOnly && l.seller_id !== profile?.id) return; if (category && l.category !== category) return; if (hostel && l.hostel !== hostel) return; qc.setQueryData(['listings', category, hostel, myOnly, verifiedOnly, profile?.id, profile?.university], old => [l, ...(old || [])]) }, onUpdate: (u) => qc.setQueryData(['listings', category, hostel, myOnly, verifiedOnly, profile?.id, profile?.university], old => (old || []).map(l => l.id === u.id ? { ...l, ...u } : l)) })
-  const filtered = listings
-    .filter(l => !search || l.title.toLowerCase().includes(search.toLowerCase()) || l.description?.toLowerCase().includes(search.toLowerCase()))
-    .sort((a, b) => {
-      if (sort === 'price-low') return Number(a.price) - Number(b.price)
-      if (sort === 'price-high') return Number(b.price) - Number(a.price)
-      // Same university first, then newest/oldest within each group.
-      const aLocal = profile?.university && a.university === profile.university ? 1 : 0
-      const bLocal = profile?.university && b.university === profile.university ? 1 : 0
-      if (aLocal !== bLocal) return bLocal - aLocal
-      if (sort === 'oldest') return new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })
+  const filtered = [...listings].sort((a, b) => {
+    const aLocal = profile?.university && a.university === profile.university ? 1 : 0
+    const bLocal = profile?.university && b.university === profile.university ? 1 : 0
+    return bLocal - aLocal
+  })
   return <div className="page-shell">
     <div className="page-header"><div><p className="section-label">P2P Exchange</p><h1 className="page-title">Marketplace</h1><p className="page-subtitle">Buy and sell with students on your campus.</p></div><button onClick={() => setShowCreate(true)} disabled={!profile?.university} title={!profile?.university ? 'Complete your university profile first' : 'List an item'} className="btn-primary touch-target self-start disabled:opacity-50 disabled:cursor-not-allowed"><Plus size={16} /> List Item</button></div>
     {!profile?.university && <div role="status" className="mb-5 flex flex-col gap-3 rounded-md border border-primary/30 bg-primary/10 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold">Browsing every campus</p><p className="mt-0.5 text-xs text-on-surface-variant">Add your university to see only your campus and to start listing items.</p></div><Link to="/settings" className="btn-secondary touch-target shrink-0 self-start sm:self-auto">Add university</Link></div>}
-    <div className="flex flex-col sm:flex-row gap-3 mb-5"><div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface/30" /><input aria-label="Search listings" className="input pl-9" placeholder="Search listings..." value={search} onChange={e => setSearch(e.target.value)} /></div><select aria-label="Category filter" className="input sm:w-44" value={category} onChange={e => setCategory(e.target.value)}><option value="">All Categories</option>{CATEGORY_GROUPS.map(g => <optgroup key={g.label} label={g.label}>{g.items.map(c => <option key={c} value={c}>{c}</option>)}</optgroup>)}</select><select aria-label="Hostel filter" className="input sm:w-48" value={hostel} onChange={e => setHostel(e.target.value)}><option value="">All Hostels / Areas</option>{UNILAG_HOSTELS.map(h => <option key={h} value={h}>{h}</option>)}</select><select aria-label="Sort listings" className="input sm:w-44" value={sort} onChange={e => setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div>
+    <div className="flex flex-col sm:flex-row gap-3 mb-5"><div className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface/30" /><input aria-label="Search listings" className="input pl-9" placeholder="Search listings..." value={search} onChange={e => { setSearch(e.target.value); setPage(0) }} /></div><select aria-label="Category filter" className="input sm:w-44" value={category} onChange={e => { setCategory(e.target.value); setPage(0) }}><option value="">All Categories</option>{CATEGORY_GROUPS.map(g => <optgroup key={g.label} label={g.label}>{g.items.map(c => <option key={c} value={c}>{c}</option>)}</optgroup>)}</select><select aria-label="Hostel filter" className="input sm:w-48" value={hostel} onChange={e => { setHostel(e.target.value); setPage(0) }}><option value="">All Hostels / Areas</option>{UNILAG_HOSTELS.map(h => <option key={h} value={h}>{h}</option>)}</select><select aria-label="Sort listings" className="input sm:w-44" value={sort} onChange={e => { setSort(e.target.value); setPage(0) }}><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></div>
     <div className="mb-6 space-y-3" aria-label="Marketplace filters">
       <div className="flex flex-wrap gap-2">
-        {['', ...QUICK_CATEGORIES].map(c => <button key={c || 'all'} onClick={() => setCategory(c)} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${category === c ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-primary/30'}`}>{c || 'All items'}</button>)}
+        {['', ...QUICK_CATEGORIES].map(c => <button key={c || 'all'} onClick={() => { setCategory(c); setPage(0) }} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${category === c ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-primary/30'}`}>{c || 'All items'}</button>)}
         <button type="button" onClick={() => setShowMoreCategories(value => !value)} aria-expanded={showMoreCategories} className="rounded-sm border border-primary/30 px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10">{showMoreCategories ? 'Hide categories' : 'More categories'} {showMoreCategories ? '−' : '+'}</button>
       </div>
       {showMoreCategories && <div className="grid gap-4 rounded-md border border-outline-variant bg-surface-container-high p-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -299,13 +324,14 @@ export default function Marketplace() {
         </section>)}
       </div>}
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => setHostel('')} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${!hostel ? 'border-tertiary bg-tertiary text-on-tertiary' : 'border-outline-variant bg-surface-container-high text-on-surface/50'}`}>Any Hostel</button>
-        {UNILAG_HOSTELS.slice(0, 5).map(h => <button key={h} onClick={() => setHostel(hostel === h ? '' : h)} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${hostel === h ? 'border-tertiary bg-tertiary text-on-tertiary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-tertiary/30'}`}>{h}</button>)}
-        <button onClick={() => setMyOnly(v => !v)} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${myOnly ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-primary/30'}`}>My Listings</button>
-        <button onClick={() => setVerifiedOnly(v => !v)} className={`flex items-center gap-1 rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${verifiedOnly ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-primary/30'}`}><Shield size={10} /> Verified Only</button>
+        <button onClick={() => { setHostel(''); setPage(0) }} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${!hostel ? 'border-tertiary bg-tertiary text-on-tertiary' : 'border-outline-variant bg-surface-container-high text-on-surface/50'}`}>Any Hostel</button>
+        {UNILAG_HOSTELS.slice(0, 5).map(h => <button key={h} onClick={() => { setHostel(hostel === h ? '' : h); setPage(0) }} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${hostel === h ? 'border-tertiary bg-tertiary text-on-tertiary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-tertiary/30'}`}>{h}</button>)}
+        <button onClick={() => { setMyOnly(v => !v); setPage(0) }} className={`rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${myOnly ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-primary/30'}`}>My Listings</button>
+        <button onClick={() => { setVerifiedOnly(v => !v); setPage(0) }} className={`flex items-center gap-1 rounded-sm border px-3 py-1.5 text-xs font-semibold transition-all ${verifiedOnly ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant bg-surface-container-high text-on-surface/50 hover:border-primary/30'}`}><Shield size={10} /> Verified Only</button>
       </div>
     </div>
-    {isLoading ? <div aria-label="Loading listings" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="surface overflow-hidden animate-pulse"><div className="aspect-video bg-surface-container-highest" /><div className="p-4 space-y-2"><div className="h-4 bg-surface-container-highest rounded" /><div className="h-3 bg-surface-container-highest rounded w-2/3" /></div></div>)}</div> : filtered.length === 0 ? <div className="surface mx-auto max-w-xl px-6 py-16 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-md bg-primary/10 text-2xl">🛍️</div><p className="font-bold text-on-surface">No listings found</p><p className="mt-1 text-sm text-on-surface/40">{hostel ? `Nothing listed in ${hostel} yet.` : myOnly ? "You haven't listed anything yet." : search ? `Nothing matches “${search}”.` : 'Try a different filter.'}</p>{(search || category || hostel || myOnly || verifiedOnly) && <button type="button" onClick={() => { setSearch(''); setCategory(''); setHostel(''); setMyOnly(false); setVerifiedOnly(false) }} className="btn-secondary mt-5">Clear filters</button>}</div> : <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">{filtered.map(l => <ListingCard key={l.id} listing={l} />)}</div>}
+    {isLoading ? <div aria-label="Loading listings" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="surface overflow-hidden animate-pulse"><div className="aspect-video bg-surface-container-highest" /><div className="p-4 space-y-2"><div className="h-4 bg-surface-container-highest rounded" /><div className="h-3 bg-surface-container-highest rounded w-2/3" /></div></div>)}</div> : filtered.length === 0 ? <div className="surface mx-auto max-w-xl px-6 py-16 text-center"><div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-md bg-primary/10 text-2xl">🛍️</div><p className="font-bold text-on-surface">No listings found</p><p className="mt-1 text-sm text-on-surface/40">{hostel ? `Nothing listed in ${hostel} yet.` : myOnly ? "You haven't listed anything yet." : search ? `Nothing matches “${search}”.` : 'Try a different filter.'}</p>{(search || category || hostel || myOnly || verifiedOnly) && <button type="button" onClick={() => { setSearch(''); setCategory(''); setHostel(''); setMyOnly(false); setVerifiedOnly(false); setPage(0) }} className="btn-secondary mt-5">Clear filters</button>}</div> : <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">{filtered.map(l => <ListingCard key={l.id} listing={l} />)}</div>}
+    {!isLoading && <nav aria-label="Marketplace pages" className="mt-6 flex items-center justify-center gap-3"><button type="button" className="btn-secondary" disabled={page === 0} onClick={() => setPage(value => Math.max(0, value - 1))}>Previous</button><span className="text-xs text-on-surface-variant" aria-live="polite">Page {page + 1}</span><button type="button" className="btn-secondary" disabled={listings.length < 24} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
     <AnimatePresence>{showCreate && <CreateListingModal onClose={() => setShowCreate(false)} profile={profile} />}</AnimatePresence>
   </div>
 }

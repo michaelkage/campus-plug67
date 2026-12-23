@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   payout:
+    # Money movement requires two independent explicit gates: this repository
+    # variable and PAYSTACK_SELLER_PAYOUTS_ENABLED in Supabase Edge secrets.
     if: github.ref == 'refs/heads/main' && vars.ENABLE_AUTOMATIC_SELLER_PAYOUTS == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,11 +28,7 @@ jobs:
           set -euo pipefail
           [[ -n "$SUPABASE_URL" ]] || { echo 'Missing GitHub Actions secret: SUPABASE_URL'; exit 1; }
           [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || { echo 'Missing GitHub Actions secret: SUPABASE_SERVICE_ROLE_KEY'; exit 1; }
-
-          # A bounded batch prevents a payout run from starving payment/refund reconciliation.
-          # Ambiguous requests reuse their persisted Paystack transfer reference.
-          curl --fail-with-body --silent --show-error \
-            --max-time 180 \
+          curl --fail-with-body --silent --show-error --max-time 180 \
             -X POST \
             -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
@@ -38,6 +36,14 @@ jobs:
             -d '{"limit":5}' \
             "${SUPABASE_URL}/functions/v1/process-paystack-payouts"
 
+  reconcile:
+    # Reconciliation only verifies already-created transfers; it never creates
+    # a transfer or changes recipient details, so it remains enabled while
+    # outbound payout execution is disabled.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
       - name: Reconcile pending Paystack seller transfers
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -46,10 +52,7 @@ jobs:
           set -euo pipefail
           [[ -n "$SUPABASE_URL" ]] || { echo 'Missing GitHub Actions secret: SUPABASE_URL'; exit 1; }
           [[ -n "$SUPABASE_SERVICE_ROLE_KEY" ]] || { echo 'Missing GitHub Actions secret: SUPABASE_SERVICE_ROLE_KEY'; exit 1; }
-
-          # Verification only. This endpoint never creates or retries a transfer.
-          curl --fail-with-body --silent --show-error \
-            --max-time 180 \
+          curl --fail-with-body --silent --show-error --max-time 180 \
             -X POST \
             -H "apikey: ${SUPABASE_SERVICE_ROLE_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \

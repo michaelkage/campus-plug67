@@ -145,3 +145,18 @@ CREATE POLICY cp_exports_no_browser_access ON public.cp_attendance_exports FOR A
 
 COMMENT ON TABLE public.cp_students IS 'Departmental matric-number identity records; password_hash is Argon2id and never exposed to browsers.';
 COMMENT ON TABLE public.cp_attendance_challenges IS 'Short-lived single-use attendance challenges issued by the trusted API.';
+
+CREATE TABLE IF NOT EXISTS public.cp_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  department text NOT NULL,
+  author_id uuid NOT NULL REFERENCES public.cp_students(id),
+  body text NOT NULL DEFAULT '',
+  media_url text,
+  status text NOT NULL DEFAULT 'published' CHECK (status IN ('published','hidden','removed')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (length(trim(body)) > 0 OR media_url IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS cp_messages_feed_idx ON public.cp_messages(department,status,created_at DESC);
+ALTER TABLE public.cp_messages ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS cp_messages_no_browser_access ON public.cp_messages;
+CREATE POLICY cp_messages_no_browser_access ON public.cp_messages FOR ALL TO anon, authenticated USING (false) WITH CHECK (false);

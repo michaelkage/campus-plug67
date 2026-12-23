@@ -40,3 +40,18 @@ verify_jwt = false
 
 [functions.cleanup-campus-verification-evidence]
 verify_jwt = false
+
+[functions.manage-payout-recipient]
+verify_jwt = true
+
+[functions.process-paystack-payouts]
+verify_jwt = false
+
+[functions.reconcile-paystack-transfers]
+verify_jwt = false
+
+[functions.reconcile-paystack-refunds]
+verify_jwt = false
+
+[functions.resolve-paystack-payout-attention]
+verify_jwt = true

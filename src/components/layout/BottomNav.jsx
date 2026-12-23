@@ -1,7 +1,7 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { NavLink } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Home, ShoppingBag, MessageCircle, Users, User, WalletCards } from 'lucide-react'
+import { Home, ShoppingBag, MessageCircle, Users, User, WalletCards, GraduationCap } from 'lucide-react'
 
 const tabs = [
   { to: '/', icon: Home, label: 'Home' },
@@ -9,6 +9,7 @@ const tabs = [
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
   { to: '/study-pools', icon: Users, label: 'Pools' },
   { to: '/wallet', icon: WalletCards, label: 'Wallet' },
+  { to: '/department', icon: GraduationCap, label: 'Dept' },
   { to: '/profile', icon: User, label: 'Me' },
 ]
 

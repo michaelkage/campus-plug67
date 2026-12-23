@@ -50,7 +50,7 @@ SELECT is(
 SELECT throws_ok(
   $q$UPDATE public.listings SET trust_score = 99 WHERE id = 'f7200000-0000-4000-8000-000000000001'$q$,
   'P0001',
-  'Listing trust metadata is system-managed',
+  'System-managed listing fields cannot be changed by clients',
   'A seller cannot directly forge listing trust metadata'
 );
 
@@ -58,7 +58,7 @@ SELECT set_config('app.listing_trust_scan_write', '00000000-0000-4000-8000-00000
 SELECT throws_ok(
   $q$UPDATE public.listings SET trust_score = 98 WHERE id = 'f7200000-0000-4000-8000-000000000001'$q$,
   'P0001',
-  'Listing trust metadata is system-managed',
+  'System-managed listing fields cannot be changed by clients',
   'A caller-set GUC without a matching private transaction capability cannot bypass the guard'
 );
 

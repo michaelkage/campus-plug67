@@ -71,7 +71,8 @@ async fn change_password(State(s):State<AppState>,headers:HeaderMap,Json(input):
         Ok(_)=>{let now=Utc::now();let claims=Claims{sub:c.sub,matric:c.matric,role:c.role,must_change_password:false,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())){Ok(token)=>Json(json!({"success":true,"access_token":token})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Password updated; sign in again").into_response()}},Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()
     }
 }
-fn require_role(c:&Claims, allowed:&[&str])->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{return Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}if allowed.contains(&c.role.as_str()){Ok(())}else{Err(response_error(StatusCode::FORBIDDEN,"Insufficient permissions"))}}
+fn require_role(c:&Claims, allowed:&[&str])->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{return Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}
+    if allowed.contains(&c.role.as_str()){Ok(())}else{Err(response_error(StatusCode::FORBIDDEN,"Insufficient permissions"))}}
 fn require_onboarded(c:&Claims)->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}else{Ok(())}}
 async fn create_session(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreateSession>)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
@@ -114,7 +115,7 @@ async fn list_posts(State(s):State<AppState>,headers:HeaderMap)->impl IntoRespon
 async fn create_post(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<CreatePost>)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret){Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
     if !["news","assignment","test_topic","student_update","rumour","resource","alert"].contains(&i.kind.as_str()) || i.title.trim().is_empty() || i.body.trim().is_empty(){return response_error(StatusCode::BAD_REQUEST,"Invalid post type, title or content").into_response()}
-    if i.kind=="news"||i.kind=="assignment"||i.kind=="test_topic"||i.kind=="alert"||i.kind=="resource"{if require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]).is_err(){return response_error(StatusCode::FORBIDDEN,"Only authorised department staff can publish this content").into_response()}}
+    if ["news","assignment","test_topic","alert","resource"].contains(&i.kind.as_str()) && require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]).is_err(){return response_error(StatusCode::FORBIDDEN,"Only authorised department staff can publish this content").into_response()}
     let id=Uuid::new_v4();let result=sqlx::query("INSERT INTO cp_department_posts(id,department,author_id,kind,title,body,category,source_url,status) SELECT $1,department,$2,$3,$4,$5,$6,$7,'published' FROM cp_students WHERE id=$2").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).bind(i.kind).bind(i.title.trim()).bind(i.body.trim()).bind(i.category).bind(i.source_url).execute(&s.db).await;
     match result{Ok(_)=>(StatusCode::CREATED,Json(json!({"id":id}))).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to publish post").into_response()}
 }

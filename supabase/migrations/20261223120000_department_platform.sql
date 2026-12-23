@@ -42,12 +42,14 @@ CREATE INDEX IF NOT EXISTS cp_attendance_sessions_department_date_idx ON public.
 CREATE TABLE IF NOT EXISTS public.cp_attendance_challenges (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id uuid NOT NULL REFERENCES public.cp_attendance_sessions(id) ON DELETE CASCADE,
+  student_id uuid NOT NULL REFERENCES public.cp_students(id) ON DELETE CASCADE,
   token_hash text NOT NULL,
   expires_at timestamptz NOT NULL,
   consumed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS cp_attendance_challenge_expiry_idx ON public.cp_attendance_challenges(expires_at);
+CREATE INDEX IF NOT EXISTS cp_attendance_challenge_student_idx ON public.cp_attendance_challenges(student_id,created_at DESC);
 
 CREATE TABLE IF NOT EXISTS public.cp_attendance_records (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

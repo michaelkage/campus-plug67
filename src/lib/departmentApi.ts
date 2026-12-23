@@ -21,3 +21,5 @@ export async function departmentSessions(){return request<{sessions:DepartmentSe
 export async function departmentFeed(){return request<{posts:DepartmentPost[]}>('/api/v1/feed')}
 export async function departmentResources(){return request<{resources:{id:string;title:string;url:string;kind:string;created_at:string}[]}>('/api/v1/resources')}
 export async function departmentCheckIn(session_id:string,challenge_id:string,nonce:string){return request<{success:boolean}>('/api/v1/attendance/check-in',{method:'POST',body:JSON.stringify({session_id,challenge_id,nonce})})}
+
+export async function createAttendanceChallenge(session_id:string){return request<{challenge_id:string;nonce:string;expires_in:number}>('/api/v1/attendance/challenge',{method:'POST',body:JSON.stringify({session_id})})}

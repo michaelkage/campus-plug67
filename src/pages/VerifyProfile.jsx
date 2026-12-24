@@ -72,7 +72,7 @@ export default function VerifyProfile() {
           <div>
             <div className="font-bold text-sm text-[var(--md-primary)]">Verified by Campus Plug</div>
             <div className="text-xs text-on-surface/40">
-              Live data pulled at {verifiedAt} · campusplug.ng
+              Live data pulled at {verifiedAt} · Campus Plug
             </div>
           </div>
           <div className="ml-auto">
@@ -189,7 +189,7 @@ export default function VerifyProfile() {
             <div className="text-xs text-on-surface/30 font-mono">
               Profile ID: {profileId}
             </div>
-            <a href="https://campusplug.ng" target="_blank" rel="noopener noreferrer"
+            <a href="https://michaelkage.github.io/campus-plug67/" target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-1 text-xs text-[var(--md-primary)] hover:underline">
               <ExternalLink size={11} /> campusplug.ng
             </a>

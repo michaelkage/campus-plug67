@@ -6,6 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const migration = read('supabase/migrations/20261123200000_multi_university_identity.sql')
 const settings = read('src/pages/Settings.jsx')
+const campusVerification = read('src/components/settings/CampusVerificationPanel.jsx')
 const auth = read('src/contexts/AuthContext.tsx')
 const types = read('src/types/database.ts')
 const keys = read('src/lib/queryKeys.ts')
@@ -42,9 +43,12 @@ for (const invariant of [
   "from('institutions')",
   'Verified memberships',
 ]) {
-  if (!settings.includes(invariant)) throw new Error(`Campus settings integration is missing: ${invariant}`)
+  if (!campusVerification.includes(invariant)) throw new Error(`Campus verification panel integration is missing: ${invariant}`)
 }
-if (settings.includes('setUniversity') || settings.includes('saveUniversity')) {
+if (!settings.includes("import CampusVerificationPanel from '@/components/settings/CampusVerificationPanel'")) {
+  throw new Error('Settings must mount the campus verification panel')
+}
+if (campusVerification.includes('setUniversity') || campusVerification.includes('saveUniversity')) {
   throw new Error('Settings must not expose free-text university identity editing')
 }
 if (auth.includes("update({university:") || auth.includes('university:university||detectedUni')) {

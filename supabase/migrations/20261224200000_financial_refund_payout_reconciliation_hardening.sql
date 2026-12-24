@@ -45,8 +45,8 @@ CREATE OR REPLACE FUNCTION public.record_paystack_transfer_with_operator_audit(
   p_provider_http_status integer,
   p_provider_status text,
   p_note text,
-  p_provider_amount bigint,
-  p_provider_currency text
+  p_provider_amount bigint DEFAULT NULL,
+  p_provider_currency text DEFAULT NULL
 )
 RETURNS jsonb
 LANGUAGE plpgsql

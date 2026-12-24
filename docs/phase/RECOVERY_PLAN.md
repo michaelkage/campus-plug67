@@ -1,3 +1,11 @@
+> **Historical recovery snapshot — not the current operational status.** This document records an earlier repository-recovery incident. Its statements about missing frontend, configuration, Edge Functions, and migrations describe that historical snapshot only. The current repository has a complete React/Vite application, Supabase configuration and versioned migrations, implemented Edge Functions, TypeScript contracts, and automated validation. Use [Phase 18 Production Readiness](PHASE_18_PRODUCTION_READINESS.md) for the current release gate.
+
+## Recovery Status
+
+Current operational status is governed by the Phase 18 readiness gate. External production secrets, live two-user staging authorization, deployed function health, and an isolated backup restoration remain runtime checks; do not infer that they have passed from this historical plan.
+
+---
+
 # 🔧 Campus Plug - Infrastructure Recovery Plan
 
 ## 📋 Executive Summary

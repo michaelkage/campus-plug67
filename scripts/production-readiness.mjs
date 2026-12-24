@@ -6,6 +6,22 @@ const fail = (message) => { throw new Error(message); };
 const exists = (file) => fs.existsSync(path.join(root, file));
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
+const getTomlSection = (source, sectionName) => {
+  const lines = source.split(/\r?\n/);
+  const body = [];
+  let found = false;
+  for (const line of lines) {
+    const header = line.match(/^\s*\[([^\[\]]+)\]\s*(?:#.*)?$/);
+    if (header) {
+      if (found) break;
+      found = header[1].trim() === sectionName;
+      continue;
+    }
+    if (found) body.push(line);
+  }
+  return found ? body.join('\n') : null;
+};
+
 // 1. Canonical repository inputs must exist.
 for (const file of [
   'package.json',
@@ -15,6 +31,7 @@ for (const file of [
   '.github/workflows/maintenance.yml',
   '.github/workflows/deploy-supabase.yml',
   'docs/phase/RECOVERY_PLAN.md',
+  'docs/phase/BACKUP_RESTORE_DRILL.md',
 ]) {
   if (!exists(file)) fail(`Production readiness: required file missing: ${file}`);
 }
@@ -34,6 +51,7 @@ for (const name of fs.readdirSync(migrationDir)) {
 
 // 3. The validation workflow must remain a real clean-room gate.
 const validation = read('.github/workflows/production-validation.yml');
+if (!validation.includes('branches: [main]')) fail('Production readiness: pull requests must validate against main');
 for (const required of [
   'supabase start',
   'supabase db reset --local',
@@ -50,12 +68,29 @@ const deploy = read('.github/workflows/deploy-supabase.yml');
 for (const secret of ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'SUPABASE_URL', 'SUPABASE_ANON_KEY']) {
   if (!deploy.includes(`secrets.${secret}`)) fail(`Production readiness: deploy workflow is missing secret reference: ${secret}`);
 }
+for (const required of [
+  'branches: [main]',
+  "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+  "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
+  "github.event.pull_request.merged == true",
+  "github.event.pull_request.base.ref == 'main'",
+  'ref: ${{ github.event.pull_request.merge_commit_sha || github.sha }}',
+]) if (!deploy.includes(required)) fail(`Production readiness: production deployment is not main-only: ${required}`);
 
 // 5. Maintenance must use the service-role key only through GitHub Actions secrets.
 const maintenance = read('.github/workflows/maintenance.yml');
 if (!maintenance.includes('secrets.SUPABASE_SERVICE_ROLE_KEY')) fail('Production readiness: maintenance service-role secret is not configured');
 if (!maintenance.includes('secrets.SUPABASE_URL')) fail('Production readiness: maintenance Supabase URL secret is not configured');
 if (!maintenance.includes('cancel-in-progress: false')) fail('Production readiness: maintenance concurrency must not cancel cleanup runs');
+if (!maintenance.includes("if: github.ref == 'refs/heads/main'")) fail('Production readiness: maintenance must run only from main');
+if (!maintenance.includes('Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}')) fail('Production readiness: maintenance must send the service-role bearer header');
+const locationCleanup = read('.github/workflows/cleanup-location.yml');
+if (!locationCleanup.includes("if: github.ref == 'refs/heads/main'")) fail('Production readiness: location retention must run only from main');
+const operations = read('.github/workflows/keep-warm.yml');
+for (const required of [
+  "github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'",
+  "github.ref == 'refs/heads/main' && github.event_name == 'schedule'",
+]) if (!operations.includes(required)) fail(`Production readiness: mutating operations workflow is not main-only: ${required}`);
 
 // 6. The service-role key must never be represented as a VITE/browser variable.
 const envExample = read('.env.example');
@@ -77,15 +112,18 @@ for (const fn of functions) {
 // 8. Config must explicitly identify service-to-service functions whose platform JWT verifier is disabled.
 const config = read('supabase/config.toml');
 for (const fn of ['passkey-auth', 'paystack-webhook', 'release-escrow', 'calculate-trending', 'process-dispute', 'maintenance-cleanup']) {
-  if (!config.includes(`[functions.${fn}]`) || !config.includes(`verify_jwt = false`)) {
-    fail(`Production readiness: function config missing explicit verify_jwt=false entry for ${fn}`);
-  }
+  const section = getTomlSection(config, `functions.${fn}`);
+  if (!section) fail(`Production readiness: function config section missing for ${fn}`);
+  const settings = [...section.matchAll(/^\s*verify_jwt\s*=\s*(true|false)\s*(?:#.*)?$/gm)];
+  if (settings.length !== 1 || settings[0][1] !== 'false') fail(`Production readiness: ${fn} must define verify_jwt = false exactly once in its own section`);
 }
 
 // 9. The recovery plan must not be mistaken for the current source of truth.
 // It is historical documentation, so Phase 18 records the current production state separately.
 const recovery = read('docs/phase/RECOVERY_PLAN.md');
-if (!recovery.includes('Recovery Status')) fail('Production readiness: recovery document lost its status marker');
+if (!recovery.includes('Recovery Status') || !recovery.includes('Historical recovery snapshot') || !recovery.includes('not the current operational status')) fail('Production readiness: recovery document must identify its historical status');
+const backupDrill = read('docs/phase/BACKUP_RESTORE_DRILL.md');
+if (!backupDrill.includes('isolated') || !backupDrill.includes('production')) fail('Production readiness: backup drill must require isolated restoration away from production');
 
 // 10. Required production secrets cannot be inspected through the repository API.
 // The workflow itself is the authoritative runtime check; never invent secret values in source.

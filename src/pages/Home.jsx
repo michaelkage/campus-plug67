@@ -36,6 +36,7 @@ const statusLabel = status => ({
 
 export default function Home() {
   const { profile, user } = useAuth()
+  const reduceMotion = useReducedMotion()
   const queryClient = useQueryClient()
   const [feedItems, setFeedItems] = useState([])
   useStreak()
@@ -154,7 +155,7 @@ export default function Home() {
 
   return <div className="mx-auto max-w-7xl space-y-7 px-4 py-6 sm:py-8">
     <motion.section initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.45,ease:"easeOut"}} className="relative overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-high p-5 sm:p-7">
-      <div className="cyber-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent)]"/><motion.div aria-hidden="true" className="pointer-events-none absolute right-5 top-5 hidden select-none text-5xl opacity-20 sm:block" animate={{y:[0,-9,0],rotate:[0,7,0]}} transition={{duration:5,repeat:Infinity,ease:"easeInOut"}}>⚡</motion.div>
+      <div className="cyber-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent)]"/><motion.div aria-hidden="true" className="pointer-events-none absolute right-5 top-5 hidden select-none text-5xl opacity-20 sm:block" animate={reduceMotion ? undefined : {y:[0,-9,0],rotate:[0,7,0]}} transition={{duration:5,repeat:Infinity,ease:"easeInOut"}}>⚡</motion.div>
       <div className="relative z-10">
         <div className="mb-2 flex flex-wrap items-center gap-2"><p className="section-label">Your campus workspace</p>{profile?.tier && <TierBadge tier={profile.tier} size="xs"/>}<span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary"><Sparkles size={11}/> Campus mode: ON</span></div>
         <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Welcome back, {profile?.full_name?.split(' ')[0] || 'Student'}.</h1>
@@ -197,7 +198,7 @@ export default function Home() {
       </div>
     </motion.section>
 
-    <motion.section initial="hidden" animate="show" variants={{hidden:{opacity:0},show:{opacity:1,transition:{staggerChildren:.07}}}} className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+    <motion.section initial="hidden" animate="show" variants={{hidden:{opacity:0},show:{opacity:1,transition:{staggerChildren:.07}}}} className="home-stat-grid grid grid-cols-2 gap-3 xl:grid-cols-5">
       {statCards.map(card=><motion.div key={card.label} variants={{hidden:{opacity:0,y:12},show:{opacity:1,y:0}}}><MetricCard {...card}/></motion.div>)}
     </motion.section>
 

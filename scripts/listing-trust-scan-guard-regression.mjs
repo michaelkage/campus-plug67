@@ -15,7 +15,7 @@ for (const invariant of [
   'c.transaction_id = txid_current()',
   'c.backend_pid = pg_backend_pid()',
   'FROM app_private.listing_trust_scan_capabilities c',
-  'Listing trust metadata is system-managed',
+  'System-managed listing fields cannot be changed by clients',
   'REVOKE ALL ON FUNCTION public.scan_listing_trust(uuid) FROM PUBLIC, anon, authenticated',
 ]) assert.ok(migration.includes(invariant), `Listing lifecycle guard missing: ${invariant}`)
 

@@ -27,9 +27,9 @@ export default function Terms() {
           { title: '7. Peer Jury System', body: 'Disputes are resolved by 3–5 anonymous jurors from different campuses. High-value (₦50,000+) cases require 4 votes and a 20-second minimum review. Jury verdicts are final and binding within the platform. Jurors receive ₦100 PlugCredit and +20 PlugScore for correct verdicts.' },
           { title: '8. PlugScore & Tiers', body: 'PlugScore (0–1000) affects your visibility and feature access. It is not a credit score. Changes are governed by DB triggers and jury decisions. Campus Plug does not manually adjust scores except to correct system errors.' },
           { title: '9. User Conduct', body: 'You agree not to: move transactions off-platform, create fake listings, collude to manipulate trending rankings, use bots or automated scripts, or harass other users.' },
-          { title: '10. Termination', body: 'Campus Plug may suspend accounts for losing disputes, confirmed GPS spoofing, device fingerprint matching a banned account, or repeated Trust Guard violations. Appeal within 30 days at legal@campusplug.ng.' },
+          { title: '10. Termination', body: 'Campus Plug may suspend accounts for losing disputes, confirmed GPS spoofing, device fingerprint matching a banned account, or repeated Trust Guard violations. Appeal within 30 days at campusplug@gmail.com.' },
           { title: '11. Liability', body: 'Campus Plug is a technology platform. We are not liable for item quality, user conduct, goods lost during physical exchanges, GPS detection inaccuracies, jury decisions, or financial losses beyond a single escrow amount.' },
-          { title: '12. Governing Law', body: 'These Terms are governed by the laws of the Federal Republic of Nigeria. Contact: legal@campusplug.ng' },
+          { title: '12. Governing Law', body: 'These Terms are governed by the laws of the Federal Republic of Nigeria. Contact: campusplug@gmail.com' },
         ].map(({ title, body }) => (
           <section key={title}>
             <h2 className="text-base font-black text-on-surface mb-3 pb-2 border-b border-outline-variant">{title}</h2>

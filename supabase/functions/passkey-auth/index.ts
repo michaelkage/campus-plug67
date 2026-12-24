@@ -6,7 +6,7 @@ import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthen
 import { encode as encodeBase64Url, decode as decodeBase64Url } from "https://deno.land/std@0.168.0/encoding/base64url.ts";
 
 const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
-const RP_NAME="Campus Plug";const RP_ID=Deno.env.get("RP_ID")??"campusplug.ng";const ORIGIN=Deno.env.get("APP_ORIGIN")??"https://campusplug.ng";const CHALLENGE_TTL_MS=5*60*1000;
+const RP_NAME="Campus Plug";const RP_ID=Deno.env.get("RP_ID");const ORIGIN=Deno.env.get("APP_ORIGIN");const CHALLENGE_TTL_MS=5*60*1000;
 type ChallengeEntry={challenge:string;expiresAt:number};
 type PasskeyBody={action?:string;userId?:string;userEmail?:string;response?:Record<string,unknown>;deviceLabel?:string;client_fingerprint?:string|null};
 const cache=new Map<string,ChallengeEntry>();
@@ -48,6 +48,7 @@ serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return optionsResponse(req);
   if(req.method==="GET"&&new URL(req.url).pathname.endsWith("/ping"))return jsonResponse({status:"warm",ts:Date.now(),fn:"passkey-auth"},200,{},req);
   if(req.method!=="POST")return jsonResponse({error:"Method not allowed"},405,{},req);
+  if(!RP_ID||!ORIGIN)return jsonResponse({error:"Passkeys are unavailable until an owned custom domain and matching WebAuthn configuration are set up.",code:"PASSKEYS_NOT_CONFIGURED"},503,{},req);
   let body:PasskeyBody;try{body=await req.json();}catch{return jsonResponse({error:"Invalid JSON"},400,{},req);}
   const {action,userId,userEmail,response,deviceLabel}=body;
   const clientFingerprint=typeof body.client_fingerprint==="string"?body.client_fingerprint.slice(0,512):null;

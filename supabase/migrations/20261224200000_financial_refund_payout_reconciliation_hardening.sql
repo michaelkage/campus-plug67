@@ -132,6 +132,27 @@ GRANT EXECUTE ON FUNCTION public.record_paystack_transfer_with_operator_audit(
 ) TO service_role;
 
 
+-- The earlier manual-404 audit schema predates provider-status reconciliation.
+-- Extend it without weakening append-only evidence or the service-role boundary.
+ALTER TABLE public.seller_payout_operator_audit
+  ADD COLUMN IF NOT EXISTS provider_status text,
+  ADD COLUMN IF NOT EXISTS provider_transfer_code text,
+  ADD COLUMN IF NOT EXISTS provider_transfer_id text,
+  ADD COLUMN IF NOT EXISTS amount_kobo bigint,
+  ADD COLUMN IF NOT EXISTS currency text;
+
+ALTER TABLE public.seller_payout_operator_audit
+  DROP CONSTRAINT IF EXISTS seller_payout_operator_audit_action_check;
+ALTER TABLE public.seller_payout_operator_audit
+  ADD CONSTRAINT seller_payout_operator_audit_action_check
+  CHECK (action IN ('confirmed_not_created','provider_status_reconciled','provider_mismatch_reviewed'));
+
+ALTER TABLE public.seller_payout_operator_audit
+  DROP CONSTRAINT IF EXISTS seller_payout_operator_audit_provider_http_status_check;
+ALTER TABLE public.seller_payout_operator_audit
+  ADD CONSTRAINT seller_payout_operator_audit_provider_http_status_check
+  CHECK (provider_http_status BETWEEN 200 AND 599);
+
 -- ===== Source section 3 =====
 -- Expose both the approved payout amount and the observed provider
 -- amount/currency in the read-only financial operations workbench.

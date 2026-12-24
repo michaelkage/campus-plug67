@@ -74,7 +74,9 @@ Deno.serve(async (req: Request) => {
     .in("refund_status", ["pending", "processing", "needs-attention", "needs_attention"])
     .not("refund_request_reference", "is", null)
     .not("paystack_ref", "is", null)
+    .order("refund_last_reconciled_at", { ascending: true, nullsFirst: true })
     .order("refund_initiated_at", { ascending: true })
+    .order("id", { ascending: true })
     .limit(50);
 
   if (error) {
@@ -139,6 +141,29 @@ Deno.serve(async (req: Request) => {
         message: error instanceof Error ? error.message : String(error),
       });
       results.push({ transaction_id: tx.id, action: "deferred" });
+    } finally {
+      // Always rotate inspected rows, including not-yet-visible refunds,
+      // mismatches, and RPC failures. A continue inside try still executes
+      // this finally block, preventing a permanently pinned first batch.
+      try {
+        const { error: cursorError } = await admin
+          .from("transactions")
+          .update({ refund_last_reconciled_at: new Date().toISOString() })
+          .eq("id", tx.id);
+        if (cursorError) {
+          console.error("Could not advance refund reconciliation cursor", {
+            transaction_id: tx.id,
+            message: cursorError.message,
+          });
+        }
+      } catch (cursorError) {
+        // A cursor write failure must not prevent the remaining batch from
+        // being inspected. The next scheduled invocation can retry this row.
+        console.error("Refund reconciliation cursor update threw", {
+          transaction_id: tx.id,
+          message: cursorError instanceof Error ? cursorError.message : String(cursorError),
+        });
+      }
     }
   }
 

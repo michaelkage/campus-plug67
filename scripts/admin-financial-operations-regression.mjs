@@ -10,6 +10,7 @@ const admin = read('src/pages/AdminConsole.jsx')
 const docs = read('docs/admin-financial-operations.md')
 const databaseTest = read('supabase/tests/admin_financial_operations.test.sql')
 const journalTest = read('supabase/tests/financial_journal.test.sql')
+const providerAuditMigration = read('supabase/migrations/20261224200000_financial_refund_payout_reconciliation_hardening.sql')
 
 for (const required of [
   'CREATE OR REPLACE FUNCTION public.get_admin_financial_operations_snapshot',
@@ -116,6 +117,14 @@ for (const required of [
   'Payout status trigger automatically posts the reversal journal',
   'Duplicate provider reversal cannot create a second compensating journal',
 ]) assert.ok(journalTest.includes(required), `Payout journal integration test missing: ${required}`)
+
+for (const required of [
+  "'payout_operator_audit'",
+  'provider_amount_kobo',
+  'provider_currency',
+  'provider_status',
+  'provider_http_status',
+]) assert.ok(providerAuditMigration.includes(required), `Financial operations provider audit projection missing: ${required}`)
 
 console.log('Admin financial operations regression checks passed.')
 

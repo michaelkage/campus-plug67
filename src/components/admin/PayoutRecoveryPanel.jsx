@@ -192,12 +192,15 @@ export default function PayoutRecoveryPanel({ data, loading, onRefresh }) {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead><tr className="border-b border-[var(--md-outline-variant)]"><th className="p-3">Reference</th><th className="p-3">Operator</th><th className="p-3">Provider result</th><th className="p-3">Audit note</th><th className="p-3">Recorded</th></tr></thead>
+              <thead><tr className="border-b border-[var(--md-outline-variant)]"><th className="p-3">Reference</th><th className="p-3">Action</th><th className="p-3">Operator</th><th className="p-3">Provider result</th><th className="p-3">Approved amount</th><th className="p-3">Observed amount</th><th className="p-3">Audit note</th><th className="p-3">Recorded</th></tr></thead>
               <tbody>{audit.map(item => (
                 <tr key={item.id} className="border-b border-[var(--md-outline-variant)]">
                   <td className="p-3 font-mono">{item.provider_reference}</td>
+                  <td className="p-3 whitespace-nowrap">{String(item.action || '').replaceAll('_', ' ')}</td>
                   <td className="p-3 font-mono">{item.operator_id}</td>
-                  <td className="p-3">{item.provider_http_status}</td>
+                  <td className="p-3 whitespace-nowrap">{item.provider_http_status} · {item.provider_status || 'unknown'}</td>
+                  <td className="p-3 whitespace-nowrap">{item.amount_kobo == null ? '—' : formatKobo(item.amount_kobo)} {item.currency || ''}</td>
+                  <td className="p-3 whitespace-nowrap">{item.provider_amount_kobo == null ? '—' : formatKobo(item.provider_amount_kobo)} {item.provider_currency || ''}</td>
                   <td className="p-3 min-w-64 whitespace-pre-wrap">{item.note}</td>
                   <td className="p-3 whitespace-nowrap">{new Date(item.created_at).toLocaleString()}</td>
                 </tr>

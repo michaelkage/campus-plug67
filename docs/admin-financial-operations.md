@@ -46,3 +46,18 @@ The workbench also reads the Paystack seller-transfer subledger:
 - **Missing journal postings** includes successful seller transfers and reversals that lack their corresponding idempotent journal event.
 
 The console is intentionally read-only. It does not retry a transfer, mark a payout paid, confirm a provider 404, or edit the financial journal. Support must use the separately authenticated, audited recovery endpoint after independently checking the Paystack dashboard. A stale or failed API response alone never authorizes a new transfer reference.
+
+## Authenticated operator recovery
+
+The Financial ops tab exposes an operator recovery form for payout attempts in `needs_attention` only. It calls `resolve-paystack-payout-attention` with the signed-in platform-admin session; the browser never writes payout, wallet, escrow or ledger tables.
+
+Before submission, the operator records a 20-500 character note and attests that the exact reference was checked in the matching Paystack Dashboard environment. The Edge Function independently verifies the operator session and platform-admin permission, retrieves the persisted recipient snapshot, and checks the provider reference, amount, NGN currency and recipient.
+
+If Paystack returns a real transfer, the function immediately records the provider status and operator audit together through `record_paystack_transfer_with_operator_audit`; verified success, pending, failed and reversed states are not delayed by the absence-recovery cool-off. If Paystack returns HTTP 404, the operator must independently check the matching dashboard/environment and explicitly attest that no transfer exists. Only this not-created path is subject to the 30-minute age gate, absence of provider transfer identifiers, released transaction state, no refund/dispute conflict and no competing active transfer.
+
+A provider mismatch remains in manual review. A 404 is not sufficient by itself: the dashboard attestation and all database guards must also pass. Never use this form to bypass OTP or create a transfer manually.
+### Provider reconciliation audit
+
+Every operator-initiated provider verification now writes its payout transition and audit evidence atomically through `record_paystack_transfer_with_operator_audit`. The immutable audit records distinguish `provider_status_reconciled` from `provider_mismatch_reviewed`, retaining the verified operator, exact payout reference, provider HTTP status, provider status, transfer code/ID, approved amount/currency and operator note.
+
+A provider mismatch remains in `needs_attention`; it is never treated as a successful payout. The 404/manual-not-created path remains a separate `confirmed_not_created` action and still requires the dashboard attestation, minimum age and server-side payout/refund/dispute checks.

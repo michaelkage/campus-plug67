@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(29);
+SELECT plan(38);
 
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -7,6 +7,9 @@ INSERT INTO auth.users (
 ) VALUES
   ('f4100000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'refund-buyer@test.invalid', '', now(), '{}'::jsonb, '{"full_name":"Refund Buyer"}'::jsonb, now(), now()),
   ('f4100000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'refund-seller@test.invalid', '', now(), '{}'::jsonb, '{"full_name":"Refund Seller"}'::jsonb, now(), now());
+
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT set_config('request.jwt.claim.role', 'service_role', true);
 
 INSERT INTO public.listings (id, seller_id, title, category, price, status, university)
 VALUES
@@ -75,7 +78,7 @@ INSERT INTO public.transactions (
   'f4200000-0000-4000-8000-000000000003',
   'f4100000-0000-4000-8000-000000000001',
   'f4100000-0000-4000-8000-000000000002',
-  30000,'released','paystack','refund-fixture-reference-3',true,'processing'
+  30000,'release_requested','paystack','refund-fixture-reference-3',true,'processing'
 );
 SELECT throws_ok(
   $sql$ SELECT public.claim_paystack_refund('f4300000-0000-4000-8000-000000000003') $sql$,
@@ -104,15 +107,84 @@ INSERT INTO public.transactions (
   'f4100000-0000-4000-8000-000000000002',
   40000,'released','paystack','refund-fixture-reference-4',true,'paid'
 );
-SELECT is(
-  (public.claim_paystack_refund('f4300000-0000-4000-8000-000000000004')->>'claimed')::boolean,
-  true,
-  'A refund can be initiated after escrow release and seller payout'
+SELECT throws_ok(
+  $sql$ SELECT public.claim_paystack_refund('f4300000-0000-4000-8000-000000000004') $sql$,
+  'P0001',
+  'Post-release refund requires an unpaid or conclusively reversed seller payout',
+  'A paid seller payout cannot be refunded until its provider transfer is reversed'
 );
 SELECT ok(
-  (SELECT refund_status='processing' AND refund_request_reference IS NOT NULL
+  (SELECT refund_status IS NULL AND refund_request_reference IS NULL
      FROM public.transactions WHERE id='f4300000-0000-4000-8000-000000000004'),
-  'Post-payout refund claim persists its idempotent provider reference'
+  'Blocked post-release refund leaves provider and local refund state untouched'
+);
+
+-- A released escrow whose seller payout has not started is refundable. The
+-- claim quarantines it from the payout worker before any Paystack request.
+INSERT INTO public.listings (id,seller_id,title,category,price,status,university)
+VALUES (
+  'f4200000-0000-4000-8000-000000000005',
+  'f4100000-0000-4000-8000-000000000002',
+  'Safe post-release refund fixture','Other',50000,'sold','University of Lagos'
+);
+INSERT INTO public.transactions (
+  id,listing_id,buyer_id,seller_id,amount,status,payment_method,
+  paystack_ref,payment_verified,payout_status,released_at,completed_at
+) VALUES (
+  'f4300000-0000-4000-8000-000000000005',
+  'f4200000-0000-4000-8000-000000000005',
+  'f4100000-0000-4000-8000-000000000001',
+  'f4100000-0000-4000-8000-000000000002',
+  50000,'released','paystack','refund-fixture-reference-5',true,
+  'approved_for_settlement',now(),now()
+);
+SELECT is(
+  (public.claim_paystack_refund('f4300000-0000-4000-8000-000000000005')->>'claimed')::boolean,
+  true,
+  'Post-release refund can be claimed before seller payout starts'
+);
+SELECT ok(
+  (SELECT refund_request_reference ~ '^cp_rf_[A-Fa-f0-9]{32}$'
+     AND refund_status='processing'
+     FROM public.transactions WHERE id='f4300000-0000-4000-8000-000000000005'),
+  'Post-release refund claim persists one provider idempotency reference'
+);
+SELECT is(
+  (public.record_paystack_refund('refund-fixture-reference-5',NULL,'pending',50000,'NGN')->>'status'),
+  'pending',
+  'Provider pending state is recorded before post-release escrow cancellation'
+);
+SELECT is(
+  (public.finalize_post_release_paystack_refund('f4300000-0000-4000-8000-000000000005','f4100000-0000-4000-8000-000000000001')->>'status'),
+  'cancelled',
+  'Eligible post-release refund uses the dedicated guarded finalizer'
+);
+SELECT is(
+  (SELECT status FROM public.transactions WHERE id='f4300000-0000-4000-8000-000000000005'),
+  'cancelled',
+  'Post-release refund cancellation is persisted while provider refund remains pending'
+);
+SELECT is(
+  (SELECT status FROM public.listings WHERE id='f4200000-0000-4000-8000-000000000005'),
+  'sold',
+  'Pending post-release refund does not return inventory to active'
+);
+SELECT is(
+  (public.record_paystack_refund('refund-fixture-reference-5','995','processed',50000,'NGN')->>'status'),
+  'processed',
+  'Confirmed provider success completes the post-release refund'
+);
+SELECT is(
+  (SELECT status FROM public.listings WHERE id='f4200000-0000-4000-8000-000000000005'),
+  'active',
+  'Inventory is restored only after the post-release refund is confirmed'
+);
+SELECT ok(
+  EXISTS (
+    SELECT 1 FROM public.financial_journal_transactions
+     WHERE idempotency_key='paystack-escrow-refunded:f4300000-0000-4000-8000-000000000005'
+  ),
+  'Confirmed post-release refund posts its idempotent financial journal event'
 );
 
 SELECT * FROM finish();

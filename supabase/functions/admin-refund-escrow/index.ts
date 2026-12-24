@@ -76,10 +76,18 @@ Deno.serve(async (req: Request) => {
     .select("id,listing_id,buyer_id,seller_id,amount,status,payment_method,paystack_ref,refund_status,paystack_refund_id")
     .eq("id", transactionId).single();
   if (txError || !tx) return jsonResponse({ error: "Transaction not found" }, 404, {}, req);
+  const postReleaseRefund = tx.status === "released" || tx.status === "completed";
   const retryingCancelledRefund = tx.status === "cancelled" &&
     ["failed","pending","processing","needs-attention","processed"].includes(tx.refund_status ?? "");
-  if (!["locked","meetup_initiated","release_requested","disputed"].includes(tx.status) && !retryingCancelledRefund) {
+  const preReleaseRefund = ["locked","meetup_initiated","release_requested","disputed"].includes(tx.status);
+  if (!preReleaseRefund && !postReleaseRefund && !retryingCancelledRefund) {
     return jsonResponse({ error: "Transaction cannot be refunded from its current state" }, 400, {}, req);
+  }
+  if (postReleaseRefund && (tx.payment_method ?? "paystack") === "campus_wallet") {
+    return jsonResponse({
+      error: "Post-release Campus Wallet refunds must use the Campus Wallet dispute settlement flow",
+      code: "POST_RELEASE_WALLET_REFUND_UNSUPPORTED",
+    }, 409, {}, req);
   }
 
   if ((tx.payment_method ?? "paystack") === "campus_wallet") {
@@ -212,12 +220,21 @@ Deno.serve(async (req: Request) => {
     }, 502, {}, req);
   }
 
-  const { data, error } = await admin.rpc("process_escrow_action", {
-    p_transaction_id: tx.id,
-    p_action: "refund",
-    p_qr_secret: null,
-    p_reason: null,
-  });
+  // A post-release refund is locally cancelled while Paystack may still be
+  // processing. Retries therefore arrive with status=cancelled; they must use
+  // the idempotent finalizer, never the pre-release escrow transition.
+  const usePostReleaseFinalizer = postReleaseRefund || retryingCancelledRefund;
+  const { data, error } = usePostReleaseFinalizer
+    ? await admin.rpc("finalize_post_release_paystack_refund", {
+      p_transaction_id: tx.id,
+      p_operator_id: user.id,
+    })
+    : await admin.rpc("process_escrow_action", {
+      p_transaction_id: tx.id,
+      p_action: "refund",
+      p_qr_secret: null,
+      p_reason: null,
+    });
   if (error) return jsonResponse({ error: error.message }, 500, {}, req);
   return jsonResponse({
     ...data,

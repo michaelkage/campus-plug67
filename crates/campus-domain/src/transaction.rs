@@ -230,10 +230,10 @@ fn payout_presentation<'input, 'data>(
     }
 }
 
-pub fn derive_transaction_lifecycle<'a>(
-    input: Option<&TransactionLifecycleInput<'a>>,
+pub fn derive_transaction_lifecycle<'input, 'data>(
+    input: Option<&'input TransactionLifecycleInput<'data>>,
     now_ms: i64,
-) -> TransactionLifecycle<'a> {
+) -> TransactionLifecycle<'data> {
     let status = TransactionStatus::parse(input.and_then(|tx| tx.status));
     let handoff_confirmed =
         input.and_then(|tx| tx.handshake_receipt_buffer).is_some_and(|value| !value.is_empty());

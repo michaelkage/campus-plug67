@@ -25,20 +25,33 @@ export default function Notifications() {
   const qc = useQueryClient()
   const navigate = useNavigate()
 
-  const { data: notifications = [], isLoading } = useQuery({
+  const { data: notifications = [], isLoading, isError } = useQuery({
     queryKey: ['notifications', user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('notifications')
         .select('*')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(50)
+      if (error) throw error
       return data || []
     },
     enabled: !!user,
   })
 
+  const { data: unreadCount = 0, error: unreadError } = useQuery({
+    queryKey: ['unread-notifications', user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .eq('read', false)
+      if (error) throw error
+      return count ?? 0
+    },
+    enabled: !!user?.id,
+  })
   // Real-time: batch-prepend to avoid re-render storms on busy accounts
   useNotifications(user?.id, (incoming) => {
     const items = Array.isArray(incoming) ? incoming : [incoming]
@@ -57,7 +70,10 @@ export default function Notifications() {
     })
     const latest = items[items.length - 1]
     if (latest?.title) toast(latest.title, { icon: TYPE_ICON[latest.type] || '🔔' })
-  })
+  }, { onUpdate: (updated) => {
+    qc.setQueryData(['notifications', user?.id], old => old?.map(row => row.id === updated.id ? { ...row, ...updated } : row))
+    void qc.invalidateQueries({ queryKey: ['unread-notifications', user?.id] })
+  } })
 
   const markAllRead = async () => {
     const { error } = await supabase
@@ -65,23 +81,50 @@ export default function Notifications() {
       .update({ read: true })
       .eq('user_id', user.id)
       .eq('read', false)
+      .select('id')
     if (error) {
       toast.error('Could not mark notifications as read. Please try again.')
       console.error('Mark all notifications read failed:', error)
       return
     }
+    const { count: remainingUnread, error: verifyError } = await supabase.from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('read', false)
+    if (verifyError || (remainingUnread ?? 0) > 0) {
+      toast.error('We could not verify that every notification was marked as read.')
+      console.error('Mark all notifications read verification failed:', verifyError)
+      await qc.invalidateQueries({ queryKey: ['notifications', user?.id] })
+      await qc.invalidateQueries({ queryKey: ['unread-notifications', user?.id] })
+      return
+    }
     qc.setQueryData(['notifications', user?.id], old => old?.map(n => ({ ...n, read: true })))
+    qc.setQueryData(['unread-notifications', user?.id], remainingUnread ?? 0)
     await qc.invalidateQueries({ queryKey: ['unread-notifications', user?.id] })
   }
 
   const markRead = async (id) => {
-    const { error } = await supabase.from('notifications')
+    const { data: updated, error } = await supabase.from('notifications')
       .update({ read: true })
       .eq('id', id)
       .eq('user_id', user.id)
-    if (error) {
+      .select('id')
+      .maybeSingle()
+    if (error || !updated?.id) {
       toast.error('Could not mark this notification as read.')
       console.error('Mark notification read failed:', error)
+      return false
+    }
+    const { data: persisted, error: verifyError } = await supabase.from('notifications')
+      .select('read')
+      .eq('id', id)
+      .eq('user_id', user.id)
+      .maybeSingle()
+    if (verifyError || persisted?.read !== true) {
+      toast.error('We could not verify this notification was marked as read.')
+      console.error('Notification read verification failed:', verifyError)
+      await qc.invalidateQueries({ queryKey: ['notifications', user?.id] })
+      await qc.invalidateQueries({ queryKey: ['unread-notifications', user?.id] })
       return false
     }
     qc.setQueryData(['notifications', user?.id], old =>
@@ -130,7 +173,7 @@ export default function Notifications() {
     }
   }
 
-  const unread = notifications.filter(n => !n.read).length
+  const unread = unreadCount
 
   const timeAgo = (ts) => {
     const diff = Date.now() - new Date(ts).getTime()
@@ -165,6 +208,10 @@ export default function Notifications() {
         Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="bg-surface-container-high border border-outline-variant rounded-md p-4 mb-3 animate-pulse h-20" />
         ))
+      ) : isError || unreadError ? (
+        <div role="alert" className="rounded-xl border border-error/30 bg-error/5 p-6 text-center text-sm text-on-surface-variant">
+          We couldn’t load your notifications. Check your connection and try again.
+        </div>
       ) : notifications.length === 0 ? (
         <div className="text-center py-20 text-on-surface/30">
           <Bell size={36} className="mx-auto mb-4 opacity-30" />

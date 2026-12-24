@@ -1097,6 +1097,29 @@ export type Database = {
         Update: Partial<Database['public']['Tables']['gps_spoof_log']['Row']>
       }
 
+    },
+    Views: {
+      public_profiles: {
+        Row: {
+          id: string
+          full_name: string | null
+          university: string | null
+          department: string | null
+          level: string | null
+          avatar_url: string | null
+          bio: string | null
+          plug_score: number
+          total_sales: number
+          total_earnings: number
+          badges: Json | null
+          is_verified: boolean
+          created_at: string
+          streak_days: number
+          tier: string | null
+          course: string | null
+        }
+        Relationships: []
+      }
     }
   }
 }

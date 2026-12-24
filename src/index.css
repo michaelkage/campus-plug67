@@ -310,3 +310,9 @@ html[data-compact="true"] .surface, html[data-compact="true"] .stat-card { paddi
 .fixed.inset-0.z-50 > div[class*="max-w-md"][class*="bg-surface"] {
   box-shadow: none;
 }
+
+/* Department workspace navigation and icon treatment */
+.dept-quick-link{display:inline-flex;min-height:42px;flex:0 0 auto;align-items:center;gap:.5rem;border:1px solid transparent;border-radius:9999px;padding:.55rem .9rem;font-size:.78rem;font-weight:750;color:var(--md-on-surface-variant);transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.dept-quick-link:hover,.dept-quick-link:focus-visible{border-color:var(--md-primary);background:color-mix(in srgb,var(--md-primary) 12%,transparent);color:var(--md-primary)}
+.dept-quick-link svg{flex:none;stroke-width:2.25}
+@media(max-width:640px){.dept-quick-link{min-height:40px;padding:.5rem .75rem;font-size:.72rem}}

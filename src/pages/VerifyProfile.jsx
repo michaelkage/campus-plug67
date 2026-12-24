@@ -191,7 +191,7 @@ export default function VerifyProfile() {
             </div>
             <a href="https://michaelkage.github.io/campus-plug67/" target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-1 text-xs text-[var(--md-primary)] hover:underline">
-              <ExternalLink size={11} /> campusplug.ng
+              <ExternalLink size={11} /> Open Campus Plug
             </a>
           </div>
         </motion.div>

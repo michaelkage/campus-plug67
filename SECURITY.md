@@ -21,7 +21,7 @@ reported vulnerability, what to expect if the vulnerability is accepted or
 declined, etc.
 
 If you discover a security vulnerability, please contact us immediately.
-You can report vulnerabilities to security@campusplug.ng.
+You can report vulnerabilities to campusplug@gmail.com.
 We aim to respond within 48 hours and provide regular updates on the status of the issue.
 If the vulnerability is accepted, we will work with you to coordinate the fix and disclosure.
 If declined, we will explain why and consider the issue closed unless new information is provided.

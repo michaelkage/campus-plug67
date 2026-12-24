@@ -179,7 +179,9 @@ pub fn can_open_transaction_dispute(
     }
 }
 
-fn payout_presentation<'input, 'data>(input: &'input TransactionLifecycleInput<'data>) -> PayoutPresentation<'data> {
+fn payout_presentation<'input, 'data>(
+    input: &'input TransactionLifecycleInput<'data>,
+) -> PayoutPresentation<'data> {
     let status = PayoutStatus::parse(input.payout_status);
     match status {
         PayoutStatus::Paid if input.payment_method == Some("campus_wallet") => {

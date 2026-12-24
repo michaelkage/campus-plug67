@@ -59,8 +59,8 @@ export function corsHeaders(req: Request): HeadersInit {
   const origin = req.headers.get("Origin");
   const configured = [
     "https://michaelkage.github.io",
-    Deno.env.get("VITE_APP_URL"),
-    Deno.env.get("APP_URL"),
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
   ]
     .filter((value): value is string => Boolean(value))
     .map((value) => value.replace(/\/$/, ""));

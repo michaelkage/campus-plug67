@@ -32,6 +32,7 @@ for (const file of [
   '.github/workflows/deploy-supabase.yml',
   'docs/phase/RECOVERY_PLAN.md',
   'docs/phase/BACKUP_RESTORE_DRILL.md',
+  'supabase/tests/two_user_financial_ledger_rls.test.sql',
 ]) {
   if (!exists(file)) fail(`Production readiness: required file missing: ${file}`);
 }
@@ -125,7 +126,18 @@ if (!recovery.includes('Recovery Status') || !recovery.includes('Historical reco
 const backupDrill = read('docs/phase/BACKUP_RESTORE_DRILL.md');
 if (!backupDrill.includes('isolated') || !backupDrill.includes('production')) fail('Production readiness: backup drill must require isolated restoration away from production');
 
-// 10. Required production secrets cannot be inspected through the repository API.
+// 10. Keep a two-principal RLS regression in the clean local database test suite.
+const twoUserRls = read('supabase/tests/two_user_financial_ledger_rls.test.sql');
+for (const invariant of [
+  'Student A sees exactly their own financial ledger row',
+  'Student A cannot read Student B financial ledger rows',
+  'Student A cannot insert or forge financial ledger entries',
+  'Authenticated students cannot read private provider payment events',
+  'Student B sees exactly their own financial ledger row',
+  'Student B cannot read Student A financial ledger rows',
+]) if (!twoUserRls.includes(invariant)) fail(`Production readiness: two-user RLS regression is missing: ${invariant}`);
+
+// 11. Required production secrets cannot be inspected through the repository API.
 // The workflow itself is the authoritative runtime check; never invent secret values in source.
 if (!read('supabase/migrations/062_platform_integrity_ledger_observability.sql').includes('payment_events')) fail('Production readiness: platform integrity migration is incomplete');
 console.log(`Production readiness checks passed: ${versions.size} unique migrations, ${functions.length} Edge Functions, CI/deploy/maintenance gates present, platform integrity foundation present.`);

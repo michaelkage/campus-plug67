@@ -1,34 +1,38 @@
-# Production domain and passkey cutover
+# GitHub Pages production origin and passkey constraints
 
-This checklist documents the configuration required before moving the public app to `campusplug.ng`. A repository name or GitHub Pages URL is not proof that DNS, hosting, Supabase Auth or Paystack are configured for that domain.
+The public Campus Plug frontend currently lives at:
 
-## Domain and hosting
+`https://michaelkage.github.io/campus-plug67/`
 
-- Confirm ownership/control of `campusplug.ng` and configure DNS with the chosen hosting provider.
-- Enable HTTPS and verify the apex and any intended `www` redirect before changing the production app URL.
-- Set the frontend build variable `VITE_APP_URL=https://campusplug.ng`. Keep local development pointed at localhost.
-- Configure Supabase Auth **Site URL** to `https://campusplug.ng` and add only the required production callback/redirect URLs, including `https://campusplug.ng/auth/callback`. Retain localhost URLs only for development.
-- Update production CORS/origin allowlists and any OAuth provider callback configuration to the exact production origin.
+Do not use `campusplug.ng` or any other domain unless its ownership and control have been independently confirmed. A domain appearing in old source code, email addresses, or documentation is not proof of ownership.
+
+## Frontend and Supabase Auth
+
+- Build and publish the Vite app with the repository's GitHub Pages base path (`/campus-plug67/`).
+- Use `https://michaelkage.github.io/campus-plug67/` as the public app URL for browser redirects that require a full URL.
+- In Supabase Auth, configure the Site URL and redirect allowlist to the actual GitHub Pages deployment and the exact callback routes used by this app. Keep localhost entries only for development.
+- Keep Edge Function CORS restricted to the GitHub Pages origin (`https://michaelkage.github.io`) plus explicitly configured development/preview origins. Do not add unrelated domains.
+- If a future custom domain is introduced, first verify that the project owner controls its DNS and hosting, then update all frontend, Auth, CORS, callback, and share-link configuration together.
 
 ## WebAuthn / passkeys
 
-The passkey Edge Function reads two server-side secrets:
+GitHub Pages is hosted below `github.io`, which is a public-suffix boundary. The project subdomain `michaelkage.github.io` cannot be used as a WebAuthn relying-party ID. Therefore passkey registration and authentication must remain unavailable on this hosting origin unless a verified, owned custom domain is configured.
 
-- `RP_ID=campusplug.ng` — hostname only; no scheme, port or path.
-- `APP_ORIGIN=https://campusplug.ng` — exact HTTPS origin used by the browser.
+The passkey Edge Function now requires both server-side secrets and fails closed when either is missing:
 
-The RP ID must be a registrable domain or valid parent domain of the calling origin. Configure the secrets in the Supabase project only after DNS and HTTPS are live. Test registration and authentication on the production origin.
+- `RP_ID`: the hostname of a verified domain controlled by the project owner; hostname only.
+- `APP_ORIGIN`: the exact HTTPS origin on which the app is served.
 
-**Passkey migration warning:** WebAuthn credentials are scoped to their relying-party ID. If users registered passkeys under a different RP ID, moving to `campusplug.ng` does not transfer those credentials. Keep the old origin available during transition where possible and provide password/account recovery plus passkey re-registration.
+Do not set either value to `campusplug.ng` without proof of ownership and control. Do not try to use `michaelkage.github.io` as `RP_ID`; browsers will reject it. Existing passkeys are scoped to their original relying-party ID and cannot be migrated by changing a URL.
 
-## Paystack webhooks are a separate configuration
+## Paystack
 
-A custom frontend domain does not make Paystack webhooks production-ready and is not required for webhook delivery. Configure the webhook URL in the Paystack dashboard to the deployed Supabase `paystack-webhook` Edge Function endpoint. Confirm the production secret, raw-body signature verification, idempotent event handling, and successful test events before enabling live payments.
+Paystack webhook delivery is independent of the frontend domain. Configure the webhook URL to the deployed Supabase `paystack-webhook` Edge Function endpoint, and verify signature validation, idempotency, and test events separately.
 
 ## Release gates
 
-- Verify DNS, TLS, canonical redirects, app callback and Supabase Auth redirect allowlist.
-- Verify `RP_ID` and `APP_ORIGIN` match the actual production origin.
-- Verify passkey registration/authentication and account recovery.
-- Verify Paystack webhook delivery independently from the frontend domain.
-- Do not enable live payment or announce the custom domain until these checks pass.
+- Confirm GitHub Pages serves the latest main commit at the URL above.
+- Confirm Supabase Auth redirects return to the GitHub Pages project path.
+- Confirm Edge Function CORS accepts the GitHub Pages origin and rejects unrelated origins.
+- Confirm passkey UI reports the feature as unavailable while WebAuthn secrets are unset.
+- Enable passkeys only after an owned custom domain and matching WebAuthn configuration are verified.

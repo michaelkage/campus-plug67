@@ -1117,6 +1117,7 @@ export type Database = {
           streak_days: number
           tier: string | null
           course: string | null
+          username: string
         }
         Relationships: []
       }

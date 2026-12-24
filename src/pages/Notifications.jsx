@@ -186,7 +186,7 @@ export default function Notifications() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="max-w-2xl mx-auto px-4 py-8" aria-live="polite">
       <div className="flex items-center justify-between mb-8">
         <div>
           <p className="section-label">Inbox</p>

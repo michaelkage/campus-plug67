@@ -3,7 +3,6 @@
 -- read-only admin visibility, and guarded post-release refund finalization.
 -- The historical intermediate block-only migration is intentionally omitted;
 -- this migration installs only the final guarded state.
-BEGIN;
 
 -- ===== Source section 1 =====
 -- Rotate the scheduled refund reconciliation batch without mutating
@@ -652,4 +651,3 @@ COMMENT ON FUNCTION public.finalize_post_release_paystack_refund(uuid,uuid) IS
   'Cancels a released Paystack escrow only after a persisted refund request and while seller payout is unpaid or conclusively reversed.';
 
 
-COMMIT;

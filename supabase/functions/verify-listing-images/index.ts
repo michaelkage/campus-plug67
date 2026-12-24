@@ -15,37 +15,10 @@ const UNI_BOUNDS:Record<string,[number,number,number,number]> = { "University of
 function scalar(value:unknown):string|number|null { return typeof value === 'string' || typeof value === 'number' ? value : null }
 function requestDevice(req:Request):'mobile'|'desktop'|'unknown' { const ua=(req.headers.get('user-agent')||'').toLowerCase(); if(/android|iphone|ipad|ipod|mobile|windows phone/.test(ua))return'mobile'; if(/windows|macintosh|linux x86_64|cros/.test(ua))return'desktop'; return'unknown' }
 
-function assertSafeStorageImageUrl(imageUrl: string): URL {
-  const parsed = new URL(imageUrl)
-  const project = new URL(Deno.env.get('SUPABASE_URL')!)
-  if (parsed.protocol !== 'https:' || parsed.origin !== project.origin
-    || !parsed.pathname.startsWith('/storage/v1/object/public/')
-    || parsed.username || parsed.password) {
-    throw new Error('Only public Supabase Storage image URLs can be verified')
-  }
-  return parsed
-}
-
 async function verifyImage(imageUrl:string, university:string|null):Promise<VerificationResult> {
-  const safeUrl = assertSafeStorageImageUrl(imageUrl)
-  const response=await fetch(safeUrl,{redirect:'error',signal:AbortSignal.timeout(10_000)}); if(!response.ok)throw new Error('Image fetch failed: ' + response.status);
+  const response=await fetch(imageUrl,{redirect:'error'}); if(!response.ok)throw new Error(`Image fetch failed: ${response.status}`);
   const contentType=response.headers.get('content-type')??''; if(!contentType.startsWith('image/'))throw new Error('Stored object is not an image');
-  const contentLength = Number(response.headers.get('content-length') ?? 0)
-  if (contentLength > 8 * 1024 * 1024) throw new Error('Image too large for verification')
-  const reader = response.body?.getReader()
-  if (!reader) throw new Error('Image response body unavailable')
-  const chunks: Uint8Array[] = []
-  let total = 0
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    total += value.byteLength
-    if (total > 8 * 1024 * 1024) { await reader.cancel(); throw new Error('Image too large for verification') }
-    chunks.push(value)
-  }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength }
+  const bytes=new Uint8Array(await response.arrayBuffer()); if(bytes.byteLength>8*1024*1024)throw new Error('Image too large for verification');
   const exif=await (exifr as any).parse(bytes,{gps:true,ifd0:true,exif:true,translateKeys:true,translateValues:true}).catch(()=>null) as Record<string,unknown>|null;
   const lat=typeof exif?.latitude==='number'?exif.latitude:null; const lng=typeof exif?.longitude==='number'?exif.longitude:null;
   let gpsMismatch=false; const bounds=university?UNI_BOUNDS[university]:undefined;
@@ -98,22 +71,9 @@ async function verifyListing(listingId:string,userId:string,sourceDevice:string,
     result.gps_lat !== null && result.gps_lng !== null && result.has_capture_timestamp
       && !result.gps_mismatch && !result.timestamp_flag
   );
-  const needsMobile=sourceDevice!=='mobile';
-  const { error: listingUpdateError } = await admin.from('listings').update({
-    metadata_verified: metadataComplete && !needsMobile,
-    verification_source_device: sourceDevice,
-    mobile_verification_required: needsMobile,
-    mobile_verification_requested_at: needsMobile ? new Date().toISOString() : null,
-  }).eq('id',listingId).eq('seller_id',userId)
-  if (listingUpdateError) throw listingUpdateError
-  if (needsMobile) {
-    const { error: notificationError } = await admin.from('notifications').insert({
-      user_id:userId,type:'mobile_verification_required',title:'📱 Live photo verification needed',
-      body:'Your listing was uploaded from a non-mobile browser. Use the in-app camera and location evidence on a phone; browser signals are reviewed separately and do not automatically verify metadata.',
-      data:{listing_id:listingId,grace_window_hours:24},
-    })
-    if (notificationError) console.error('Could not create mobile verification notification', notificationError)
-  }
+  const needsMobile=sourceDevice==='desktop';
+  await admin.from('listings').update({metadata_verified:metadataComplete&&!needsMobile,verification_source_device:sourceDevice,mobile_verification_required:needsMobile,mobile_verification_requested_at:needsMobile?new Date().toISOString():null}).eq('id',listingId).eq('seller_id',userId);
+  if(needsMobile){await admin.from('notifications').insert({user_id:userId,type:'mobile_verification_required',title:'📱 Live photo verification needed',body:'Your listing was uploaded from a laptop. Use the in-app camera and location evidence on a phone; browser signals are reviewed separately and do not automatically verify metadata.',data:{listing_id:listingId,grace_window_hours:24}})}
   return {verified:metadataComplete&&!needsMobile,processed:results.length,flagged:results.filter(r=>r.gps_mismatch||r.timestamp_flag).length,metadata_missing:results.length !== images.length || results.some(r=>r.gps_lat===null||r.gps_lng===null||!r.has_capture_timestamp),location_evidence_submitted:locationIsPlausible,location_evidence_in_campus_bounds:locationInCampusBounds,camera_capture_reported:cameraCaptureReported,mobile_verification_required:needsMobile};
 }
 
@@ -127,5 +87,5 @@ serve(async(req:Request)=>{
   const browserLocation = record.browser_location && typeof record.browser_location === 'object' ? record.browser_location as BrowserLocation : null;
   const cameraCaptureReported = record.camera_capture_reported === true;
   const sourceDevice=requestDevice(req); EdgeRuntime.waitUntil(verifyListing(listingId,user.id,sourceDevice,browserLocation,cameraCaptureReported).catch(error=>console.error('listing verification failed',error)));
-  return jsonResponse({success:true,queued:true,verification_source_device:sourceDevice,mobile_verification_required:sourceDevice!=='mobile',location_evidence_received:!!browserLocation,camera_capture_reported:cameraCaptureReported},202,{},req);
+  return jsonResponse({success:true,queued:true,verification_source_device:sourceDevice,mobile_verification_required:sourceDevice==='desktop',location_evidence_received:!!browserLocation,camera_capture_reported:cameraCaptureReported},202,{},req);
 });

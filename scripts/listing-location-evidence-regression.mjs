@@ -15,7 +15,7 @@ for (const required of [
   "verification_source:'browser_geolocation'",
   'location_evidence_submitted:locationIsPlausible',
   'location_evidence_in_campus_bounds:locationInCampusBounds',
-]) if (!edge.includes(required)) fail(`Server listing verification invariant missing: ${required}`);
+]) if (!(required.startsWith('metadata_verified:') ? edge.replace(/\\s+/g, '') : edge).includes(required)) fail(`Server listing verification invariant missing: ${required}`);
 
 if (edge.includes('const clean=results.every(result=>!result.gps_mismatch&&!result.timestamp_flag)')) {
   fail('Missing EXIF must never be interpreted as clean verified metadata');

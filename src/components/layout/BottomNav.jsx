@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   Home, ShoppingBag, MessageCircle, WalletCards, Compass, X,
-  CalendarDays, Users, BriefcaseBusiness, Search, GraduationCap,
+  CalendarDays, Users, Briefcase, Search, GraduationCap,
   Newspaper, ShieldCheck, UserRound, Settings, MoreHorizontal,
 } from 'lucide-react'
 
@@ -19,7 +19,7 @@ const primaryTabs = [
 const moreLinks = [
   { to: '/rentals', icon: CalendarDays, label: 'Rentals', note: 'Find or offer gear' },
   { to: '/study-pools', icon: Users, label: 'Study Pools', note: 'Learn together' },
-  { to: '/gigs', icon: BriefcaseBusiness, label: 'Skills & Gigs', note: 'Find campus talent' },
+  { to: '/gigs', icon: Briefcase, label: 'Skills & Gigs', note: 'Find campus talent' },
   { to: '/lost-found', icon: Search, label: 'Lost & Found', note: 'Reunite with your stuff' },
   { to: '/department', icon: GraduationCap, label: 'Department', note: 'Your class workspace' },
   { to: '/news', icon: Newspaper, label: 'Campus News', note: 'What is happening' },

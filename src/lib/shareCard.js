@@ -176,7 +176,7 @@ function buildCardHTML({ listing, profile, soldInMins, plugScore }) {
           Buy · Sell · Earn on your campus
         </div>
         <div style="font-size:13px; font-weight:700; color:#00F2FF; letter-spacing:0.05em;">
-          campusplug.ng
+          michaelkage.github.io/campus-plug67
         </div>
       </div>
 

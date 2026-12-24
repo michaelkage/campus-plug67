@@ -179,7 +179,7 @@ pub fn can_open_transaction_dispute(
     }
 }
 
-fn payout_presentation<'a>(input: &TransactionLifecycleInput<'a>) -> PayoutPresentation<'a> {
+fn payout_presentation<'input, 'data>(input: &'input TransactionLifecycleInput<'data>) -> PayoutPresentation<'data> {
     let status = PayoutStatus::parse(input.payout_status);
     match status {
         PayoutStatus::Paid if input.payment_method == Some("campus_wallet") => {
@@ -236,13 +236,16 @@ pub fn derive_transaction_lifecycle<'a>(
     let handoff_confirmed =
         input.and_then(|tx| tx.handshake_receipt_buffer).is_some_and(|value| !value.is_empty());
     let deadline = input.map_or(Deadline::NotSet, |tx| tx.auto_release_at);
-    let payout = input.map(payout_presentation).unwrap_or(PayoutPresentation {
-        status: PayoutStatus::NotApplicable,
-        title: "Settlement status unavailable",
-        description:
-            "Check the latest server settlement record before treating the seller as paid.",
-        settled: false,
-    });
+    let payout = match input {
+        Some(tx) => payout_presentation(tx),
+        None => PayoutPresentation {
+            status: PayoutStatus::NotApplicable,
+            title: "Settlement status unavailable",
+            description:
+                "Check the latest server settlement record before treating the seller as paid.",
+            settled: false,
+        },
+    };
     let base = TransactionLifecycle {
         status,
         phase: TransactionPhase::Unknown,

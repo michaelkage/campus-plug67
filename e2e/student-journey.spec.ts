@@ -41,6 +41,7 @@ test.describe('authenticated student journey', () => {
     await expect(page.getByText('No listings found')).toBeVisible()
     await search.fill('')
 
+    await page.getByRole('button', { name: /Filters/ }).click()
     const categoryFilter = page.getByRole('combobox', { name: 'Category filter' })
     await expect(categoryFilter).toBeVisible()
     await expect(categoryFilter).toHaveValue('')

@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
-import { Bell, WalletCards, Settings, Shield, GraduationCap, ChevronDown, BriefcaseBusiness, Search, Newspaper, ShieldCheck } from 'lucide-react'
+import { Bell, WalletCards, Settings, Shield, GraduationCap, ChevronDown, Briefcase, Search, Newspaper, ShieldCheck } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 
 const links = [['/','Home'],['/marketplace','Market'],['/rentals','Rentals'],['/study-pools','Pools'],['/chat','Chat'],['/campus-hub','Campus']]
-const moreLinks = [['/gigs','Skills & Gigs',BriefcaseBusiness],['/lost-found','Lost & Found',Search],['/department','Department',GraduationCap],['/news','Campus News',Newspaper],['/safe-swap','Safe Swap',ShieldCheck],['/wallet','Wallet',WalletCards]]
+const moreLinks = [['/gigs','Skills & Gigs',Briefcase],['/lost-found','Lost & Found',Search],['/department','Department',GraduationCap],['/news','Campus News',Newspaper],['/safe-swap','Safe Swap',ShieldCheck],['/wallet','Wallet',WalletCards]]
 
 export default function TopNav(){
   const {user,profile,signOut}=useAuth()

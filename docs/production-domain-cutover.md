@@ -16,14 +16,14 @@ Do not use `campusplug.ng` or any other domain unless its ownership and control 
 
 ## WebAuthn / passkeys
 
-GitHub Pages is hosted below `github.io`, which is a public-suffix boundary. The project subdomain `michaelkage.github.io` cannot be used as a WebAuthn relying-party ID. Therefore passkey registration and authentication must remain unavailable on this hosting origin unless a verified, owned custom domain is configured.
+The GitHub Pages hostname `michaelkage.github.io` is itself a registrable domain for WebAuthn purposes. The `github.io` public suffix cannot be used as the RP ID, but the project-specific hostname can. The repository therefore uses `michaelkage.github.io` as its RP ID and `https://michaelkage.github.io` as its exact origin; the `/campus-plug67/` path is not part of either value.
 
-The passkey Edge Function now requires both server-side secrets and fails closed when either is missing:
+The passkey Edge Function is configured directly for the current GitHub Pages deployment:
 
-- `RP_ID`: the hostname of a verified domain controlled by the project owner; hostname only.
-- `APP_ORIGIN`: the exact HTTPS origin on which the app is served.
+- `RP_ID=michaelkage.github.io` — hostname only.
+- `APP_ORIGIN=https://michaelkage.github.io` — origin only; no repository path.
 
-Do not set either value to `campusplug.ng` without proof of ownership and control. Do not try to use `michaelkage.github.io` as `RP_ID`; browsers will reject it. Existing passkeys are scoped to their original relying-party ID and cannot be migrated by changing a URL.
+Do not set either value to `campusplug.ng`. Existing passkeys are scoped to their original relying-party ID and cannot be migrated by changing a URL.
 
 ## Paystack
 
@@ -34,5 +34,5 @@ Paystack webhook delivery is independent of the frontend domain. Configure the w
 - Confirm GitHub Pages serves the latest main commit at the URL above.
 - Confirm Supabase Auth redirects return to the GitHub Pages project path.
 - Confirm Edge Function CORS accepts the GitHub Pages origin and rejects unrelated origins.
-- Confirm passkey UI reports the feature as unavailable while WebAuthn secrets are unset.
-- Enable passkeys only after an owned custom domain and matching WebAuthn configuration are verified.
+- Confirm passkey registration and authentication use the `michaelkage.github.io` RP ID and work from the GitHub Pages project path.
+- If a project-owned custom domain is introduced later, update the RP ID, origin, and credential migration plan together.

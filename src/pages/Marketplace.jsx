@@ -5,7 +5,7 @@ import { queryKeys } from '@/lib/queryKeys'
 import { useMarketplaceListings } from '@/features/marketplace/useMarketplaceListings'
 import { matchesMarketplaceListing, upsertMarketplaceListing, removeMarketplaceListing } from '@/features/marketplace/listingRepository'
 import { useDropzone } from 'react-dropzone'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { supabase, formatNaira, toKobo, uploadImage } from '@/lib/supabase'
 import { analyzeAndStripExif, saveExifFlags, checkPriceFloor, consumeEmergencyToken } from '@/lib/security'
 import { useAuth } from '@/contexts/AuthContext'
@@ -271,7 +271,8 @@ function CreateListingModal({ onClose, profile }) {
 }
 
 function ListingCard({ listing }) {
-  return <motion.div initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} whileHover={{y:-4}} transition={{duration:.2}} className="h-full"><Link to={`/marketplace/${listing.id}`} className="surface surface-interactive block h-full overflow-hidden rounded-xl transition-all duration-200 group">
+  const reduceMotion = useReducedMotion()
+  return <motion.div initial={reduceMotion ? false : {opacity:0,y:12}} animate={reduceMotion ? undefined : {opacity:1,y:0}} whileHover={reduceMotion ? undefined : {y:-4}} transition={{duration:.2}} className="h-full"><Link to={`/marketplace/${listing.id}`} className="surface surface-interactive block h-full overflow-hidden rounded-xl transition-all duration-200 group">
     <div className="aspect-square bg-surface-container-highest overflow-hidden relative">{listing.images?.[0] ? <img src={listing.images[0]} alt={listing.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" /> : <div className="w-full h-full flex items-center justify-center text-4xl">📦</div>}{listing.metadata_verified && <div className="absolute top-2 left-2 flex items-center gap-1 bg-primary/90 text-on-primary text-[9px] font-bold px-1.5 py-0.5 rounded-sm"><Shield size={8} /> VERIFIED</div>}{listing.exif_flagged && <div className="absolute top-2 left-2 flex items-center gap-1 bg-error/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-sm"><AlertTriangle size={8} /> UNVERIFIED SOURCE</div>}{listing.floor_override && <div className="absolute top-2 right-2 flex items-center gap-1 bg-tertiary/90 text-on-primary text-[9px] font-bold px-1.5 py-0.5 rounded-sm">🎟️ SALE</div>}</div>
     <div className="p-4"><div className="flex items-start justify-between gap-2 mb-2"><h3 className="font-semibold text-sm leading-snug line-clamp-2 group-hover:text-primary transition-colors">{listing.title}</h3><div className="text-right flex-shrink-0"><span className="block font-mono font-black text-primary text-sm">{formatNaira(listing.price)}</span>{listing.listing_mode === 'both' && <span className="block text-[10px] font-semibold text-secondary">{formatNaira(listing.rental_daily_rate_kobo)} / day rent</span>}</div></div><div className="flex items-center justify-between"><div className="flex gap-1 flex-wrap"><span className="tag tag-cyan text-[10px]">{listing.category}</span>{listing.hostel && <span className="tag tag-purple text-[10px] flex items-center gap-1"><Home size={9} />{listing.hostel}</span>}</div><span className="flex items-center gap-1 text-xs text-on-surface/30">{listing.profiles?.is_verified && <Shield size={10} className="text-primary" />}{listing.profiles?.full_name?.split(' ')[0]}</span></div></div>
   </Link></motion.div>

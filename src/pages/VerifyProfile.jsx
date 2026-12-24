@@ -19,7 +19,7 @@ const BADGE_EMOJI = {
  * Linked from the QR code on exported PDF resumes.
  */
 export default function VerifyProfile() {
-  const { profileId } = useParams()
+  const { id: profileId } = useParams()
 
   const { data: stats, isLoading, error } = useQuery({
     queryKey: ['verify-profile', profileId],

@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { jsonResponse, optionsResponse } from "../_shared/auth.ts";
 
 const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false}});
-const ORIGIN=Deno.env.get('APP_ORIGIN')??'https://michaelkage.github.io/campus-plug67/';
+const ORIGIN='https://michaelkage.github.io/campus-plug67/';
 
 function isMobile(req:Request){return /android|iphone|ipad|ipod|mobile|windows phone/i.test(req.headers.get('user-agent')||'');}
 

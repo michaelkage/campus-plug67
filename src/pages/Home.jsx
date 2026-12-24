@@ -154,7 +154,7 @@ export default function Home() {
   ]
 
   return <div className="mx-auto max-w-7xl space-y-7 px-4 py-6 sm:py-8">
-    <motion.section initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.45,ease:"easeOut"}} className="relative overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-high p-5 sm:p-7">
+    <motion.section initial={reduceMotion ? false : {opacity:0,y:14}} animate={reduceMotion ? undefined : {opacity:1,y:0}} transition={{duration:.45,ease:"easeOut"}} className="relative overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-high p-5 sm:p-7">
       <div className="cyber-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent)]"/><motion.div aria-hidden="true" className="pointer-events-none absolute right-5 top-5 hidden select-none text-5xl opacity-20 sm:block" animate={reduceMotion ? undefined : {y:[0,-9,0],rotate:[0,7,0]}} transition={{duration:5,repeat:Infinity,ease:"easeInOut"}}>⚡</motion.div>
       <div className="relative z-10">
         <div className="mb-2 flex flex-wrap items-center gap-2"><p className="section-label">Your campus workspace</p>{profile?.tier && <TierBadge tier={profile.tier} size="xs"/>}<span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary"><Sparkles size={11}/> Campus mode: ON</span></div>
@@ -171,7 +171,7 @@ export default function Home() {
 
     {!profile?.primary_institution_id && <section className="flex flex-col gap-3 rounded-md border border-amber-400/25 bg-amber-400/5 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><GraduationCap size={18} className="mt-0.5 text-amber-300"/><div><p className="text-sm font-bold">Verify your campus identity</p><p className="mt-1 text-xs text-on-surface/55">Verify your university email to unlock the right campus context and membership features.</p></div></div><Link to="/settings" className="btn-secondary shrink-0 text-xs">Verify campus <ArrowRight size={12}/></Link></section>}
 
-    <motion.section initial={{opacity:0,y:18}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.12}} transition={{duration:.4}} className="grid gap-4 lg:grid-cols-3">
+    <motion.section initial={reduceMotion ? false : {opacity:0,y:18}} whileInView={reduceMotion ? undefined : {opacity:1,y:0}} viewport={{once:true,amount:.12}} transition={{duration:.4}} className="grid gap-4 lg:grid-cols-3">
       <div className="rounded-md border border-outline-variant bg-surface-container-high p-4 sm:p-5 lg:col-span-2">
         <div className="mb-4 flex items-center justify-between gap-3"><div><p className="section-label">Action center</p><h2 className="mt-1 text-lg font-black">Your next moves</h2><p className="mt-1 text-xs text-on-surface-variant">The important stuff, without the campus scavenger hunt.</p></div><span className="rounded-sm bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{actions.length} open</span></div>
         {workspaceQuery.isLoading ? <div className="space-y-3" aria-label="Loading workspace actions"><div className="skeleton h-14 w-full"/><div className="skeleton h-14 w-full"/></div>

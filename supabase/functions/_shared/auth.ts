@@ -59,8 +59,6 @@ export function corsHeaders(req: Request): HeadersInit {
   const origin = req.headers.get("Origin");
   const configured = [
     "https://michaelkage.github.io",
-    "https://campusplug.ng",
-    "https://www.campusplug.ng",
     Deno.env.get("VITE_APP_URL"),
     Deno.env.get("APP_URL"),
   ]

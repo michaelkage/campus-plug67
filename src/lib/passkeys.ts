@@ -21,7 +21,7 @@ export { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill }
 export function passkeysAvailableOnThisOrigin(): boolean {
   if (typeof window === 'undefined' || !browserSupportsWebAuthn()) return false
   const hostname = window.location.hostname.toLowerCase()
-  return hostname === 'michaelkage.github.io' || (hostname !== 'github.io' && !hostname.endsWith('.github.io'))
+  return hostname === 'michaelkage.github.io'
 }
 
 type RegistrationOptionsResponse = {

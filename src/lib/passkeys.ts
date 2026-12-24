@@ -17,6 +17,13 @@ import { getDeviceHash } from './security'
 
 export { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill }
 
+/** WebAuthn RP IDs cannot be scoped to GitHub Pages' shared github.io suffix. */
+export function passkeysAvailableOnThisOrigin(): boolean {
+  if (typeof window === 'undefined' || !browserSupportsWebAuthn()) return false
+  const hostname = window.location.hostname.toLowerCase()
+  return hostname !== 'github.io' && !hostname.endsWith('.github.io')
+}
+
 type RegistrationOptionsResponse = {
   options: Parameters<typeof startRegistration>[0]
 }
@@ -37,7 +44,7 @@ function errorMessage(error: unknown): string {
 }
 
 export async function registerPasskey(user: User, deviceLabel: string): Promise<VerifyResponse> {
-  if (!browserSupportsWebAuthn()) throw new Error('This device does not support passkeys')
+  if (!passkeysAvailableOnThisOrigin()) throw new Error('Passkeys are unavailable on this hosting domain. Use your password to sign in.')
 
   const { data: optionsRes, error } = await supabase.functions.invoke<RegistrationOptionsResponse>('passkey-auth', {
     body: { action: 'generate_registration_options', userId: user.id, userEmail: user.email },

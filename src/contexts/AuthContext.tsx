@@ -36,13 +36,14 @@ export function AuthProvider({children}:{children:ReactNode}){
  useEffect(()=>{getDeviceHash().then(h=>{setDeviceHash(h);debugInfo('auth','Device hash available')}).catch(error=>debugWarn('auth','Device hash unavailable',{error}));supabase.auth.getSession().then(async({data:{session}})=>{debugInfo('auth','Initial auth session loaded',{hasSession:Boolean(session),userId:session?.user?.id});await hydrateSession(session);setLoading(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{debugInfo('auth','Auth state changed',{event,hasSession:Boolean(next),userId:next?.user?.id});setTimeout(()=>{void hydrateSession(next)},0)});return()=>subscription.unsubscribe()},[hydrateSession])
  const signUp=async({email,password,fullName}:{email:string;password:string;fullName:string})=>{
   const t=startDebugTrace('auth.signUp',{emailDomain:email.split('@')[1]});
+  const appBaseUrl=new URL(import.meta.env.BASE_URL,window.location.origin).toString().replace(/\/+$/,'');
   try{
    if(await checkDeviceBan()){toast.error('This device is restricted from creating new accounts.');t.fail('DEVICE_BANNED');return{error:'DEVICE_BANNED'}}
   }catch(error:unknown){toast.error('Security check unavailable. Please try again.');t.fail(error);return{error}}
   const{data,error}=await supabase.auth.signUp({
    email:email.trim().toLowerCase(),
    password,
-   options:{data:{full_name:fullName.trim()},emailRedirectTo:`${import.meta.env.VITE_APP_URL}/auth/callback`}
+   options:{data:{full_name:fullName.trim()},emailRedirectTo:`${appBaseUrl}/auth`}
   });
   if(error){toast.error(error.message);t.fail(error);return{error}}
   if(data.user){

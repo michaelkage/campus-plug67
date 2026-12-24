@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowDownToLine, ArrowRight, Bell, CalendarDays, CheckCircle2,
   ClipboardList, Flame, GraduationCap, MessageCircle, Package, Plus,
@@ -22,8 +22,9 @@ function SectionHeading({ title, to, label = 'View all' }) {
 }
 
 function MetricCard({ label, value, detail, icon: Icon, href }) {
-  const content = <div className="h-full rounded-md border border-outline-variant bg-surface-container-high p-4 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="text-[10px] font-bold uppercase tracking-wider text-on-surface/45">{label}</span><Icon size={16} className="text-primary"/></div><div className="font-mono text-xl font-black tracking-tight sm:text-2xl">{value}</div>{detail && <p className="mt-1 text-[11px] text-on-surface/40">{detail}</p>}</div>
-  return href ? <Link to={href} className="block transition-transform hover:-translate-y-0.5">{content}</Link> : content
+  const reduceMotion = useReducedMotion()
+  const content = <motion.div whileHover={reduceMotion ? undefined : { y: -4, scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: .985 }} transition={{ type: 'spring', stiffness: 360, damping: 24 }} className="group h-full rounded-xl border border-outline-variant bg-surface-container-high p-4 transition-colors hover:border-primary/45 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="text-[10px] font-bold uppercase tracking-wider text-on-surface/55">{label}</span><motion.span whileHover={reduceMotion ? undefined : { rotate: 12, scale: 1.12 }} className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={17}/></motion.span></div><div className="font-mono text-xl font-black tracking-tight sm:text-2xl">{value}</div>{detail && <p className="mt-1 text-[11px] text-on-surface/50">{detail}</p>}</motion.div>
+  return href ? <Link to={href} className="block h-full">{content}</Link> : content
 }
 
 const statusLabel = status => ({
@@ -152,14 +153,14 @@ export default function Home() {
   ]
 
   return <div className="mx-auto max-w-7xl space-y-7 px-4 py-6 sm:py-8">
-    <section className="relative overflow-hidden rounded-md border border-outline-variant bg-surface-container-high p-5 sm:p-7">
-      <div className="cyber-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent)]"/>
+    <motion.section initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{duration:.45,ease:"easeOut"}} className="relative overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-high p-5 sm:p-7">
+      <div className="cyber-grid absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_top_left,black,transparent)]"/><motion.div aria-hidden="true" className="pointer-events-none absolute right-5 top-5 hidden select-none text-5xl opacity-20 sm:block" animate={{y:[0,-9,0],rotate:[0,7,0]}} transition={{duration:5,repeat:Infinity,ease:"easeInOut"}}>⚡</motion.div>
       <div className="relative z-10">
-        <div className="mb-2 flex flex-wrap items-center gap-2"><p className="section-label">Your campus workspace</p>{profile?.tier && <TierBadge tier={profile.tier} size="xs"/>}</div>
+        <div className="mb-2 flex flex-wrap items-center gap-2"><p className="section-label">Your campus workspace</p>{profile?.tier && <TierBadge tier={profile.tier} size="xs"/>}<span className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary"><Sparkles size={11}/> Campus mode: ON</span></div>
         <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Welcome back, {profile?.full_name?.split(' ')[0] || 'Student'}.</h1>
-        <p className="mt-2 max-w-2xl text-sm text-on-surface/55">{profile?.university ? `Your ${profile.university} activity, transactions and campus services in one place. ${campusStats?.activeListings ?? '—'} listings are currently active on campus.` : 'Your transactions, services and campus activity in one place.'}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-on-surface/65">{profile?.university ? `Your ${profile.university} activity, transactions and campus services in one place. ${campusStats?.activeListings ?? '—'} listings are currently active on campus.` : 'Your transactions, services and campus activity in one place.'}</p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link to="/marketplace" className="btn-primary inline-flex items-center gap-2 text-sm"><ShoppingBag size={14}/>Browse marketplace</Link>
+          <Link to="/marketplace" className="btn-primary inline-flex items-center gap-2 rounded-lg text-sm shadow-lg shadow-primary/10"><ShoppingBag size={14}/>Browse marketplace</Link>
           <Link to="/marketplace?action=create" className="btn-secondary inline-flex items-center gap-2 text-sm"><Plus size={14}/>List an item</Link>
           <Link to="/gigs" className="btn-secondary inline-flex items-center gap-2 text-sm"><Zap size={14}/>Offer a service</Link>
           <Link to="/wallet" className="btn-secondary inline-flex items-center gap-2 text-sm"><ArrowDownToLine size={14}/>Fund wallet</Link>
@@ -169,17 +170,13 @@ export default function Home() {
 
     {!profile?.primary_institution_id && <section className="flex flex-col gap-3 rounded-md border border-amber-400/25 bg-amber-400/5 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><GraduationCap size={18} className="mt-0.5 text-amber-300"/><div><p className="text-sm font-bold">Verify your campus identity</p><p className="mt-1 text-xs text-on-surface/55">Verify your university email to unlock the right campus context and membership features.</p></div></div><Link to="/settings" className="btn-secondary shrink-0 text-xs">Verify campus <ArrowRight size={12}/></Link></section>}
 
-    <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">
-      {statCards.map(card=><MetricCard key={card.label} {...card}/>)}
-    </section>
-
-    <section className="grid gap-4 lg:grid-cols-3">
+    <motion.section initial={{opacity:0,y:18}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.12}} transition={{duration:.4}} className="grid gap-4 lg:grid-cols-3">
       <div className="rounded-md border border-outline-variant bg-surface-container-high p-4 sm:p-5 lg:col-span-2">
-        <div className="mb-4 flex items-center justify-between gap-3"><div><p className="section-label">Action center</p><h2 className="mt-1 text-lg font-black">Things needing your attention</h2></div><span className="rounded-sm bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{actions.length} open</span></div>
+        <div className="mb-4 flex items-center justify-between gap-3"><div><p className="section-label">Action center</p><h2 className="mt-1 text-lg font-black">Your next moves</h2><p className="mt-1 text-xs text-on-surface-variant">The important stuff, without the campus scavenger hunt.</p></div><span className="rounded-sm bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{actions.length} open</span></div>
         {workspaceQuery.isLoading ? <div className="space-y-3" aria-label="Loading workspace actions"><div className="skeleton h-14 w-full"/><div className="skeleton h-14 w-full"/></div>
           : workspaceQuery.error ? <div className="rounded-md border border-error/20 bg-error/5 p-4 text-sm text-error">Your action center could not load. <button className="ml-1 underline" onClick={()=>void workspaceQuery.refetch()}>Retry</button></div>
-          : actions.length === 0 ? <div className="rounded-md bg-surface-container p-5 text-center"><CheckCircle2 size={24} className="mx-auto mb-2 text-primary"/><p className="text-sm font-semibold">You are all caught up</p><p className="mt-1 text-xs text-on-surface/45">Active purchases, service bookings and rentals will show here when they need a step from you.</p></div>
-          : <div className="space-y-2">{actions.map(action=><Link key={action.id} to={action.href} className="flex items-center gap-3 rounded-md border border-outline-variant bg-surface-container p-3 transition-colors hover:border-primary/35"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-sm ${action.priority==='urgent'?'bg-error/10 text-error':'bg-primary/10 text-primary'}`}>{action.kind==='purchase'?<ShoppingBag size={16}/>:action.kind==='service'?<CalendarDays size={16}/>:<Package size={16}/>}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{action.title}</span><span className="mt-0.5 block truncate text-xs text-on-surface/45">{action.detail}</span></span>{action.priority==='urgent'&&<span className="text-[9px] font-bold uppercase tracking-wider text-error">Action</span>}<ArrowRight size={14} className="shrink-0 text-on-surface/35"/></Link>)}</div>}
+          : actions.length === 0 ? <div className="rounded-md bg-surface-container p-5 text-center"><CheckCircle2 size={24} className="mx-auto mb-2 text-primary"/><p className="text-sm font-semibold">Main character energy. You are all caught up.</p><p className="mt-1 text-xs text-on-surface/45">No pending tasks right now. Go browse, learn something, or simply enjoy this rare peace.</p></div>
+          : <div className="space-y-2">{actions.map(action=><motion.div key={action.id} initial={{opacity:0,x:-8}} animate={{opacity:1,x:0}} whileHover={{x:3}} transition={{duration:.18}}><Link to={action.href} className="flex items-center gap-3 rounded-xl border border-outline-variant bg-surface-container p-3 transition-colors hover:border-primary/45"><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-sm ${action.priority==='urgent'?'bg-error/10 text-error':'bg-primary/10 text-primary'}`}>{action.kind==='purchase'?<ShoppingBag size={16}/>:action.kind==='service'?<CalendarDays size={16}/>:<Package size={16}/>}</span><span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{action.title}</span><span className="mt-0.5 block truncate text-xs text-on-surface/45">{action.detail}</span></span>{action.priority==='urgent'&&<span className="text-[9px] font-bold uppercase tracking-wider text-error">Action</span>}<ArrowRight size={14} className="shrink-0 text-on-surface/35"/></Link>)}</div>}
       </div>
       <div className="space-y-3">
         <div className="rounded-md border border-outline-variant bg-surface-container-high p-4">
@@ -198,11 +195,15 @@ export default function Home() {
           </div>
         </div>
       </div>
-    </section>
+    </motion.section>
+
+    <motion.section initial="hidden" animate="show" variants={{hidden:{opacity:0},show:{opacity:1,transition:{staggerChildren:.07}}}} className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+      {statCards.map(card=><motion.div key={card.label} variants={{hidden:{opacity:0,y:12},show:{opacity:1,y:0}}}><MetricCard {...card}/></motion.div>)}
+    </motion.section>
 
     {profile?.university && <section><div className="mb-2 flex items-center gap-2"><span className="plug-dot"/><span className="text-xs font-bold uppercase tracking-wider text-primary">Live on campus</span></div><CampusTicker university={profile.university}/></section>}
 
-    <section className="grid gap-5 lg:grid-cols-5">
+    <motion.section initial={{opacity:0,y:16}} whileInView={{opacity:1,y:0}} viewport={{once:true,amount:.08}} transition={{duration:.4}} className="grid gap-5 lg:grid-cols-5">
       <div className="space-y-3 lg:col-span-3">
         <SectionHeading title="Your recent transactions" to="/marketplace" label="Marketplace"/>
         {workspaceQuery.isLoading ? <div className="skeleton h-24 w-full"/> : (workspace?.transactions.length ?? 0)===0

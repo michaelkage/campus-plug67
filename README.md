@@ -132,8 +132,8 @@ Score range: 0–1000, starting at 500 on signup.
 
 - [ ] Enable Supabase **Leaked Password Protection** in Auth settings
 - [ ] Switch Paystack to live keys (`pk_live_` / `sk_live_`) using the provider's secret-management system; never commit keys
-- [ ] Set `RP_ID` = your actual domain (e.g. `campusplug.ng`)
-- [ ] Set `APP_ORIGIN` = `https://campusplug.ng`
+- [x] Frontend hosted at `https://michaelkage.github.io/campus-plug67/`
+- [ ] Configure `RP_ID` and `APP_ORIGIN` only after a project-owned custom domain is verified; GitHub Pages `*.github.io` cannot be a WebAuthn RP ID
 - [ ] Deploy Edge Functions with `supabase functions deploy --all`
 - [ ] Configure GitHub Actions secrets without printing or committing their values
 - [ ] Enable Supabase Point-in-Time Recovery

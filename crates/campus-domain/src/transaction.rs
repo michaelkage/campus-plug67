@@ -135,7 +135,7 @@ pub struct TransactionLifecycleInput<'a> {
     pub payment_method: Option<&'a str>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PayoutPresentation {
     pub status: PayoutStatus,
     pub title: &'static str,
@@ -143,12 +143,12 @@ pub struct PayoutPresentation {
     pub settled: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransactionLifecycle {
     pub status: TransactionStatus,
     pub phase: TransactionPhase,
     pub title: &'static str,
-    pub description: &'static str,
+    pub description: String,
     pub tone: Tone,
     pub handoff_confirmed: bool,
     pub inspection_deadline: Deadline,
@@ -251,11 +251,11 @@ pub fn derive_transaction_lifecycle(
         status,
         phase: TransactionPhase::Unknown,
         title: "Transaction status unavailable",
-        description: "The server status could not be mapped to a known transaction stage. No financial action should be inferred.",
+        description: "The server status could not be mapped to a known transaction stage. No financial action should be inferred.".to_owned(),
         tone: Tone::Neutral,
         handoff_confirmed,
         inspection_deadline: deadline,
-        payout,
+        payout: payout.clone(),
         can_dispute: can_open_transaction_dispute(status, deadline, now_ms),
         terminal: status.is_terminal(),
     };
@@ -264,21 +264,21 @@ pub fn derive_transaction_lifecycle(
         TransactionStatus::Pending => TransactionLifecycle {
             phase: TransactionPhase::Payment,
             title: "Awaiting payment verification",
-            description: "The transaction is created. The purchase is not protected until payment is confirmed.",
+            description: "The transaction is created. The purchase is not protected until payment is confirmed.".to_owned(),
             tone: Tone::Warning,
             ..base
         },
         TransactionStatus::Locked => TransactionLifecycle {
             phase: TransactionPhase::Protected,
             title: "Funds protected in escrow",
-            description: "Payment is confirmed and the funds remain locked while the parties arrange the handoff.",
+            description: "Payment is confirmed and the funds remain locked while the parties arrange the handoff.".to_owned(),
             tone: Tone::Info,
             ..base
         },
         TransactionStatus::MeetupInitiated => TransactionLifecycle {
             phase: TransactionPhase::Meetup,
             title: "Meetup in progress",
-            description: "The seller has started the meetup. Complete the verified handoff before any payout can occur.",
+            description: "The seller has started the meetup. Complete the verified handoff before any payout can occur.".to_owned(),
             tone: Tone::Info,
             ..base
         },
@@ -292,9 +292,9 @@ pub fn derive_transaction_lifecycle(
                     "Handoff confirmed · inspection in progress"
                 },
                 description: if expired {
-                    "The inspection deadline has passed. The server settlement process must still confirm the payout."
+                    "The inspection deadline has passed. The server settlement process must still confirm the payout.".to_owned()
                 } else {
-                    "The QR handoff is recorded. Funds remain locked during the two-hour inspection window; either participant can open a dispute before it expires. QR confirmation is not a payout."
+                    "The QR handoff is recorded. Funds remain locked during the two-hour inspection window; either participant can open a dispute before it expires. QR confirmation is not a payout.".to_owned()
                 },
                 tone: if expired { Tone::Warning } else { Tone::Info },
                 ..base
@@ -303,14 +303,14 @@ pub fn derive_transaction_lifecycle(
         TransactionStatus::ReleaseRequested => TransactionLifecycle {
             phase: TransactionPhase::SellerReleaseWindow,
             title: "Seller requested release",
-            description: "The seller requested release. Either participant may dispute during the configured window. If no dispute is filed, server settlement is triggered at the deadline; seller payout confirmation follows separately.",
+            description: "The seller requested release. Either participant may dispute during the configured window. If no dispute is filed, server settlement is triggered at the deadline; seller payout confirmation follows separately.".to_owned(),
             tone: Tone::Warning,
             ..base
         },
         TransactionStatus::Disputed => TransactionLifecycle {
             phase: TransactionPhase::Dispute,
             title: "Dispute under review",
-            description: "Automatic settlement is paused while the dispute is resolved. Funds remain protected pending the authoritative verdict.",
+            description: "Automatic settlement is paused while the dispute is resolved. Funds remain protected pending the authoritative verdict.".to_owned(),
             tone: Tone::Danger,
             can_dispute: false,
             ..base
@@ -323,11 +323,11 @@ pub fn derive_transaction_lifecycle(
                 "Transaction resolved · payout pending"
             },
             description: if payout.settled {
-                "The transaction has been resolved and seller settlement is recorded."
+                "The transaction has been resolved and seller settlement is recorded.".to_owned()
             } else if payout.status == PayoutStatus::NeedsAttention {
-                payout.description
+                payout.description.clone()
             } else {
-                "The transaction resolution is recorded, but seller payout is not yet confirmed. Do not treat this as paid."
+                "The transaction resolution is recorded, but seller payout is not yet confirmed. Do not treat this as paid.".to_owned()
             },
             tone: if payout.settled { Tone::Success } else { Tone::Warning },
             ..base
@@ -336,27 +336,27 @@ pub fn derive_transaction_lifecycle(
             let (title, description, tone) = match input.and_then(|tx| tx.refund_status) {
                 Some("processed") => (
                     "Transaction cancelled · refund complete",
-                    "Paystack confirmed that the buyer refund was processed. Bank posting may still take additional time.",
+                    "Paystack confirmed that the buyer refund was processed. Bank posting may still take additional time.".to_owned(),
                     Tone::Success,
                 ),
                 Some("pending" | "processing") => (
                     "Refund in progress",
-                    "Paystack has accepted the refund request, but the refund is not complete yet. The listing stays unavailable until the provider confirms processing.",
+                    "Paystack has accepted the refund request, but the refund is not complete yet. The listing stays unavailable until the provider confirms processing.".to_owned(),
                     Tone::Warning,
                 ),
                 Some("needs-attention" | "needs_attention") => (
                     "Refund needs attention",
-                    "Paystack needs additional customer bank details before the refund can continue. The refund is not complete and requires support follow-up.",
+                    "Paystack needs additional customer bank details before the refund can continue. The refund is not complete and requires support follow-up.".to_owned(),
                     Tone::Warning,
                 ),
                 Some("failed") => (
                     "Refund failed · retry required",
-                    "Paystack could not complete the refund. The buyer has not been refunded; the provider failure must be reconciled and a new refund attempt made.",
+                    "Paystack could not complete the refund. The buyer has not been refunded; the provider failure must be reconciled and a new refund attempt made.".to_owned(),
                     Tone::Danger,
                 ),
                 _ => (
                     "Transaction cancelled",
-                    "The transaction is cancelled. Check the refund record for confirmation that money has returned to the buyer.",
+                    "The transaction is cancelled. Check the refund record for confirmation that money has returned to the buyer.".to_owned(),
                     Tone::Neutral,
                 ),
             };

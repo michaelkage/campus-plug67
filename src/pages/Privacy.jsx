@@ -14,7 +14,7 @@ export default function Privacy() {
       </div>
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="max-w-3xl mx-auto px-4 py-10 pb-20 space-y-8">
         <div className="bg-primary/5 border border-primary/20 rounded-md p-6">
-          <p className="text-sm text-[var(--md-on-surface)]/70 leading-relaxed">This Privacy Policy explains how <strong className="text-on-surface">Campus Plug Technologies Ltd</strong> collects, uses, and protects your personal data. We comply with the Nigeria Data Protection Act (NDPA) 2023. DPO: <strong className="text-primary">dpo@campusplug.ng</strong></p>
+          <p className="text-sm text-[var(--md-on-surface)]/70 leading-relaxed">This Privacy Policy explains how <strong className="text-on-surface">Campus Plug Technologies Ltd</strong> collects, uses, and protects your personal data. We comply with the Nigeria Data Protection Act (NDPA) 2023. DPO: <strong className="text-primary">campusplug@gmail.com</strong></p>
         </div>
 
         <section>
@@ -52,7 +52,7 @@ export default function Privacy() {
           { title: 'Chat & Audit Logs', body: 'Messages are locked 60 seconds after sending. Edits and deletions are archived in an immutable audit log accessible only to assigned jury members during active disputes. The full message is only accessible during dispute proceedings.' },
           { title: 'Payment Processing', body: 'Payments are processed by Paystack (CBN-licensed). Campus Plug does not store card numbers, CVVs, or PINs. We receive only: payment reference, status, and amount.' },
           { title: 'Data Sharing', body: 'We do not sell your data. We share only with: Paystack (payment processing), FingerprintJS (device hash only — no personal data), Supabase (infrastructure, EU/US data centres), and law enforcement (valid Nigerian court order only).' },
-          { title: 'Your Rights (NDPA 2023)', body: 'You have the right to: access, correct, delete (subject to legal retention), portability, and object to processing. Contact dpo@campusplug.ng. We respond within 30 days. Some data (audit logs, terms acceptance) cannot be deleted as they form immutable legal records.' },
+          { title: 'Your Rights (NDPA 2023)', body: 'You have the right to: access, correct, delete (subject to legal retention), portability, and object to processing. Contact campusplug@gmail.com. We respond within 30 days. Some data (audit logs, terms acceptance) cannot be deleted as they form immutable legal records.' },
           { title: 'Security', body: 'All data transmitted over HTTPS/TLS 1.3. Row Level Security on every database table. Passwords hashed by Supabase Auth. Passkey private keys never leave your device. HMAC-SHA512 verification on all payment webhooks. Immutable audit logging at database rule level.' },
         ].map(({ title, body }) => (
           <section key={title}>

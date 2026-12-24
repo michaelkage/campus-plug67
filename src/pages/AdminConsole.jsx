@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import TransactionTimeline from '@/components/admin/TransactionTimeline'
 import CampusVerificationReview from '@/components/admin/CampusVerificationReview'
+import PayoutRecoveryPanel from '@/components/admin/PayoutRecoveryPanel'
 
 const tabs=[['overview','Overview',LayoutDashboard],['transactions','Transactions',CreditCard],['rentals','Rental disputes',PackageCheck],['payments','Payments',WalletCards],['financial-ops','Financial ops',Banknote],['campus-verification','Campus verification',Shield],['security','Security',Shield],['operations','Operations',Activity]]
 
@@ -81,14 +82,8 @@ export default function AdminConsole(){
           <OpsQueue title="Failed provider events" description="Webhook events that were recorded but did not complete processing." rows={financialOps?.payment_failures||[]} kind="payment" onInspect={id=>{if(id){setTransactionId(id);setTab('transactions')}}}/>
           <OpsQueue title="Missing journal postings" description="Verified Paystack funding, escrow release, processed refund, and seller payout success/reversal events without their expected journal entries." rows={financialOps?.missing_journal||[]} kind="journal" onInspect={id=>{setTransactionId(id);setTab('transactions')}}/>
           <OpsQueue title="Unmirrored wallet entries" description="Legacy PlugCredit movements missing their matching financial journal record." rows={financialOps?.unmirrored_wallet_entries||[]} kind="wallet"/>
-          <OpsQueue title="Payouts requiring attention" description="Current failed, blocked, rejected, abandoned, reversed or needs-attention attempts without a newer attempt." rows={financialOps?.payout_attention||[]} kind="payout" onInspect={id=>{setTransactionId(id);setTab('transactions')}}/>
-          <OpsQueue title="Stale payout attempts" description="Processing or pending bank transfers with no update for more than 15 minutes." rows={financialOps?.stale_payouts||[]} kind="stale-payout" onInspect={id=>{setTransactionId(id);setTab('transactions')}}/>
         </div>
-        <section className="surface overflow-hidden">
-          <div className="border-b border-[var(--md-outline-variant)] p-5"><h3 className="font-black">Manual payout recovery audit</h3><p className="mt-1 text-xs text-[var(--md-on-surface)]/45">Append-only operator decisions. Provider 404 evidence and the operator note are retained; this view cannot alter a payout.</p></div>
-          {(financialOps?.payout_operator_audit||[]).length===0?<p className="p-5 text-sm text-on-surface-variant" role="status">No manual payout recovery decisions recorded.</p>:
-            <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr className="border-b border-[var(--md-outline-variant)]"><th className="p-3">Reference</th><th className="p-3">Operator</th><th className="p-3">Provider</th><th className="p-3">Support note</th><th className="p-3">Recorded</th></tr></thead><tbody>{financialOps.payout_operator_audit.map(row=><tr key={row.id} className="border-b border-[var(--md-outline-variant)]"><td className="p-3 font-mono">{row.provider_reference}</td><td className="p-3 font-mono">{row.operator_id}</td><td className="p-3">{row.provider_http_status}</td><td className="p-3 min-w-64 whitespace-pre-wrap">{row.note}</td><td className="p-3 whitespace-nowrap">{new Date(row.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>}
-        </section>
+        <PayoutRecoveryPanel data={financialOps} loading={financialOpsLoading} onRefresh={refetchFinancialOps}/>
         <section className="surface p-5">
           <h3 className="font-black">Trial balance integrity</h3>
           {(financialOps?.journal_balance||[]).length===0?<p className="mt-2 text-sm text-on-surface-variant" role="status">No journal imbalance detected in the current NGN trial balance.</p>:

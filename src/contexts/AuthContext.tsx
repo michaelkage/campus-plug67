@@ -3,7 +3,7 @@ import type { Session, User } from '@supabase/supabase-js'
 import { supabase, validateEduEmail } from '@/lib/supabase'
 import { debugError, debugInfo, debugSuccess, debugWarn, startDebugTrace } from '@/lib/debugger'
 import { registerDevice, getDeviceHash, checkDeviceBan } from '@/lib/security'
-import { registerPasskey, authenticateWithPasskey, browserSupportsWebAuthn } from '@/lib/passkeys'
+import { registerPasskey, authenticateWithPasskey, passkeysAvailableOnThisOrigin } from '@/lib/passkeys'
 import type { Database } from '@/types/database'
 import toast from 'react-hot-toast'
 
@@ -63,6 +63,6 @@ export function AuthProvider({children}:{children:ReactNode}){
  const signOut=async()=>{debugInfo('auth','Sign-out started',{userId:session?.user?.id});await supabase.auth.signOut();setProfile(null);debugSuccess('auth','Sign-out completed')}
  const updateProfile=async(updates:Partial<Profile>)=>{if(!session?.user)return;const safeUpdates:Partial<Profile>={};if(updates.full_name!==undefined)safeUpdates.full_name=String(updates.full_name).trim().slice(0,120);if(updates.department!==undefined)safeUpdates.department=String(updates.department).trim().slice(0,120);if(updates.course!==undefined)safeUpdates.course=String(updates.course).trim().slice(0,120);if(updates.level!==undefined)safeUpdates.level=updates.level;if(updates.bio!==undefined)safeUpdates.bio=String(updates.bio).trim().slice(0,1000);if(Object.keys(safeUpdates).length===0)return{error:'No editable profile fields supplied'};const profileUpdate=safeUpdates as unknown as Database['public']['Tables']['profiles']['Update'];const{data,error}=await supabase.from('profiles').update(profileUpdate).eq('id',session.user.id).select().single();if(error){debugError('auth','Profile update failed',{userId:session.user.id,error});toast.error('Failed to update profile');return{error}}setProfile(data as Profile);debugSuccess('auth','Profile update succeeded',{userId:session.user.id,fields:Object.keys(safeUpdates)});toast.success('Profile updated!');return{data}}
  const refreshProfile=()=>session?.user?fetchProfile(session.user.id):Promise.resolve(undefined)
- return <AuthContext.Provider value={{session,profile,user:session?.user??null,loading,deviceHash,isAuthenticated:!!session,passkeySupported:browserSupportsWebAuthn(),signUp,signIn,signInWithPasskey,addPasskey,signOut,updateProfile,refreshProfile}}>{children}</AuthContext.Provider>
+ return <AuthContext.Provider value={{session,profile,user:session?.user??null,loading,deviceHash,isAuthenticated:!!session,passkeySupported:passkeysAvailableOnThisOrigin(),signUp,signIn,signInWithPasskey,addPasskey,signOut,updateProfile,refreshProfile}}>{children}</AuthContext.Provider>
 }
 export const useAuth=():AuthContextValue=>{const ctx=useContext(AuthContext);if(!ctx)throw new Error('useAuth must be used within AuthProvider');return ctx}

@@ -57,7 +57,7 @@ if (auth.includes("update({university:") || auth.includes('university:university
 if (!auth.includes("supabase.rpc('claim_my_institution_membership')")) {
   throw new Error('Auth hydration must claim membership only through the verified-email RPC')
 }
-for (const invariant of ['institution_memberships: {','institutions: {','primary_institution_id?: string | null']) {
+for (const invariant of ['institution_memberships: {','institutions: {','institution_id: string']) {
   if (!types.includes(invariant)) throw new Error(`Database contract is missing: ${invariant}`)
 }
 for (const invariant of ['directory:', 'memberships: (userId: string)']) {

@@ -316,3 +316,18 @@ html[data-compact="true"] .surface, html[data-compact="true"] .stat-card { paddi
 .dept-quick-link:hover,.dept-quick-link:focus-visible{border-color:var(--md-primary);background:color-mix(in srgb,var(--md-primary) 12%,transparent);color:var(--md-primary)}
 .dept-quick-link svg{flex:none;stroke-width:2.25}
 @media(max-width:640px){.dept-quick-link{min-height:40px;padding:.5rem .75rem;font-size:.72rem}}
+
+
+/* Campus Plug kinetic polish: motion is playful, brief, and never blocks a task. */
+.home-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.surface-interactive { transition: transform .22s cubic-bezier(.2,.8,.2,1), border-color .2s ease, background-color .2s ease; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .surface-interactive:hover { transform: translateY(-3px); }
+  .home-stat-grid > *:hover { z-index: 1; }
+}
+@media (max-width: 360px) {
+  .home-stat-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface-interactive, .surface-interactive:hover { transform: none !important; transition: none !important; }
+}

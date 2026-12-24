@@ -11,6 +11,7 @@ const helper = read('src/lib/offlineHandoff.ts')
 const test = read('src/lib/offlineHandoff.test.ts')
 const safeSwap = read('src/pages/SafeSwapZone.tsx')
 const meetup = read('src/components/meetup/MobileMeetupMode.tsx')
+const offlineSync = read('src/lib/offlineSync.ts')
 
 const requiredMigrationInvariants = [
   'CREATE TABLE IF NOT EXISTS public.offline_handoff_vouchers',
@@ -63,8 +64,11 @@ for (const invariant of ['prepare_offline_handoff', 'get_offline_handoff_commitm
   'Offline handoff context changed; a new QR token is required', 'offline-handoff-seller:', 'offlineHandoffCommitmentKey(', 'offlineHandoffReceiptKey(', 'safeZone={zones.find(zone=>zone.id===tx?.buyer_safe_zone_id)||null}']) {
   if (!safeSwap.includes(invariant)) throw new Error(`Safe Swap offline voucher wiring is missing: ${invariant}`)
 }
-for (const invariant of ['verifyOfflineHandoffTicket', 'confirm_offline_handoff', 'status:\'queued\'', 'Funds have not been released', 'sync it before the QR\'s 24-hour server expiry', 'safeZone.radius_m', 'position.coords.accuracy>50']) {
+for (const invariant of ['verifyOfflineHandoffTicket', 'syncOfflineQueue(offlineCommitment.buyer_id)', 'status:\'queued\'', 'Funds have not been released', 'sync it before the 24-hour server expiry', 'safeZone.radius_m', 'position.coords.accuracy>50']) {
   if (!meetup.includes(invariant)) throw new Error(`Mobile offline handoff wiring is missing: ${invariant}`)
+}
+for (const invariant of ["supabase.rpc('confirm_offline_handoff'", 'p_transaction_id: payload.transactionId', 'p_voucher_id: payload.voucherId', 'p_token: payload.token', "row.kind !== 'offline-handoff-receipt'"]) {
+  if (!offlineSync.includes(invariant)) throw new Error(`Offline handoff queue synchronization is missing: ${invariant}`)
 }
 
 const guardMigration = read('supabase/migrations/20261110164000_require_offline_voucher_for_handoff.sql')

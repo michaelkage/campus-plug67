@@ -64,7 +64,7 @@ const STATUS_COPY: Record<string, string> = {
   funds_escrowed: 'Payment and security deposit are held. The lender must generate a pickup code, then the borrower confirms the handoff.',
   active: 'The borrower has the item. Keep it safe and return it to the lender by the agreed end date.',
   return_pending: 'The borrower generated a return code. The lender must inspect the item and confirm receipt.',
-  return_inspection: 'The lender confirmed physical return. Funds remain held for 24 hours so either party can raise a dispute before settlement.',
+  return_inspection: 'Return confirmed. Funds remain held for the 24-hour inspection window.',
   completed: 'Return confirmed. The rental fee was released to the lender and the security deposit was returned to the borrower.',
   cancelled: 'Cancelled before pickup. The full wallet hold was refunded to the borrower.',
   disputed: 'Funds remain held while Campus Plug reviews the dispute. Neither party can settle this rental directly.',

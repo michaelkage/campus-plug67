@@ -68,12 +68,15 @@ async function fetchPaystackRefund(secret: string, reference: string): Promise<R
 }
 
 async function executeVerdict(juryCase: DisputeCase, verdict: string) {
-  if (verdict === "claimant") {
-    const { data: tx, error: txError } = await admin.from("transactions")
-      .select("id,amount,payment_method,paystack_ref,refund_status")
-      .eq("id", juryCase.transaction_id).single();
-    if (txError || !tx) throw txError ?? new Error("Transaction not found");
-    if ((tx.payment_method ?? "paystack") !== "campus_wallet") {
+  const winnerId = verdict === "claimant" ? juryCase.claimant_id : juryCase.respondent_id;
+  const { data: tx, error: txError } = await admin.from("transactions")
+    .select("id,amount,payment_method,paystack_ref,refund_status,buyer_id,seller_id")
+    .eq("id", juryCase.transaction_id).single();
+  if (txError || !tx) throw txError ?? new Error("Transaction not found");
+  if (winnerId !== tx.buyer_id && winnerId !== tx.seller_id) {
+    throw new Error("Dispute winner is not a participant in the transaction");
+  }
+  if (winnerId === tx.buyer_id && (tx.payment_method ?? "paystack") !== "campus_wallet") {
       const { data: claim, error: claimError } = await admin.rpc("claim_paystack_refund", { p_transaction_id: tx.id });
       if (claimError) throw claimError;
       if (claim?.status === "needs-attention") {
@@ -146,12 +149,24 @@ async function executeVerdict(juryCase: DisputeCase, verdict: string) {
           throw new Error("Dispute refund exists but its provider state could not be recorded; retry will reconcile the same provider reference");
         }
       }
-    }
   }
   const { data, error } = await admin.rpc("resolve_dispute_verdict", { p_case_id: juryCase.id, p_verdict: verdict, p_admin_override: false });
   if (error) throw error;
-  const messages: Record<string, string> = { claimant: "⚖️ The cross-campus jury found in your favour. Your escrow protection is restored.", respondent: "⚖️ The cross-campus jury found against you. The escrow has been released." };
-  for (const userId of [juryCase.claimant_id, juryCase.respondent_id]) await admin.from("notifications").insert({ user_id: userId, type: "jury_verdict", title: "⚖️ Jury Verdict Delivered", body: messages[userId === juryCase.claimant_id ? "claimant" : "respondent"] });
+  const buyerWon = winnerId === tx.buyer_id;
+  const winnerMessage = buyerWon
+    ? "⚖️ The jury found in your favour. Your Paystack refund or Campus Wallet return is being processed."
+    : "⚖️ The jury found in your favour. Seller settlement is being processed through the approved payout route.";
+  const loserMessage = buyerWon
+    ? "⚖️ The jury found against you. The buyer refund is being processed."
+    : "⚖️ The jury found against you. The transaction funds have been released to the seller.";
+  for (const userId of [juryCase.claimant_id, juryCase.respondent_id]) {
+    await admin.from("notifications").insert({
+      user_id: userId,
+      type: "jury_verdict",
+      title: "⚖️ Jury Verdict Delivered",
+      body: userId === winnerId ? winnerMessage : loserMessage,
+    });
+  }
   return data;
 }
 

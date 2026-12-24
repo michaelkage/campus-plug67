@@ -136,15 +136,15 @@ pub struct TransactionLifecycleInput<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PayoutPresentation<'a> {
+pub struct PayoutPresentation {
     pub status: PayoutStatus,
     pub title: &'static str,
-    pub description: &'a str,
+    pub description: String,
     pub settled: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TransactionLifecycle<'a> {
+pub struct TransactionLifecycle {
     pub status: TransactionStatus,
     pub phase: TransactionPhase,
     pub title: &'static str,
@@ -152,7 +152,7 @@ pub struct TransactionLifecycle<'a> {
     pub tone: Tone,
     pub handoff_confirmed: bool,
     pub inspection_deadline: Deadline,
-    pub payout: PayoutPresentation<'a>,
+    pub payout: PayoutPresentation,
     pub can_dispute: bool,
     pub terminal: bool,
 }
@@ -179,29 +179,27 @@ pub fn can_open_transaction_dispute(
     }
 }
 
-fn payout_presentation<'input, 'data>(
-    input: &'input TransactionLifecycleInput<'data>,
-) -> PayoutPresentation<'data> {
+fn payout_presentation(input: &TransactionLifecycleInput<'_>) -> PayoutPresentation {
     let status = PayoutStatus::parse(input.payout_status);
     match status {
         PayoutStatus::Paid if input.payment_method == Some("campus_wallet") => {
             PayoutPresentation {
                 status,
                 title: "Campus Wallet credited",
-                description: "The seller's Campus Wallet was credited with PlugCredit. No external bank payout occurred.",
+                description: "The seller's Campus Wallet was credited with PlugCredit. No external bank payout occurred.".to_owned(),
                 settled: true,
             }
         }
         PayoutStatus::Paid => PayoutPresentation {
             status,
             title: "Bank transfer successful",
-            description: "Paystack marked the bank transfer successful. The recipient bank may take additional time to post the funds.",
+            description: "Paystack marked the bank transfer successful. The recipient bank may take additional time to post the funds.".to_owned(),
             settled: true,
         },
         PayoutStatus::Failed => PayoutPresentation {
             status,
             title: "Payout needs attention",
-            description: "The transaction is resolved, but the payout failed and needs reconciliation.",
+            description: "The transaction is resolved, but the payout failed and needs reconciliation.".to_owned(),
             settled: false,
         },
         PayoutStatus::NeedsAttention => PayoutPresentation {
@@ -209,13 +207,13 @@ fn payout_presentation<'input, 'data>(
             title: "Payout needs manual approval",
             description: input.payout_failure_reason.unwrap_or(
                 "Paystack requires merchant approval or manual reconciliation before the seller can be paid.",
-            ),
+            ).to_owned(),
             settled: false,
         },
         PayoutStatus::Processing | PayoutStatus::ApprovedForSettlement => PayoutPresentation {
             status,
             title: "Payout processing",
-            description: "The transaction is resolved. The payment provider is still processing the seller payout.",
+            description: "The transaction is resolved. The payment provider is still processing the seller payout.".to_owned(),
             settled: false,
         },
         PayoutStatus::NotApplicable | PayoutStatus::Pending | PayoutStatus::Unknown => {
@@ -223,17 +221,17 @@ fn payout_presentation<'input, 'data>(
                 status,
                 title: "Settlement status unavailable",
                 description:
-            "Check the latest server settlement record before treating the seller as paid.",
+            "Check the latest server settlement record before treating the seller as paid.".to_owned(),
                 settled: false,
             }
         }
     }
 }
 
-pub fn derive_transaction_lifecycle<'input, 'data>(
-    input: Option<&'input TransactionLifecycleInput<'data>>,
+pub fn derive_transaction_lifecycle(
+    input: Option<&TransactionLifecycleInput<'_>>,
     now_ms: i64,
-) -> TransactionLifecycle<'data> {
+) -> TransactionLifecycle {
     let status = TransactionStatus::parse(input.and_then(|tx| tx.status));
     let handoff_confirmed =
         input.and_then(|tx| tx.handshake_receipt_buffer).is_some_and(|value| !value.is_empty());
@@ -244,7 +242,7 @@ pub fn derive_transaction_lifecycle<'input, 'data>(
             status: PayoutStatus::NotApplicable,
             title: "Settlement status unavailable",
             description:
-                "Check the latest server settlement record before treating the seller as paid.",
+                "Check the latest server settlement record before treating the seller as paid.".to_owned(),
             settled: false,
         },
     };

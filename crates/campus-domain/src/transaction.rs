@@ -242,7 +242,8 @@ pub fn derive_transaction_lifecycle(
             status: PayoutStatus::NotApplicable,
             title: "Settlement status unavailable",
             description:
-                "Check the latest server settlement record before treating the seller as paid.".to_owned(),
+                "Check the latest server settlement record before treating the seller as paid."
+                    .to_owned(),
             settled: false,
         },
     };

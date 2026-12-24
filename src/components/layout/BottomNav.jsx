@@ -1,32 +1,88 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
-import { NavLink } from 'react-router-dom'
-import { motion } from 'framer-motion'
-import { Home, ShoppingBag, MessageCircle, Users, User, WalletCards, GraduationCap } from 'lucide-react'
+import { useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import {
+  Home, ShoppingBag, MessageCircle, WalletCards, Compass, X,
+  CalendarDays, Users, BriefcaseBusiness, Search, GraduationCap,
+  Newspaper, ShieldCheck, UserRound, Settings, MoreHorizontal,
+} from 'lucide-react'
 
-const tabs = [
+const primaryTabs = [
   { to: '/', icon: Home, label: 'Home' },
   { to: '/marketplace', icon: ShoppingBag, label: 'Market' },
   { to: '/chat', icon: MessageCircle, label: 'Chat' },
-  { to: '/study-pools', icon: Users, label: 'Pools' },
+  { to: '/campus-hub', icon: Compass, label: 'Campus' },
   { to: '/wallet', icon: WalletCards, label: 'Wallet' },
-  { to: '/department', icon: GraduationCap, label: 'Dept' },
-  { to: '/profile', icon: User, label: 'Me' },
+]
+
+const moreLinks = [
+  { to: '/rentals', icon: CalendarDays, label: 'Rentals', note: 'Find or offer gear' },
+  { to: '/study-pools', icon: Users, label: 'Study Pools', note: 'Learn together' },
+  { to: '/gigs', icon: BriefcaseBusiness, label: 'Skills & Gigs', note: 'Find campus talent' },
+  { to: '/lost-found', icon: Search, label: 'Lost & Found', note: ' reunite with your stuff' },
+  { to: '/department', icon: GraduationCap, label: 'Department', note: 'Your class workspace' },
+  { to: '/news', icon: Newspaper, label: 'Campus News', note: 'What is happening' },
+  { to: '/safe-swap', icon: ShieldCheck, label: 'Safe Swap', note: 'Safer exchanges' },
+  { to: '/profile', icon: UserRound, label: 'My Profile', note: 'Your campus identity' },
+  { to: '/settings', icon: Settings, label: 'Settings', note: 'Make it yours' },
 ]
 
 export default function BottomNav() {
+  const [moreOpen, setMoreOpen] = useState(false)
+  const location = useLocation()
+  const moreActive = moreLinks.some(item => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
+
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-outline-variant bg-surface/95 shadow-none backdrop-blur-none md:hidden" style={{paddingBottom:'env(safe-area-inset-bottom, 8px)'}} aria-label="Primary navigation">
-      <div className="mx-auto flex max-w-lg items-end justify-around px-1 pt-1.5 pb-1">
-        {tabs.map(({to,icon:Icon,label})=><NavLink key={to} to={to} end={to==='/' } className="min-h-12 min-w-11 flex-1" aria-label={label}>
-          {({isActive})=><motion.div className="relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1" whileTap={{y:1}}>
-            <motion.div className={`relative rounded-md p-2 transition-colors ${isActive?'bg-primary/15':'bg-transparent'}`} >
-              <Icon size={18} strokeWidth={isActive?2.5:1.7} className={isActive?'text-primary':'text-on-surface-variant'} />
-              {isActive&&<motion.div layoutId="nav-dot" className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-sm bg-primary" />}
+    <>
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-outline-variant bg-surface/95 shadow-none backdrop-blur-none md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom, 8px)' }} aria-label="Primary navigation">
+        <div className="mx-auto flex max-w-lg items-end justify-around px-1 pt-1.5 pb-1">
+          {primaryTabs.map(({ to, icon: Icon, label }) => (
+            <NavLink key={to} to={to} end={to === '/'} className="min-h-12 min-w-0 flex-1" aria-label={label}>
+              {({ isActive }) => (
+                <motion.div className="relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1" whileTap={{ scale: 0.92 }}>
+                  <motion.div className={`relative rounded-md p-2 transition-colors ${isActive ? 'bg-primary/15' : 'bg-transparent'}`} animate={{ y: isActive ? -2 : 0 }} transition={{ type: 'spring', stiffness: 420, damping: 24 }}>
+                    <Icon size={19} strokeWidth={isActive ? 2.5 : 1.7} className={isActive ? 'text-primary' : 'text-on-surface-variant'} />
+                    {isActive && <motion.div layoutId="nav-dot" className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />}
+                  </motion.div>
+                  <span className={`text-[10px] font-semibold tracking-wide transition-colors ${isActive ? 'text-primary' : 'text-on-surface-variant'}`}>{label}</span>
+                </motion.div>
+              )}
+            </NavLink>
+          ))}
+          <button type="button" onClick={() => setMoreOpen(value => !value)} aria-expanded={moreOpen} aria-controls="mobile-more-menu" aria-label="More navigation" className="min-h-12 min-w-0 flex-1">
+            <motion.div className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1" whileTap={{ scale: 0.92 }}>
+              <motion.span animate={{ rotate: moreOpen ? 90 : 0, y: moreActive ? -2 : 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }} className={`rounded-md p-2 ${moreActive || moreOpen ? 'bg-primary/15 text-primary' : 'text-on-surface-variant'}`}>
+                {moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}
+              </motion.span>
+              <span className={`text-[10px] font-semibold ${moreActive || moreOpen ? 'text-primary' : 'text-on-surface-variant'}`}>More</span>
             </motion.div>
-            <span className={`text-[9px] font-semibold tracking-wide transition-colors ${isActive?'text-primary':'text-on-surface-variant'}`}>{label}</span>
-          </motion.div>}
-        </NavLink>)}
-      </div>
-    </nav>
+          </button>
+        </div>
+      </nav>
+      <AnimatePresence>
+        {moreOpen && (
+          <>
+            <motion.button aria-label="Close more navigation" className="fixed inset-0 z-[60] bg-black/55 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setMoreOpen(false)} />
+            <motion.div id="mobile-more-menu" role="dialog" aria-modal="true" aria-label="More Campus Plug destinations" className="fixed bottom-[calc(4.8rem+env(safe-area-inset-bottom))] left-3 right-3 z-[61] max-h-[70dvh] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container p-3 shadow-2xl md:hidden" initial={{ opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 18, scale: 0.98 }} transition={{ type: 'spring', stiffness: 360, damping: 30 }}>
+              <div className="mb-3 flex items-center justify-between px-1">
+                <div><p className="text-sm font-black">The rest of campus</p><p className="text-xs text-on-surface-variant">All your other destinations. No hide and seek.</p></div>
+                <button type="button" onClick={() => setMoreOpen(false)} className="icon-button" aria-label="Close menu"><X size={18}/></button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {moreLinks.map(({ to, icon: Icon, label, note }, index) => (
+                  <motion.div key={to} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.025 }}>
+                    <Link to={to} onClick={() => setMoreOpen(false)} className={`flex min-h-[76px] items-center gap-2 rounded-xl border p-3 transition-colors ${location.pathname === to ? 'border-primary bg-primary/10' : 'border-outline-variant bg-surface-container-high hover:border-primary/50'}`}>
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={17}/></span>
+                      <span className="min-w-0"><span className="block truncate text-xs font-bold">{label}</span><span className="mt-0.5 block text-[10px] leading-4 text-on-surface-variant">{note}</span></span>
+                    </Link>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   )
 }

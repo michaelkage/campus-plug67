@@ -6,6 +6,10 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 const fail = (message) => { throw new Error(message); };
 
 const migration = read('supabase/migrations/20261121140000_create_double_entry_financial_journal.sql');
+const payoutLifecycle = read('supabase/migrations/20261112130000_add_paystack_seller_payout_foundation.sql');
+const payoutJournalWire = read('supabase/migrations/20261121120000_wire_seller_payouts_to_financial_journal.sql');
+const databaseTest = read('supabase/tests/financial_journal.test.sql');
+const payoutJournalSources = [payoutLifecycle, payoutJournalWire, databaseTest].join('\n');
 for (const required of [
   'CREATE TABLE IF NOT EXISTS public.financial_accounts',
   'CREATE TABLE IF NOT EXISTS public.financial_journal_transactions',
@@ -42,10 +46,6 @@ for (const required of [
   'paystack-escrow-refunded:',
   'post_seller_payout_journal_event',
   'paystack-payout:',
-  'public.record_paystack_transfer(',
-  'Payout status trigger automatically posts the success journal',
-  'Payout status trigger automatically posts the reversal journal',
-  'Duplicate provider reversal cannot create a second compensating journal',
   'Campus Wallet escrow hold',
   'Campus Wallet micro-escrow release',
   'Campus Wallet micro-escrow refund',
@@ -55,6 +55,13 @@ for (const required of [
   'REVOKE ALL ON FUNCTION public.post_seller_payout_journal_event(uuid,text,bigint,text)\n  FROM PUBLIC, anon, authenticated, service_role',
   'DO $backfill$',
 ]) if (!migration.includes(required)) fail(`Double-entry journal migration missing invariant: ${required}`);
+
+for (const required of [
+  'public.record_paystack_transfer(',
+  'Payout status trigger automatically posts the success journal',
+  'Payout status trigger automatically posts the reversal journal',
+  'Duplicate provider reversal cannot create a second compensating journal',
+]) if (!payoutJournalSources.includes(required)) fail(`Paystack payout journal integration missing invariant: ${required}`);
 
 if (migration.includes("'payout_status',p_transaction.payout_status") || migration.includes("'refund_status',p_transaction.refund_status")) {
   fail('Transaction journal idempotency metadata must not contain mutable lifecycle fields');
@@ -81,7 +88,6 @@ for (const required of [
   'financial_journal_trial_balance',
 ]) if (!audit.includes(required)) fail(`Financial journal audit missing check: ${required}`);
 
-const databaseTest = read('supabase/tests/financial_journal.test.sql');
 for (const required of [
   'SELECT plan(42)',
   'paystack-escrow-funded:',

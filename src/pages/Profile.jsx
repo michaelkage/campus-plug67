@@ -161,7 +161,7 @@ async function exportPDF(profile, ratings, verifyUrl) {
   doc.setFillColor(245,248,255); doc.rect(0, H-22, W, 22, 'F')
   doc.setFillColor(0,242,255); doc.rect(0, H-22, W, 1, 'F')
   doc.setFontSize(7.5); doc.setTextColor(100,120,140); doc.setFont('helvetica','normal')
-  doc.text('Verified by Campus Plug Technologies Ltd · campusplug.ng', W/2, H-14, { align:'center' })
+  doc.text('Verified by Campus Plug · michaelkage.github.io/campus-plug67', W/2, H-14, { align:'center' })
   doc.text(`Document ID: CP-${profile.id?.slice(0,8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`, W/2, H-9, { align:'center' })
 
   doc.save(`CampusPlug-Resume-${(profile.full_name||'Student').replace(/\s+/g,'-')}.pdf`)
@@ -251,7 +251,7 @@ export default function Profile() {
 
   const viewingOwn = !id || id === user?.id
   const targetId   = id || user?.id
-  const verifyUrl  = `${import.meta.env.VITE_APP_URL || 'https://campusplug.ng'}/verify/${targetId}`
+  const verifyUrl  = new URL(`${import.meta.env.BASE_URL}verify/${targetId}`, window.location.origin).toString()
 
   const { data: profile, isLoading } = useQuery({
     queryKey: ['profile', targetId],

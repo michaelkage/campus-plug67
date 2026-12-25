@@ -1,6 +1,10 @@
 -- Academic timetable ingestion and verified class updates.
 -- Source chat text is retained separately and is visible only to platform admins.
 
+create schema if not exists app_private;
+revoke all on schema app_private from public, anon, authenticated;
+grant usage on schema app_private to postgres, service_role;
+
 create table if not exists public.academic_class_sessions (
   id uuid primary key default gen_random_uuid(),
   university text not null,
@@ -220,7 +224,7 @@ $$;
 revoke all on function public.save_academic_class_session(jsonb, text, text) from public, anon;
 grant execute on function public.save_academic_class_session(jsonb, text, text) to authenticated, service_role;
 
-create or replace function public.notify_academic_class_session_change()
+create or replace function app_private.notify_academic_class_session_change()
 returns trigger
 language plpgsql
 security definer
@@ -299,10 +303,10 @@ create trigger academic_class_session_notify
     attendance_notes, drive_url, class_url, materials_url, status,
     verification_status, title, course_code, lecturer, department, programme, level
   on public.academic_class_sessions
-  for each row execute function public.notify_academic_class_session_change();
+  for each row execute function app_private.notify_academic_class_session_change();
 
-revoke all on function public.notify_academic_class_session_change() from public, anon, authenticated;
-grant execute on function public.notify_academic_class_session_change() to service_role;
+revoke all on function app_private.notify_academic_class_session_change() from public, anon, authenticated;
+grant execute on function app_private.notify_academic_class_session_change() to postgres, service_role;
 
 do $$
 begin

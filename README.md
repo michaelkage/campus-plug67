@@ -167,12 +167,7 @@ Platform admins can add or edit entries in the timetable editor. Paste the origi
 
 ### Publish a batch from GitHub Actions
 
-The `.github/workflows/academic-timetable-publish.yml` workflow supports `workflow_dispatch` for up to 30 class sessions in one JSON payload. It reuses the existing deployment secrets:
-
-- `SUPABASE_PROJECT_ID`
-- `SUPABASE_ACCESS_TOKEN` with permission to read project API keys and reveal their secret values (`secrets:read` / API Keys + API Key Secrets read access)
-
-The workflow retrieves the server-side `service_role` key from the Supabase Management API at runtime. The key is held only in the runner process and is never printed or committed.
+The `.github/workflows/academic-timetable-publish.yml` workflow supports `workflow_dispatch` for up to 30 class sessions in one JSON payload. It uses the existing server-side GitHub Actions secrets `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`; the service-role key is never exposed to the browser or printed by the workflow.
 
 Open **GitHub → Actions → Publish academic timetable updates → Run workflow**. Supply one JSON object or an array. Required fields are `university`, `course_code`, `title`, and `starts_at` (ISO 8601 with timezone). Optional fields include `ends_at`, `department`, `programme`, `level`, `lecturer`, `venue`, `attendance_required`, `attendance_notes`, `attendance_url`, `class_url`, `drive_url`, `materials_url`, `status`, `verification_status`, and `id` (to update an existing session).
 

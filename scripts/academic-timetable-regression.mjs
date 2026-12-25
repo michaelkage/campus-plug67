@@ -23,6 +23,7 @@ for (const value of [
   'Admins read academic update evidence',
   'Platform admin access required',
   'security invoker',
+  "set search_path = ''",
   'security definer',
   'Admins insert academic timetable sessions',
   'Admins update academic timetable sessions',

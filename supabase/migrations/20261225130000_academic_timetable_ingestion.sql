@@ -95,11 +95,15 @@ declare
   v_starts_at timestamptz;
   v_ends_at timestamptz;
 begin
-  if auth.uid() is null then
+  -- Interactive admin publishing requires an authenticated platform admin.
+  -- The protected GitHub Actions publisher uses the service-role key stored as a
+  -- repository secret; write access to that repository is its authorization boundary.
+  if auth.uid() is null and auth.role() <> 'service_role' then
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
-  if coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') not in ('admin', 'platform_admin') then
+  if auth.uid() is not null and
+     coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') not in ('admin', 'platform_admin') then
     raise exception 'Platform admin access required' using errcode = '42501';
   end if;
 
@@ -190,7 +194,7 @@ end;
 $$;
 
 revoke all on function public.save_academic_class_session(jsonb, text, text) from public, anon;
-grant execute on function public.save_academic_class_session(jsonb, text, text) to authenticated;
+grant execute on function public.save_academic_class_session(jsonb, text, text) to authenticated, service_role;
 
 create or replace function public.notify_academic_class_session_change()
 returns trigger

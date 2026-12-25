@@ -78,7 +78,7 @@ export default function Timetable() {
       const { data, error } = await (supabase as any)
         .from('academic_class_sessions')
         .select('*')
-        .eq('university', profile!.university)
+        .ilike('university', profile!.university)
         .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString())
         .order('starts_at', { ascending: true })
         .limit(120)

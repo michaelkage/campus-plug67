@@ -57,8 +57,8 @@ create index if not exists academic_class_update_evidence_session_idx
 alter table public.academic_class_sessions enable row level security;
 alter table public.academic_class_update_evidence enable row level security;
 
-grant select on public.academic_class_sessions to authenticated;
-grant select on public.academic_class_update_evidence to authenticated;
+grant select, insert, update on public.academic_class_sessions to authenticated;
+grant select, insert on public.academic_class_update_evidence to authenticated;
 
 drop policy if exists "Students read university timetable" on public.academic_class_sessions;
 create policy "Students read university timetable"
@@ -76,6 +76,30 @@ create policy "Admins read academic update evidence"
     coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') in ('admin', 'platform_admin')
   );
 
+drop policy if exists "Admins insert academic timetable sessions" on public.academic_class_sessions;
+create policy "Admins insert academic timetable sessions"
+  on public.academic_class_sessions for insert to authenticated
+  with check (
+    coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') in ('admin', 'platform_admin')
+  );
+
+drop policy if exists "Admins update academic timetable sessions" on public.academic_class_sessions;
+create policy "Admins update academic timetable sessions"
+  on public.academic_class_sessions for update to authenticated
+  using (
+    coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') in ('admin', 'platform_admin')
+  )
+  with check (
+    coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') in ('admin', 'platform_admin')
+  );
+
+drop policy if exists "Admins insert academic update evidence" on public.academic_class_update_evidence;
+create policy "Admins insert academic update evidence"
+  on public.academic_class_update_evidence for insert to authenticated
+  with check (
+    coalesce(auth.jwt() -> 'app_metadata' ->> 'role', '') in ('admin', 'platform_admin')
+  );
+
 create or replace function public.save_academic_class_session(
   p_payload jsonb,
   p_source_message text default null,
@@ -83,7 +107,7 @@ create or replace function public.save_academic_class_session(
 )
 returns public.academic_class_sessions
 language plpgsql
-security definer
+security invoker
 set search_path = public, pg_temp
 as $$
 declare
@@ -98,7 +122,7 @@ begin
   -- Interactive admin publishing requires an authenticated platform admin.
   -- The protected GitHub Actions publisher uses the service-role key stored as a
   -- repository secret; write access to that repository is its authorization boundary.
-  if auth.uid() is null and auth.role() <> 'service_role' then
+  if auth.uid() is null and coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
     raise exception 'Authentication required' using errcode = '42501';
   end if;
 
@@ -206,6 +230,12 @@ declare
   v_title text;
   v_body text;
 begin
+  if auth.uid() is not null and new.updated_by is distinct from auth.uid() then
+    raise exception 'Academic timetable changes must be attributed to the authenticated admin' using errcode = '42501';
+  elsif auth.uid() is null and coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+    raise exception 'Academic timetable notification requires an authorized publisher' using errcode = '42501';
+  end if;
+
   if tg_op = 'UPDATE' and
      old.starts_at is not distinct from new.starts_at and
      old.ends_at is not distinct from new.ends_at and

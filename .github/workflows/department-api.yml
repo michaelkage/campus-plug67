@@ -1,10 +1,11 @@
 name: Department API
 on:
   push:
-    branches: [main, feat/departmental-campus-platform]
-    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql']
+    branches: [main]
+    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql', 'supabase/migrations/20261223133000_department_request_portal.sql']
   pull_request:
-    paths: ['department-api/**', 'supabase/migrations/065_department_platform.sql']
+    branches: [main]
+    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql', 'supabase/migrations/20261223133000_department_request_portal.sql']
 jobs:
   rust:
     runs-on: ubuntu-latest

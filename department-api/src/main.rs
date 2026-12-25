@@ -1,4 +1,4 @@
-use axum::{extract::{Path, State}, http::{header, HeaderMap, StatusCode}, response::IntoResponse, routing::{get, post, patch}, Json, Router};
+use axum::{extract::{Path, State}, http::{header, HeaderMap, Method, StatusCode}, response::IntoResponse, routing::{get, post, patch}, Json, Router};
 use argon2::{password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString}, Argon2};
 use chrono::{Duration, Utc};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::{postgres::PgPoolOptions, PgPool, Row};
 use std::{env, net::SocketAddr, sync::Arc};
-use tower_http::{cors::{Any, CorsLayer}, limit::RequestBodyLimitLayer, trace::TraceLayer};
+use tower_http::{cors::CorsLayer, limit::RequestBodyLimitLayer, trace::TraceLayer};
 use uuid::Uuid;
 
 #[derive(Clone)] struct AppState { db: PgPool, jwt_secret: Arc<String> }
@@ -40,6 +40,14 @@ fn hash_password(password: &str) -> Result<String, String> {
 }
 fn verify_password(password:&str, hash:&str)->bool { PasswordHash::new(hash).ok().map(|p|Argon2::default().verify_password(password.as_bytes(),&p).is_ok()).unwrap_or(false) }
 async fn health()->impl IntoResponse { Json(json!({"status":"ok","service":"campus-plug-department-api"})) }
+
+/// Readiness is separate from liveness: only return ready when PostgreSQL is reachable.
+async fn ready(State(s):State<AppState>)->impl IntoResponse {
+    match sqlx::query("SELECT 1").execute(&s.db).await {
+        Ok(_) => (StatusCode::OK, Json(json!({"status":"ready","service":"campus-plug-department-api","database":"available"}))),
+        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, Json(json!({"status":"not_ready","service":"campus-plug-department-api","database":"unavailable"}))),
+    }
+}
 
 async fn login(State(s):State<AppState>,Json(input):Json<Login>)->impl IntoResponse {
     let matric=input.matric_number.trim().to_uppercase();
@@ -265,8 +273,8 @@ async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path
     let db=PgPoolOptions::new().max_connections(10).acquire_timeout(std::time::Duration::from_secs(10)).connect(&database_url).await.expect("database connection failed");
     let state=AppState{db,jwt_secret:Arc::new(jwt_secret)};
     let origin=env::var("CORS_ORIGINS").unwrap_or_else(|_|"https://michaelkage.github.io".into());
-    let cors=CorsLayer::new().allow_origin(origin.split(',').filter_map(|v|v.trim().parse().ok()).collect::<Vec<_>>()).allow_methods(Any).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE]);
-    let app=Router::new().route("/healthz",get(health)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).route("/api/v1/admin/students/bulk",post(bulk_import_students)).route("/api/v1/requests",post(create_request)).route("/api/v1/requests/me",get(my_requests)).route("/api/v1/admin/requests",get(admin_requests)).route("/api/v1/admin/requests/:id",patch(review_request)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
+    let cors=CorsLayer::new().allow_origin(origin.split(',').filter_map(|v|v.trim().parse().ok()).collect::<Vec<_>>()).allow_methods([Method::GET,Method::POST,Method::PATCH,Method::OPTIONS]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE]);
+    let app=Router::new().route("/healthz",get(health)).route("/readyz",get(ready)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).route("/api/v1/admin/students/bulk",post(bulk_import_students)).route("/api/v1/requests",post(create_request)).route("/api/v1/requests/me",get(my_requests)).route("/api/v1/admin/requests",get(admin_requests)).route("/api/v1/admin/requests/:id",patch(review_request)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
     let addr:SocketAddr=format!("0.0.0.0:{}",env::var("PORT").unwrap_or_else(|_|"10000".into())).parse().expect("invalid PORT");
     tracing::info!("department API listening on {addr}");let listener=tokio::net::TcpListener::bind(addr).await.expect("bind failed");axum::serve(listener,app).await.expect("server failed");
 }

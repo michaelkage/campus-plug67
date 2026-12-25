@@ -193,3 +193,27 @@ The workflow validates the payload and calls the restricted `save_academic_class
 ## Security Policy
 
 See [SECURITY.md](SECURITY.md) for supported versions and vulnerability reporting.
+
+## Department API runtime
+
+The Rust/Axum Department API is a separate service rooted at `department-api/`. It uses the dedicated, least-privilege PostgreSQL login configured as Render's `DATABASE_URL`; it must never use a Supabase service-role connection string.
+
+- `GET /healthz` is the liveness endpoint. It confirms that the process is responding.
+- `GET /readyz` is the readiness endpoint. It returns HTTP 200 only when PostgreSQL can execute a lightweight query, and HTTP 503 when the database is unavailable. Render uses this endpoint for service health.
+- CORS permits only GET, POST, PATCH and OPTIONS; origins are controlled by the comma-separated `CORS_ORIGINS` environment variable.
+- The request body limit is 1 MiB. Department sessions remain separate from Supabase Auth sessions.
+
+The frontend may override the Department API base URL with `VITE_DEPARTMENT_API_URL`. The existing default URL remains supported.
+
+### Department API checks
+
+From `department-api/` run:
+
+```bash
+cargo fmt --all -- --check
+cargo check --all-targets
+cargo clippy --all-targets -- -D warnings
+cargo test --all-targets
+```
+
+The Department API workflow runs these checks when its source or departmental schema migrations change on `main` or in a pull request targeting `main`.

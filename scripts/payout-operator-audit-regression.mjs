@@ -43,6 +43,12 @@ assert.ok(!/profiles\\"?\.?from\(\\"profiles\\"\)\.update\(\{\s*plug_score/.test
 for (const required of [
   'provider_amount_kobo bigint',
   'provider_currency text',
+  'provider_status text',
+  'provider_transfer_code text',
+  'provider_transfer_id text',
+  'amount_kobo bigint',
+  'currency text',
+  "provider_mismatch_reviewed",
   'record_paystack_transfer_with_operator_audit',
   'p_provider_amount bigint',
   'p_provider_currency text',

@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const migration = read('supabase/migrations/20261126140000_admin_financial_operations_snapshot.sql')
 const admin = read('src/pages/AdminConsole.jsx')
+const payoutPanel = read('src/components/admin/PayoutRecoveryPanel.jsx')
 const docs = read('docs/admin-financial-operations.md')
 const databaseTest = read('supabase/tests/admin_financial_operations.test.sql')
 const journalTest = read('supabase/tests/financial_journal.test.sql')
@@ -74,12 +75,18 @@ for (const required of [
   'Missing journal postings',
   'Unmirrored wallet entries',
   'Trial balance integrity',
-  'Payouts requiring attention',
+  'Payouts needing attention',
   'Stale payout attempts',
-  'Manual payout recovery audit',
-  'Append-only operator decisions',
   'Nothing here moves money.',
 ]) assert.ok(admin.includes(required), `Admin Console financial operations UI missing: ${required}`)
+
+for (const required of [
+  'Recent payout operator audit',
+  'Append-only history of provider-confirmed recovery decisions',
+  'No manual payout recovery decisions recorded.',
+  'provider_amount_kobo',
+  'provider_currency',
+]) assert.ok(payoutPanel.includes(required), `Payout recovery panel missing: ${required}`)
 
 for (const required of [
   'Read-only by design',

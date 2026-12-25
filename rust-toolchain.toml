@@ -2,3 +2,5 @@
 channel = "1.85.0"
 profile = "minimal"
 components = ["rustfmt", "clippy"]
+
+# Keep the main-branch validation workflow exercising native and WASM targets.

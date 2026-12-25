@@ -36,7 +36,7 @@ type SessionForm = Omit<SessionRow, 'id' | 'starts_at' | 'ends_at' | 'university
 }
 const emptyForm: SessionForm = {
   department: '', programme: '', level: '', course_code: '', title: '', lecturer: '',
-  starts_at: '', ends_at: '', venue: '', attendance_required: false, attendance_notes: '',
+  starts_at: '', ends_at: '', venue: '', attendance_required: false, attendance_notes: '', attendance_url: '',
   class_url: '', drive_url: '', materials_url: '', status: 'scheduled',
   verification_status: 'provisional',
 }

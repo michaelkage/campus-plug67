@@ -31,18 +31,29 @@ jobs:
     steps:
       - name: Validate payload and publish through the restricted Supabase RPC
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           CLASS_PAYLOAD: ${{ inputs.payload }}
           SOURCE_MESSAGE: ${{ inputs.source_message }}
           SOURCE_GROUP: ${{ inputs.source_group }}
         run: |
           node --input-type=module <<'NODE'
           const fail = message => { console.error(message); process.exit(1) }
-          let baseUrl = process.env.SUPABASE_URL || ''
-          while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1)
-          const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-          if (!baseUrl || !key) fail('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY repository secret.')
+          const projectRef = process.env.SUPABASE_PROJECT_ID
+          const accessToken = process.env.SUPABASE_ACCESS_TOKEN
+          if (!projectRef || !accessToken) fail('Missing SUPABASE_PROJECT_ID or SUPABASE_ACCESS_TOKEN repository secret.')
+
+          const keyResponse = await fetch(`https://api.supabase.com/v1/projects/${projectRef}/api-keys?reveal=true`, {
+            headers: { Authorization: `Bearer ${accessToken}` },
+          })
+          if (!keyResponse.ok) {
+            fail(`Could not retrieve the Supabase server key (HTTP ${keyResponse.status}). Ensure SUPABASE_ACCESS_TOKEN has API Keys and API Key Secrets read permission.`)
+          }
+          const apiKeys = await keyResponse.json()
+          const key = apiKeys.find(item => item.name === 'service_role' && item.api_key)?.api_key
+          if (!key) fail('The Supabase project has no readable legacy service_role API key.')
+
+          const baseUrl = `https://${projectRef}.supabase.co`
 
           let decoded
           try { decoded = JSON.parse(process.env.CLASS_PAYLOAD || '') }

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldCheck, AlertCircle, Plus, Pencil, X, CheckCircle2, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -86,6 +86,21 @@ export default function Timetable() {
     staleTime: 30_000,
     refetchInterval: 60_000,
   })
+
+  useEffect(() => {
+    if (!profile?.university) return
+    const channel = supabase.channel('academic-timetable')
+      .on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'academic_class_sessions',
+        filter: `university=eq.${profile.university}`,
+      }, () => {
+        void qc.invalidateQueries({ queryKey: ['academic-class-sessions', profile.university] })
+      })
+      .subscribe()
+    return () => { void supabase.removeChannel(channel) }
+  }, [profile?.university, qc])
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()

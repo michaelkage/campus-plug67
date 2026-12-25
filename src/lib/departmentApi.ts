@@ -54,3 +54,6 @@ export async function reviewDepartmentRequest(id:string,status:string,response:s
 export async function bulkImportDepartmentStudents(items:{matric_number:string;full_name:string;surname:string;programme?:string;level?:string}[]){return request<{created:number;skipped_existing:number;total_processed:number;student_details_returned:boolean}>('/api/v1/admin/students/bulk',{method:'POST',body:JSON.stringify(items)})}
 
 export async function departmentHealth(){return request<{status:string;service:string}>('/healthz')}
+
+export async function setDepartmentStudentRole(matric_number:string,role:string){return request<{success:boolean;sessions_revoked:boolean}>('/api/v1/admin/students/role',{method:'PATCH',body:JSON.stringify({matric_number,role})})}
+export async function cancelDepartmentSession(id:string){return request<{success:boolean}>('/api/v1/attendance/sessions/'+encodeURIComponent(id)+'/cancel',{method:'POST'})}

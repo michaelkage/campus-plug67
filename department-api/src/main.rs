@@ -21,6 +21,7 @@ use uuid::Uuid;
 #[derive(Deserialize)] struct CreateResource { title:String, url:String, kind:String }
 #[derive(Deserialize)] struct ReviewReport { status:String }
 #[derive(Deserialize)] struct RoleChange { role:String }
+#[derive(Deserialize)] struct RoleChangeByMatric { matric_number:String, role:String }
 #[derive(Deserialize)] struct CreateMessage { body:String, media_url:Option<String> }
 #[derive(Deserialize)] struct PrivacyUpdate { show_email:bool, show_level:bool }
 #[derive(Deserialize)] struct CreateRequest { category:String, subject:String, description:String }
@@ -247,6 +248,21 @@ async fn set_student_role(State(s):State<AppState>,headers:HeaderMap,Path(id):Pa
  if !["student","course_rep","assistant_course_rep","class_governor"].contains(&i.role.as_str()){return response_error(StatusCode::BAD_REQUEST,"Invalid departmental role").into_response()}
  match sqlx::query("UPDATE cp_students target SET role=$1,auth_version=auth_version+1,updated_at=now() WHERE target.id=$2 AND target.department=(SELECT department FROM cp_students WHERE id=$3)").bind(i.role).bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),Ok(_)=>response_error(StatusCode::NOT_FOUND,"Student not found in your department").into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update role").into_response()}
 }
+async fn set_student_role_by_matric(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<RoleChangeByMatric>)->impl IntoResponse{
+ let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};
+ if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
+ let matric=i.matric_number.trim().to_uppercase();
+ if matric.len()<5||matric.len()>32||!["student","course_rep","assistant_course_rep","class_governor"].contains(&i.role.as_str()){
+  return response_error(StatusCode::BAD_REQUEST,"Provide a valid matric number and assignable departmental role").into_response()
+ }
+ let admin_id=match Uuid::parse_str(&c.sub){Ok(v)=>v,Err(_)=>return response_error(StatusCode::UNAUTHORIZED,"Invalid session").into_response()};
+ match sqlx::query("UPDATE cp_students target SET role=$1,auth_version=auth_version+1,updated_at=now() FROM cp_students admin WHERE admin.id=$3 AND target.matric_number=$2 AND target.department=admin.department AND target.id<>admin.id AND target.is_active=true")
+  .bind(i.role).bind(matric).bind(admin_id).execute(&s.db).await{
+   Ok(r) if r.rows_affected()==1=>Json(json!({"success":true,"sessions_revoked":true})).into_response(),
+   Ok(_)=>response_error(StatusCode::NOT_FOUND,"Active student not found in your department").into_response(),
+   Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update student role").into_response()
+ }
+}
 async fn attendance_export(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>)->impl IntoResponse{
  let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
  let session=sqlx::query("SELECT title,course_code,starts_at,ends_at FROM cp_attendance_sessions WHERE id=$1 AND department=(SELECT department FROM cp_students WHERE id=$2)").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
@@ -298,7 +314,7 @@ async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path
     let state=AppState{db,jwt_secret:Arc::new(jwt_secret)};
     let origin=env::var("CORS_ORIGINS").unwrap_or_else(|_|"https://michaelkage.github.io".into());
     let cors=CorsLayer::new().allow_origin(origin.split(',').filter_map(|v|v.trim().parse().ok()).collect::<Vec<_>>()).allow_methods([Method::GET,Method::POST,Method::PATCH,Method::OPTIONS]).allow_headers([header::AUTHORIZATION,header::CONTENT_TYPE]);
-    let app=Router::new().route("/healthz",get(health)).route("/readyz",get(ready)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).route("/api/v1/admin/students/bulk",post(bulk_import_students)).route("/api/v1/requests",post(create_request)).route("/api/v1/requests/me",get(my_requests)).route("/api/v1/admin/requests",get(admin_requests)).route("/api/v1/admin/requests/:id",patch(review_request)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
+    let app=Router::new().route("/healthz",get(health)).route("/readyz",get(ready)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/admin/students/role",patch(set_student_role_by_matric)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).route("/api/v1/admin/students/bulk",post(bulk_import_students)).route("/api/v1/requests",post(create_request)).route("/api/v1/requests/me",get(my_requests)).route("/api/v1/admin/requests",get(admin_requests)).route("/api/v1/admin/requests/:id",patch(review_request)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
     let addr:SocketAddr=format!("0.0.0.0:{}",env::var("PORT").unwrap_or_else(|_|"10000".into())).parse().expect("invalid PORT");
     tracing::info!("department API listening on {addr}");let listener=tokio::net::TcpListener::bind(addr).await.expect("bind failed");axum::serve(listener,app).await.expect("server failed");
 }

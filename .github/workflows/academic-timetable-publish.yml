@@ -64,7 +64,7 @@ jobs:
             }
             if (item.status && !allowedStatuses.has(item.status)) fail(`Item ${index + 1}: invalid status.`)
             if (item.verification_status && !allowedVerification.has(item.verification_status)) fail(`Item ${index + 1}: invalid verification_status.`)
-            for (const field of ['class_url', 'drive_url', 'materials_url']) {
+            for (const field of ['attendance_url', 'class_url', 'drive_url', 'materials_url']) {
               if (item[field]) {
                 let url
                 try { url = new URL(item[field]) } catch { fail(`Item ${index + 1}: ${field} is not a valid URL.`) }

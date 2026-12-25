@@ -68,6 +68,6 @@ for (const value of [
 
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY:\s*['"]?eyJ/.test(workflow), 'Service-role credentials must never be hardcoded in workflow source')
 assert.ok(readme.includes('Class timetable'), 'README must document the timetable feature')
-assert.ok(rlsTest.includes('select plan(17);'), 'Timetable RLS regression must run with a complete pgTAP assertion plan')
+assert.ok(rlsTest.includes('select plan(19);'), 'Timetable RLS regression must run with a complete pgTAP assertion plan')
 assert.ok(rlsTest.includes('service_role'), 'Timetable RLS regression must exercise the protected workflow publisher')
 console.log('Academic timetable ingestion regression checks passed.')

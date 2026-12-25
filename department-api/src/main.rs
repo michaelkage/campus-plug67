@@ -118,8 +118,8 @@ async fn create_session(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<
 }
 async fn list_sessions(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse{
     let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_onboarded(&c){return e.into_response()}
-    match sqlx::query("SELECT id,course_code,title,starts_at,ends_at,venue,status FROM cp_attendance_sessions WHERE department=(SELECT department FROM cp_students WHERE id=$1) ORDER BY starts_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
-        Ok(rows)=>Json(json!({"sessions":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"course_code":r.get::<String,_>("course_code"),"title":r.get::<String,_>("title"),"starts_at":r.get::<chrono::DateTime<Utc>,_>("starts_at"),"ends_at":r.get::<chrono::DateTime<Utc>,_>("ends_at"),"venue":r.get::<Option<String>,_>("venue"),"status":r.get::<String,_>("status")})).collect::<Vec<_>>()})).into_response(),
+    match sqlx::query("SELECT a.id,a.course_code,a.title,a.starts_at,a.ends_at,a.venue,a.status,r.status AS attendance_status,r.checked_in_at FROM cp_attendance_sessions a LEFT JOIN cp_attendance_records r ON r.session_id=a.id AND r.student_id=$1 WHERE a.department=(SELECT department FROM cp_students WHERE id=$1) ORDER BY a.starts_at DESC LIMIT 100").bind(Uuid::parse_str(&c.sub).unwrap()).fetch_all(&s.db).await{
+        Ok(rows)=>Json(json!({"sessions":rows.iter().map(|r|json!({"id":r.get::<Uuid,_>("id"),"course_code":r.get::<String,_>("course_code"),"title":r.get::<String,_>("title"),"starts_at":r.get::<chrono::DateTime<Utc>,_>("starts_at"),"ends_at":r.get::<chrono::DateTime<Utc>,_>("ends_at"),"venue":r.get::<Option<String>,_>("venue"),"status":r.get::<String,_>("status"),"attendance_status":r.get::<Option<String>,_>("attendance_status"),"checked_in_at":r.get::<Option<chrono::DateTime<Utc>>,_>("checked_in_at")})).collect::<Vec<_>>()})).into_response(),
         Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to load attendance sessions").into_response()
     }
 }

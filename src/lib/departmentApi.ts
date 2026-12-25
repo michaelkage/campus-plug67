@@ -1,5 +1,5 @@
 const API_BASE=(import.meta.env.VITE_DEPARTMENT_API_URL||'https://campus-plug-department-api-1cr4.onrender.com').replace(/\/$/,'')
-export type DepartmentSession={id:string;course_code:string;title:string;starts_at:string;ends_at:string;venue:string|null;status:string}
+export type DepartmentSession={id:string;course_code:string;title:string;starts_at:string;ends_at:string;venue:string|null;status:string;attendance_status:string|null;checked_in_at:string|null}
 export type DepartmentPost={id:string;kind:string;title:string;body:string;category:string|null;source_url:string|null;created_at:string;author_name:string}
 export type DepartmentStudent={id:string;matric_number:string;full_name:string;department:string;programme:string|null;level:string|null;role:string;must_change_password:boolean}
 const TOKEN_KEY='cp_department_token_v1'

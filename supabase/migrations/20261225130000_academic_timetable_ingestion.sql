@@ -215,7 +215,14 @@ begin
      old.class_url is not distinct from new.class_url and
      old.status is not distinct from new.status and
      old.verification_status is not distinct from new.verification_status and
-     old.title is not distinct from new.title then
+     old.title is not distinct from new.title and
+     old.course_code is not distinct from new.course_code and
+     old.lecturer is not distinct from new.lecturer and
+     old.department is not distinct from new.department and
+     old.programme is not distinct from new.programme and
+     old.level is not distinct from new.level and
+     old.attendance_notes is not distinct from new.attendance_notes and
+     old.materials_url is not distinct from new.materials_url then
     return new;
   end if;
 
@@ -259,7 +266,8 @@ $$;
 drop trigger if exists academic_class_session_notify on public.academic_class_sessions;
 create trigger academic_class_session_notify
   after insert or update of starts_at, ends_at, venue, attendance_required,
-    drive_url, class_url, status, verification_status, title
+    attendance_notes, drive_url, class_url, materials_url, status,
+    verification_status, title, course_code, lecturer, department, programme, level
   on public.academic_class_sessions
   for each row execute function public.notify_academic_class_session_change();
 

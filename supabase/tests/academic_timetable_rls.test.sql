@@ -2,7 +2,7 @@
 -- Runs against the disposable local Supabase database during supabase test db.
 
 begin;
-select plan(17);
+select plan(19);
 
 insert into public.academic_class_sessions (
   id, university, course_code, title, starts_at, status, verification_status
@@ -93,6 +93,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c1000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","app_metadata":{"role":"admin"}}', true);
+select is(auth.uid()::text, 'c1000000-0000-4000-8000-000000000001', 'Admin JWT subject is available to RLS');
 select is(auth.jwt() -> 'app_metadata' ->> 'role', 'admin', 'Admin app metadata role is available to RLS');
 
 select results_eq(
@@ -110,8 +111,14 @@ select is(
   'The original announcement is retained in private evidence'
 );
 
--- A different student still cannot inspect the original group-chat message.
 reset role;
+select is(
+  (select count(*) from public.notifications where user_id = 'c2000000-0000-4000-8000-000000000002' and type = 'class_alert'),
+  1::bigint,
+  'The database trigger creates a class notification for the matching campus'
+);
+
+-- A different student still cannot inspect the original group-chat message.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c2000000-0000-4000-8000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"c2000000-0000-4000-8000-000000000002","role":"authenticated","app_metadata":{}}', true);

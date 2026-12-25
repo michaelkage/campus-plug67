@@ -20,6 +20,7 @@ for (const value of [
   'grant select, insert, update on public.academic_class_sessions to authenticated',
   'grant select, insert on public.academic_class_update_evidence to authenticated',
   'Students read university timetable',
+  'lower(btrim(university))',
   'Admins read academic update evidence',
   'Platform admin access required',
   'security invoker',

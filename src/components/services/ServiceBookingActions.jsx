@@ -7,7 +7,7 @@ import { AlertTriangle, CheckCircle, Clock, FileText, Play, Send, ShieldCheck, S
 const statusLabel = {
   pending: 'Awaiting provider quote',
   quoted: 'Quote awaiting your decision',
-  confirmed: 'Quote accepted, awaiting escrow funding',
+  confirmed: 'Confirmed',
   in_progress: 'Service in progress',
   delivered: 'Awaiting customer confirmation',
   disputed: 'Under platform review',
@@ -90,6 +90,9 @@ export function ServiceBookingActions({ booking, currentUserId }) {
   const latestQuote = quoteData.recent[0] || null
   const acceptedQuote = quoteData.accepted
   const displayedQuote = acceptedQuote || latestQuote
+  const effectiveStatusLabel = booking.status === 'confirmed'
+    ? (acceptedQuote ? 'Quote accepted, awaiting escrow funding' : 'Awaiting final quote')
+    : statusLabel[booking.status] || booking.status
   const quoteExpired = latestQuote?.status === 'sent' && new Date(latestQuote.expires_at).getTime() <= Date.now()
   const actionsDisabled = busy || quotesLoading || escrowLoading
 
@@ -247,7 +250,7 @@ export function ServiceBookingActions({ booking, currentUserId }) {
 
       {booking.status === 'confirmed' && !isProvider && !acceptedQuote && (
         <p className="rounded-md border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-3 text-xs leading-5 text-on-surface/70">
-          This booking was confirmed before final quotes were introduced. Ask the provider to send the final price and work scope here before funding.
+          This booking was confirmed before in-app quotes were introduced. The provider still needs to send a final price and work scope. Review and accept that quote before the service starts.
         </p>
       )}
 
@@ -363,7 +366,7 @@ export function ServiceBookingActions({ booking, currentUserId }) {
         <ShieldAlert size={12} className="mt-0.5 shrink-0" />
         Campus Wallet is the supported service escrow rail. Funds stay held until customer confirmation, a platform dispute decision, or automatic release 72 hours after delivery if no dispute is opened.
       </p>
-      <span className="sr-only">{statusLabel[booking.status] || booking.status}</span>
+      <span className="sr-only">{effectiveStatusLabel}</span>
     </div>
   )
 }

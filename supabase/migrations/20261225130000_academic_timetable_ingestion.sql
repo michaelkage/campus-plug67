@@ -308,8 +308,14 @@ end;
 $$;
 
 drop trigger if exists academic_class_session_notify on public.academic_class_sessions;
+drop trigger if exists academic_class_session_notify_update on public.academic_class_sessions;
+
 create trigger academic_class_session_notify
-  after insert or update of starts_at, ends_at, venue, attendance_required,
+  after insert on public.academic_class_sessions
+  for each row execute function app_private.notify_academic_class_session_change();
+
+create trigger academic_class_session_notify_update
+  after update of starts_at, ends_at, venue, attendance_required,
     attendance_notes, attendance_url, drive_url, class_url, materials_url, status,
     verification_status, title, university, course_code, lecturer, department, programme, level
   on public.academic_class_sessions

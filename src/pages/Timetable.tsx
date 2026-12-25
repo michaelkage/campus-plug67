@@ -22,6 +22,7 @@ type SessionRow = {
   venue: string | null
   attendance_required: boolean
   attendance_notes: string | null
+  attendance_url: string | null
   class_url: string | null
   drive_url: string | null
   materials_url: string | null
@@ -132,6 +133,7 @@ export default function Timetable() {
       venue: item.venue || '',
       attendance_required: item.attendance_required,
       attendance_notes: item.attendance_notes || '',
+      attendance_url: item.attendance_url || '',
       class_url: item.class_url || '',
       drive_url: item.drive_url || '',
       materials_url: item.materials_url || '',
@@ -155,7 +157,7 @@ export default function Timetable() {
       return toast.error('End time must be after the start time.')
     }
     if (sourceMessage.length > 12000) return toast.error('The source message is too long (12,000 characters max).')
-    for (const [label, value] of [['Class link', form.class_url], ['Drive link', form.drive_url], ['Materials link', form.materials_url]] as const) {
+    for (const [label, value] of [['Attendance form link', form.attendance_url], ['Class link', form.class_url], ['Drive link', form.drive_url], ['Materials link', form.materials_url]] as const) {
       if (value.trim() && !safeUrl(value)) return toast.error(`${label} must be a valid http or https link.`)
     }
 
@@ -166,6 +168,7 @@ export default function Timetable() {
         university: profile.university,
         starts_at: new Date(form.starts_at).toISOString(),
         ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
+        attendance_url: safeUrl(form.attendance_url),
         class_url: safeUrl(form.class_url),
         drive_url: safeUrl(form.drive_url),
         materials_url: safeUrl(form.materials_url),
@@ -241,6 +244,7 @@ export default function Timetable() {
                   </div>
                   {item.attendance_required && item.attendance_notes && <p className="mt-3 rounded-md border border-primary/20 bg-primary/5 p-3 text-xs leading-5"><strong>Attendance:</strong> {item.attendance_notes}</p>}
                   <div className="mt-4 flex flex-wrap gap-2">
+                    {item.attendance_url && <a className="btn-secondary text-xs" href={item.attendance_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Attendance form</a>}
                     {item.class_url && <a className="btn-secondary text-xs" href={item.class_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Join class</a>}
                     {item.drive_url && <a className="btn-secondary text-xs" href={item.drive_url} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Open Drive</a>}
                     {item.materials_url && <a className="btn-secondary text-xs" href={item.materials_url} target="_blank" rel="noreferrer"><FileText size={13}/> Materials</a>}
@@ -277,6 +281,7 @@ export default function Timetable() {
               <label className="flex items-start gap-3 rounded-md border border-outline-variant p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={form.attendance_required} onChange={e=>setField('attendance_required',e.target.checked)}/><span><strong>Attendance is required</strong><span className="mt-0.5 block text-xs text-on-surface-variant">Show a clear attendance warning on the student timetable.</span></span></label>
               <label className="block text-xs font-semibold">Attendance instructions<textarea className="input mt-1 min-h-20" maxLength={1000} value={form.attendance_notes||''} onChange={e=>setField('attendance_notes',e.target.value)} placeholder="Bring your student ID; sign the attendance sheet at the door…"/></label>
               <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-semibold">Attendance form link<input className="input mt-1" type="url" value={form.attendance_url||''} onChange={e=>setField('attendance_url',e.target.value)} placeholder="https://forms.google.com/…"/></label>
                 <label className="text-xs font-semibold">Online class link<input className="input mt-1" type="url" value={form.class_url||''} onChange={e=>setField('class_url',e.target.value)} placeholder="https://meet.google.com/…"/></label>
                 <label className="text-xs font-semibold">Google Drive link<input className="input mt-1" type="url" value={form.drive_url||''} onChange={e=>setField('drive_url',e.target.value)} placeholder="https://drive.google.com/…"/></label>
                 <label className="text-xs font-semibold sm:col-span-2">Other materials link<input className="input mt-1" type="url" value={form.materials_url||''} onChange={e=>setField('materials_url',e.target.value)} placeholder="Slides, reading list, class resources…"/></label>

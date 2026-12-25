@@ -117,7 +117,7 @@ create or replace function public.save_academic_class_session(
 returns public.academic_class_sessions
 language plpgsql
 security invoker
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_session public.academic_class_sessions;
@@ -235,7 +235,7 @@ create or replace function app_private.notify_academic_class_session_change()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_title text;

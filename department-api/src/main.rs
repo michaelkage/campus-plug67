@@ -55,19 +55,6 @@ async fn bearer(headers: &HeaderMap, secret: &str, db: &PgPool) -> Result<Claims
     claims.role = account.get("role");
     claims.must_change_password = account.get("must_change_password");
     Ok(claims)
-    #[test]
-    fn administrator_role_cannot_be_assigned_through_student_role_management() {
-        assert!(!is_assignable_department_role("department_admin"));
-        assert!(is_assignable_department_role("course_rep"));
-    }
-
-    #[test]
-    fn class_officers_can_export_only_sessions_they_created() {
-        assert!(can_export_session_register("course_rep", "student-a", "student-a"));
-        assert!(!can_export_session_register("course_rep", "student-a", "student-b"));
-        assert!(!can_export_session_register("department_admin", "student-a", "student-a"));
-    }
-
 }
 fn hash_password(password: &str) -> Result<String, String> {
     let salt=SaltString::generate(&mut OsRng);
@@ -282,7 +269,7 @@ async fn attendance_export(State(s):State<AppState>,headers:HeaderMap,Path(id):P
  let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
  let session=sqlx::query("SELECT title,course_code,starts_at,ends_at,created_by FROM cp_attendance_sessions WHERE id=$1 AND department=(SELECT department FROM cp_students WHERE id=$2)").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
  let session=match session{Ok(Some(v))=>v,Ok(None)=>return response_error(StatusCode::NOT_FOUND,"Session not found").into_response(),Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to export attendance").into_response()};
- if c.role!="department_admin" && session.get::<Uuid,_>("created_by").to_string()!=c.sub { return response_error(StatusCode::FORBIDDEN,"You can export attendance only for sessions you created").into_response(); }
+ if c.role!="department_admin" && !can_export_session_register(&c.role,&session.get::<Uuid,_>("created_by").to_string(),&c.sub) { return response_error(StatusCode::FORBIDDEN,"You can export attendance only for sessions you created").into_response(); }
  if c.role=="department_admin" {
   let counts=match sqlx::query("SELECT COALESCE(r.status,'absent') AS status,count(*)::bigint AS total FROM cp_students st JOIN cp_attendance_sessions sess ON sess.department=st.department LEFT JOIN cp_attendance_records r ON r.student_id=st.id AND r.session_id=sess.id WHERE sess.id=$1 GROUP BY COALESCE(r.status,'absent') ORDER BY status").bind(id).fetch_all(&s.db).await{Ok(v)=>v,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to export attendance summary").into_response()};
   let mut out=format!("CAMPUS PLUG ATTENDANCE SUMMARY\\n{} ({})\\n{} - {}\\n\\nSTATUS | TOTAL\\n",session.get::<String,_>("title"),session.get::<String,_>("course_code"),session.get::<chrono::DateTime<Utc>,_>("starts_at"),session.get::<chrono::DateTime<Utc>,_>("ends_at"));
@@ -352,5 +339,18 @@ mod authentication_security_tests {
     #[test]
     fn legacy_tokens_without_a_version_are_rejected() {
         assert!(!auth_version_is_current(0, 1));
+    }
+
+    #[test]
+    fn administrator_role_cannot_be_assigned_through_student_role_management() {
+        assert!(!is_assignable_department_role("department_admin"));
+        assert!(is_assignable_department_role("course_rep"));
+    }
+
+    #[test]
+    fn class_officers_can_export_only_sessions_they_created() {
+        assert!(can_export_session_register("course_rep", "student-a", "student-a"));
+        assert!(!can_export_session_register("course_rep", "student-a", "student-b"));
+        assert!(!can_export_session_register("department_admin", "student-a", "student-a"));
     }
 }

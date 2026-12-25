@@ -2,10 +2,10 @@ name: Department API
 on:
   push:
     branches: [main]
-    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql', 'supabase/migrations/20261223133000_department_request_portal.sql', 'supabase/migrations/20261225140000_department_auth_hardening.sql']
+    paths: ['department-api/**', 'Cargo.toml', 'rust-toolchain.toml', 'supabase/migrations/20261223120000_department_platform.sql', 'supabase/migrations/20261223133000_department_request_portal.sql', 'supabase/migrations/20261225140000_department_auth_hardening.sql']
   pull_request:
     branches: [main]
-    paths: ['department-api/**', 'supabase/migrations/20261223120000_department_platform.sql', 'supabase/migrations/20261223133000_department_request_portal.sql', 'supabase/migrations/20261225140000_department_auth_hardening.sql']
+    paths: ['department-api/**', 'Cargo.toml', 'rust-toolchain.toml', 'supabase/migrations/20261223120000_department_platform.sql', 'supabase/migrations/20261223133000_department_request_portal.sql', 'supabase/migrations/20261225140000_department_auth_hardening.sql']
 jobs:
   rust:
     runs-on: ubuntu-latest

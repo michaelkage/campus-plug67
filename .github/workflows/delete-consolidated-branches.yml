@@ -1,7 +1,8 @@
 name: Delete consolidated branches
 
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches: [main]
 
 permissions:
@@ -10,7 +11,7 @@ permissions:
 
 jobs:
   delete-consolidated-branches:
-    if: github.event.deleted == false
+    if: github.event.pull_request.number == 149 && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Delete non-main branches after the consolidation PR lands
@@ -19,15 +20,9 @@ jobs:
           script: |
             const owner = context.repo.owner
             const repo = context.repo.repo
-            const consolidationPr = await github.rest.pulls.get({
-              owner,
-              repo,
-              pull_number: 149,
-            })
-
-            if (!consolidationPr.data.merged_at ||
-                consolidationPr.data.merge_commit_sha !== context.payload.after) {
-              core.info('This push is not the merge commit for consolidation PR #149. No branches will be deleted.')
+            if (context.payload.pull_request.number !== 149 ||
+                context.payload.pull_request.merged !== true) {
+              core.info('This is not the merged consolidation PR #149. No branches will be deleted.')
               return
             }
 

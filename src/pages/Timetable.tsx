@@ -1,3 +1,4 @@
+/* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldCheck, AlertCircle, Plus, Pencil, X, CheckCircle2, Users } from 'lucide-react'

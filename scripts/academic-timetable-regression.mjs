@@ -9,11 +9,16 @@ const nav = read('../src/components/layout/BottomNav.jsx')
 const topNav = read('../src/components/layout/TopNav.jsx')
 const workflow = read('../.github/workflows/academic-timetable-publish.yml')
 const readme = read('../README.md')
+const rlsTest = read('../supabase/tests/academic_timetable_rls.test.sql')
 
 for (const value of [
   'academic_class_sessions',
   'academic_class_update_evidence',
   'enable row level security',
+  'revoke all on table public.academic_class_sessions from public, anon, authenticated',
+  'revoke all on table public.academic_class_update_evidence from public, anon, authenticated',
+  'grant select, insert, update on public.academic_class_sessions to authenticated',
+  'grant select, insert on public.academic_class_update_evidence to authenticated',
   'Students read university timetable',
   'Admins read academic update evidence',
   'Platform admin access required',
@@ -60,4 +65,6 @@ for (const value of [
 
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY:\s*['"]?eyJ/.test(workflow), 'Service-role credentials must never be hardcoded in workflow source')
 assert.ok(readme.includes('Class timetable'), 'README must document the timetable feature')
+assert.ok(rlsTest.includes('select plan(13);'), 'Timetable RLS regression must run with a complete pgTAP assertion plan')
+assert.ok(rlsTest.includes('service_role'), 'Timetable RLS regression must exercise the protected workflow publisher')
 console.log('Academic timetable ingestion regression checks passed.')

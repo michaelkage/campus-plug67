@@ -61,6 +61,8 @@ create index if not exists academic_class_update_evidence_session_idx
 alter table public.academic_class_sessions enable row level security;
 alter table public.academic_class_update_evidence enable row level security;
 
+revoke all on table public.academic_class_sessions from public, anon, authenticated;
+revoke all on table public.academic_class_update_evidence from public, anon, authenticated;
 grant select, insert, update on public.academic_class_sessions to authenticated;
 grant select, insert on public.academic_class_update_evidence to authenticated;
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldCheck, AlertCircle, Plus, Pencil, X, CheckCircle2, Users } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -48,8 +48,8 @@ const displayDate = (value: string) => new Date(value).toLocaleString('en-NG', {
   weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
   hour: 'numeric', minute: '2-digit',
 })
-const safeUrl = (value: string) => {
-  if (!value.trim()) return null
+const safeUrl = (value: string | null | undefined) => {
+  if (!value?.trim()) return null
   try {
     const url = new URL(value.trim())
     return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null
@@ -97,7 +97,7 @@ export default function Timetable() {
   }, [sessions, query])
 
   const openNew = () => {
-    setForm({ ...emptyForm, department: profile?.department || '', programme: profile?.programme || '' })
+    setForm({ ...emptyForm, department: profile?.department || '', programme: profile?.course || '' })
     setSourceMessage('')
     setSourceGroup('')
     setShowEditor(true)
@@ -129,7 +129,7 @@ export default function Timetable() {
   const setField = <K extends keyof SessionForm>(key: K, value: SessionForm[K]) =>
     setForm(current => ({ ...current, [key]: value }))
 
-  const save = async (event: React.FormEvent<HTMLFormElement>) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!profile?.university) return toast.error('Your profile needs a university before publishing class updates.')
     if (!form.course_code.trim() || !form.title.trim() || !form.starts_at) {

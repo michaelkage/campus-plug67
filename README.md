@@ -21,6 +21,8 @@
 | **Payments** | Auto-release cron | 48h countdown → `pg_cron` & Edge Function |
 | **Social** | Study Pools | Atomic `UPDATE ... WHERE current_count < max_capacity` |
 | **Social** | Gig marketplace | `gigs` table + real-time pulsing dots |
+| **Academic** | Class timetable | University-scoped class sessions with confirmed/provisional status, venue, attendance requirements, online class links, Google Drive and materials links |
+| **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
 | **Academic** | Class Alert Hub | `class_alerts` & Note Marketplace integration |
 | **Career** | PlugScore | Dynamic 500–1000, DB triggers: +50 sale, +10 EXIF, -100 dispute |
 | **Career** | Verified Resume PDF | `jsPDF` with live QR code → `/verify/:id` public route |

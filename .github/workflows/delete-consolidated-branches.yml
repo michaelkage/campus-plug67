@@ -1,0 +1,102 @@
+name: Delete consolidated branches
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  delete-consolidated-branches:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete non-main branches after the consolidation PR lands
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner
+            const repo = context.repo.repo
+            const consolidationPr = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: 149,
+            })
+
+            if (!consolidationPr.data.merged_at ||
+                consolidationPr.data.merge_commit_sha !== context.payload.after) {
+              core.info('This push is not the merge commit for consolidation PR #149. No branches will be deleted.')
+              return
+            }
+
+            const openPullRequests = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+            })
+
+            if (openPullRequests.length > 0) {
+              core.setFailed(
+                'Refusing branch cleanup because open pull requests remain: ' +
+                openPullRequests.map(pr => '#' + pr.number + ' ' + pr.head.ref).join(', ')
+              )
+              return
+            }
+
+            const branches = await github.paginate(github.rest.repos.listBranches, {
+              owner,
+              repo,
+              per_page: 100,
+            })
+
+            const protectedBranches = branches.filter(branch =>
+              branch.name !== 'main' && branch.protected
+            )
+
+            if (protectedBranches.length > 0) {
+              core.setFailed(
+                'Refusing cleanup because non-main protected branches remain: ' +
+                protectedBranches.map(branch => branch.name).join(', ')
+              )
+              return
+            }
+
+            const candidates = branches.filter(branch => branch.name !== 'main')
+            core.info('Verified consolidation PR #149 is merged and no open PRs remain.')
+            core.info('Deleting ' + candidates.length + ' non-main branches.')
+
+            for (const branch of candidates) {
+              try {
+                await github.rest.git.deleteRef({
+                  owner,
+                  repo,
+                  ref: 'heads/' + branch.name,
+                })
+                core.info('Deleted ' + branch.name)
+              } catch (error) {
+                if (error.status === 404) {
+                  core.info('Already absent: ' + branch.name)
+                  continue
+                }
+                throw error
+              }
+            }
+
+            const remaining = await github.paginate(github.rest.repos.listBranches, {
+              owner,
+              repo,
+              per_page: 100,
+            })
+            const unexpected = remaining.filter(branch => branch.name !== 'main')
+            if (unexpected.length > 0) {
+              core.setFailed(
+                'Branch cleanup incomplete. Remaining non-main branches: ' +
+                unexpected.map(branch => branch.name).join(', ')
+              )
+              return
+            }
+
+            core.notice('Branch consolidation complete. main is the sole remaining branch.')

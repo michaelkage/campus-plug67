@@ -22,6 +22,7 @@ const moreLinks = [
   { to: '/gigs', icon: Briefcase, label: 'Skills & Gigs', note: 'Find campus talent' },
   { to: '/lost-found', icon: Search, label: 'Lost & Found', note: 'Reunite with your stuff' },
   { to: '/department', icon: GraduationCap, label: 'Department', note: 'Your class workspace' },
+  { to: '/timetable', icon: CalendarDays, label: 'Timetable', note: 'Class times, attendance and links' },
   { to: '/news', icon: Newspaper, label: 'Campus News', note: 'What is happening' },
   { to: '/safe-swap', icon: ShieldCheck, label: 'Safe Swap', note: 'Safer exchanges' },
   { to: '/profile', icon: UserRound, label: 'My Profile', note: 'Your campus identity' },

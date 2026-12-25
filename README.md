@@ -21,6 +21,8 @@
 | **Payments** | Auto-release cron | 48h countdown → `pg_cron` & Edge Function |
 | **Social** | Study Pools | Atomic `UPDATE ... WHERE current_count < max_capacity` |
 | **Social** | Gig marketplace | `gigs` table + real-time pulsing dots |
+| **Academic** | Class timetable | University-scoped class sessions with confirmed/provisional status, venue, attendance requirements, online class links, Google Drive and materials links |
+| **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
 | **Academic** | Class Alert Hub | `class_alerts` & Note Marketplace integration |
 | **Career** | PlugScore | Dynamic 500–1000, DB triggers: +50 sale, +10 EXIF, -100 dispute |
 | **Career** | Verified Resume PDF | `jsPDF` with live QR code → `/verify/:id` public route |
@@ -51,7 +53,7 @@ campus-plug/
 │   │   ├── ui/                          # DemandEngine, NotificationBanner, etc.
 │   │   ├── escrow/                      # PlugHubTerminal
 │   │   └── academic/                    # ClassDetailAlertHub
-│   └── pages/                           # Home, Marketplace, StudyPools, WarRoom
+│   └── pages/                           # Home, Marketplace, Timetable, StudyPools, WarRoom
 ├── supabase/
 │   ├── migrations/                      # Versioned database hardening and schema
 │   └── functions/                       # Edge Functions and server-authoritative jobs
@@ -156,6 +158,40 @@ By deploying, interacting with, or registering on Campus Plug, users and adminis
 *These terms are subject to change. Ensure you consult with a legal professional before launching commercially.*
 
 ---
+
+## Academic timetable updates
+
+The authenticated app exposes `/timetable` (also available from the mobile **More** menu). Students see class sessions for their university, including course code, time, venue, lecturer, attendance requirements, online class links, Google Drive folders and materials links. Every entry is marked **confirmed** or **provisional** so an unverified group-chat message is not presented as fact.
+
+Platform admins can add or edit entries in the timetable editor. Paste the original announcement and optionally identify its group; the raw message is stored in the admin-only `academic_class_update_evidence` table and is never returned by the student timetable query. Publishing or materially changing a session sends a class notification to other students at that university.
+
+### Publish a batch from GitHub Actions
+
+The `.github/workflows/academic-timetable-publish.yml` workflow supports `workflow_dispatch` for up to 30 class sessions in one JSON payload. Configure these repository Actions secrets before using it:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side key only; never add it to frontend environment variables or commit it)
+
+Open **GitHub → Actions → Publish academic timetable updates → Run workflow**. Supply one JSON object or an array. Required fields are `university`, `course_code`, `title`, and `starts_at` (ISO 8601 with timezone). Optional fields include `ends_at`, `department`, `programme`, `level`, `lecturer`, `venue`, `attendance_required`, `attendance_notes`, `attendance_url`, `class_url`, `drive_url`, `materials_url`, `status`, `verification_status`, and `id` (to update an existing session).
+
+Example:
+
+```json
+{
+  "university": "University Of Lagos",
+  "course_code": "CSC 301",
+  "title": "Data Structures",
+  "starts_at": "2027-01-12T10:00:00+01:00",
+  "ends_at": "2027-01-12T12:00:00+01:00",
+  "venue": "LT1, Faculty of Science",
+  "attendance_required": true,
+  "attendance_notes": "Bring your student ID and sign the attendance sheet.",
+  "drive_url": "https://drive.google.com/drive/folders/REPLACE_WITH_CLASS_FOLDER",
+  "verification_status": "confirmed"
+}
+```
+
+The workflow validates the payload and calls the restricted `save_academic_class_session` database function. Its service-role credential is read only from GitHub Actions secrets. The workflow never prints the raw group-chat message. Do not mark an announcement confirmed unless the source clearly confirms it.
 
 ## Security Policy
 

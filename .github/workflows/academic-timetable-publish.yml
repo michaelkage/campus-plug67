@@ -1,0 +1,101 @@
+name: Publish academic timetable updates
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: JSON object or array of class sessions (university, course_code, title, starts_at required)
+        required: true
+        type: string
+      source_message:
+        description: Original group-chat announcement (stored privately for admin audit)
+        required: false
+        type: string
+      source_group:
+        description: Name of the class group or source
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: academic-timetable-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Validate and publish class updates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate payload and publish through the restricted Supabase RPC
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CLASS_PAYLOAD: ${{ inputs.payload }}
+          SOURCE_MESSAGE: ${{ inputs.source_message }}
+          SOURCE_GROUP: ${{ inputs.source_group }}
+        run: |
+          node --input-type=module <<'NODE'
+          const fail = message => { console.error(message); process.exit(1) }
+          let baseUrl = process.env.SUPABASE_URL || ''
+          while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1)
+          const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+          if (!baseUrl || !key) fail('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY repository secret.')
+
+          let decoded
+          try { decoded = JSON.parse(process.env.CLASS_PAYLOAD || '') }
+          catch { fail('Payload must be valid JSON.') }
+          const items = Array.isArray(decoded) ? decoded : [decoded]
+          if (!items.length || items.length > 30) fail('Provide between 1 and 30 class sessions.')
+
+          const required = ['university', 'course_code', 'title', 'starts_at']
+          const allowedStatuses = new Set(['scheduled', 'cancelled', 'completed'])
+          const allowedVerification = new Set(['provisional', 'confirmed'])
+          for (const [index, item] of items.entries()) {
+            if (!item || typeof item !== 'object' || Array.isArray(item)) fail(`Item ${index + 1} must be a JSON object.`)
+            for (const key of required) if (typeof item[key] !== 'string' || !item[key].trim()) fail(`Item ${index + 1}: ${key} is required.`)
+            const start = Date.parse(item.starts_at)
+            if (!Number.isFinite(start)) fail(`Item ${index + 1}: starts_at must be a valid ISO date/time.`)
+            if (item.ends_at) {
+              const end = Date.parse(item.ends_at)
+              if (!Number.isFinite(end) || end <= start) fail(`Item ${index + 1}: ends_at must be after starts_at.`)
+            }
+            if (item.status && !allowedStatuses.has(item.status)) fail(`Item ${index + 1}: invalid status.`)
+            if (item.verification_status && !allowedVerification.has(item.verification_status)) fail(`Item ${index + 1}: invalid verification_status.`)
+            for (const field of ['attendance_url', 'class_url', 'drive_url', 'materials_url']) {
+              if (item[field]) {
+                let url
+                try { url = new URL(item[field]) } catch { fail(`Item ${index + 1}: ${field} is not a valid URL.`) }
+                if (!['http:', 'https:'].includes(url.protocol)) fail(`Item ${index + 1}: ${field} must use http or https.`)
+              }
+            }
+          }
+
+          const sourceMessage = process.env.SOURCE_MESSAGE || ''
+          if (sourceMessage.length > 12000) fail('Source message exceeds 12,000 characters.')
+          const endpoint = `${baseUrl}/rest/v1/rpc/save_academic_class_session`
+          for (const item of items) {
+            const response = await fetch(endpoint, {
+              method: 'POST',
+              headers: {
+                apikey: key,
+                Authorization: `Bearer ${key}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                p_payload: item,
+                p_source_message: sourceMessage || null,
+                p_source_group: process.env.SOURCE_GROUP || null,
+              }),
+            })
+            if (!response.ok) {
+              const detail = (await response.text()).slice(0, 500)
+              fail(`Supabase rejected ${item.course_code}: HTTP ${response.status}. ${detail}`)
+            }
+            const saved = await response.json()
+            console.log(`Published ${saved.course_code} — ${saved.starts_at} (record ${saved.id})`)
+          }
+          console.log(`Successfully published ${items.length} academic timetable update(s).`)
+          NODE

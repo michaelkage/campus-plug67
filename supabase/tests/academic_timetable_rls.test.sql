@@ -2,7 +2,7 @@
 -- Runs against the disposable local Supabase database during supabase test db.
 
 begin;
-select plan(13);
+select plan(17);
 
 insert into public.academic_class_sessions (
   id, university, course_code, title, starts_at, status, verification_status
@@ -39,6 +39,10 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c2000000-0000-4000-8000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"c2000000-0000-4000-8000-000000000002","role":"authenticated","app_metadata":{}}', true);
+
+select is(auth.uid()::text, 'c2000000-0000-4000-8000-000000000002', 'Student JWT subject is available to RLS');
+select is(auth.jwt() ->> 'role', 'authenticated', 'Student JWT role is available to RLS');
+select is((select university from public.profiles where id = auth.uid()), 'Campus Test University', 'Student can resolve their own university profile');
 
 select is(
   (select count(*) from public.academic_class_sessions),
@@ -81,6 +85,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c1000000-0000-4000-8000-000000000001', true);
 select set_config('request.jwt.claims', '{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","app_metadata":{"role":"admin"}}', true);
+select is(auth.jwt() -> 'app_metadata' ->> 'role', 'admin', 'Admin app metadata role is available to RLS');
 
 select results_eq(
   $$select course_code from public.save_academic_class_session(

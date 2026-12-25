@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   delete-consolidated-branches:
-    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.number == 149 && github.event.pull_request.merged == true)
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     steps:
       - name: Delete non-main branches after the consolidation PR lands
@@ -21,11 +21,20 @@ jobs:
           script: |
             const owner = context.repo.owner
             const repo = context.repo.repo
-            if (context.eventName === 'pull_request' &&
-                (context.payload.pull_request.number !== 149 ||
-                 context.payload.pull_request.merged !== true)) {
-              core.info('This is not the merged consolidation PR #149. No branches will be deleted.')
-              return
+            if (context.eventName === 'pull_request') {
+              if (context.payload.pull_request.merged !== true) {
+                core.info('This pull request was not merged. No branches will be deleted.')
+                return
+              }
+              const consolidationPr = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: 149,
+              })
+              if (!consolidationPr.data.merged_at) {
+                core.info('Consolidation PR #149 has not merged yet. No branches will be deleted.')
+                return
+              }
             }
 
             if (context.eventName === 'workflow_dispatch') {

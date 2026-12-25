@@ -96,5 +96,5 @@ The default surname credential is a bootstrap password only. Students are blocke
 from departmental API features until they set a new 12-character minimum password.
 The API uses a short-lived one-time attendance challenge but cannot prove that a
 human is physically present; supervisors must use operational controls as well.
-\n\nThe API tables remain inaccessible to Supabase `anon` and `authenticated` roles; only the trusted backend role receives the departmental table policies.\n
+\n\nThe API tables remain inaccessible to Supabase `anon` and `authenticated` roles; only the trusted backend role receives the departmental table policies. Student administrators do not receive a directory or student profiles. Role assignment is performed by matric number and cannot grant another administrator role. Individual attendance registers are limited to the officer who created the session; department administrators receive aggregate counts.\n
 CI formats the Rust workspace, then runs cargo check, strict Clippy, and all Rust tests.

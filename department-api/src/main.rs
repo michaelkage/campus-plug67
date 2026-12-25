@@ -31,6 +31,8 @@ use uuid::Uuid;
 #[derive(Deserialize)] struct ImportStudent { matric_number: String, full_name: String, surname: String, email: Option<String>, programme: Option<String>, level: Option<String> }
 
 fn auth_version_is_current(claimed: i32, current: i32) -> bool { claimed > 0 && claimed == current }
+fn is_assignable_department_role(role: &str) -> bool { ["student","course_rep","assistant_course_rep","class_governor"].contains(&role) }
+fn can_export_session_register(role: &str, session_creator: &str, actor: &str) -> bool { role != "department_admin" && session_creator == actor }
 
 fn response_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) { (status, Json(json!({"error":message}))) }
 async fn bearer(headers: &HeaderMap, secret: &str, db: &PgPool) -> Result<Claims, (StatusCode, Json<Value>)> {
@@ -53,6 +55,19 @@ async fn bearer(headers: &HeaderMap, secret: &str, db: &PgPool) -> Result<Claims
     claims.role = account.get("role");
     claims.must_change_password = account.get("must_change_password");
     Ok(claims)
+    #[test]
+    fn administrator_role_cannot_be_assigned_through_student_role_management() {
+        assert!(!is_assignable_department_role("department_admin"));
+        assert!(is_assignable_department_role("course_rep"));
+    }
+
+    #[test]
+    fn class_officers_can_export_only_sessions_they_created() {
+        assert!(can_export_session_register("course_rep", "student-a", "student-a"));
+        assert!(!can_export_session_register("course_rep", "student-a", "student-b"));
+        assert!(!can_export_session_register("department_admin", "student-a", "student-a"));
+    }
+
 }
 fn hash_password(password: &str) -> Result<String, String> {
     let salt=SaltString::generate(&mut OsRng);
@@ -246,13 +261,13 @@ async fn review_report(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<
 async fn set_student_role(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>,Json(i):Json<RoleChange>)->impl IntoResponse{
  let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
  if !["student","course_rep","assistant_course_rep","class_governor"].contains(&i.role.as_str()){return response_error(StatusCode::BAD_REQUEST,"Invalid departmental role").into_response()}
- match sqlx::query("UPDATE cp_students target SET role=$1,auth_version=auth_version+1,updated_at=now() WHERE target.id=$2 AND target.department=(SELECT department FROM cp_students WHERE id=$3)").bind(i.role).bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),Ok(_)=>response_error(StatusCode::NOT_FOUND,"Student not found in your department").into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update role").into_response()}
+ match sqlx::query("UPDATE cp_students target SET role=$1,auth_version=auth_version+1,updated_at=now() WHERE target.id=$2 AND target.department=(SELECT department FROM cp_students WHERE id=$3) AND target.id<>$3 AND target.is_active=true").bind(i.role).bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).execute(&s.db).await{Ok(r) if r.rows_affected()==1=>Json(json!({"success":true})).into_response(),Ok(_)=>response_error(StatusCode::NOT_FOUND,"Student not found in your department").into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update role").into_response()}
 }
 async fn set_student_role_by_matric(State(s):State<AppState>,headers:HeaderMap,Json(i):Json<RoleChangeByMatric>)->impl IntoResponse{
  let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};
  if let Err(e)=require_role(&c,&["department_admin"]){return e.into_response()}
  let matric=i.matric_number.trim().to_uppercase();
- if matric.len()<5||matric.len()>32||!["student","course_rep","assistant_course_rep","class_governor"].contains(&i.role.as_str()){
+ if matric.len()<5||matric.len()>32||!is_assignable_department_role(&i.role){
   return response_error(StatusCode::BAD_REQUEST,"Provide a valid matric number and assignable departmental role").into_response()
  }
  let admin_id=match Uuid::parse_str(&c.sub){Ok(v)=>v,Err(_)=>return response_error(StatusCode::UNAUTHORIZED,"Invalid session").into_response()};
@@ -265,8 +280,9 @@ async fn set_student_role_by_matric(State(s):State<AppState>,headers:HeaderMap,J
 }
 async fn attendance_export(State(s):State<AppState>,headers:HeaderMap,Path(id):Path<Uuid>)->impl IntoResponse{
  let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};if let Err(e)=require_role(&c,&["department_admin","course_rep","assistant_course_rep","class_governor"]){return e.into_response()}
- let session=sqlx::query("SELECT title,course_code,starts_at,ends_at FROM cp_attendance_sessions WHERE id=$1 AND department=(SELECT department FROM cp_students WHERE id=$2)").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
+ let session=sqlx::query("SELECT title,course_code,starts_at,ends_at,created_by FROM cp_attendance_sessions WHERE id=$1 AND department=(SELECT department FROM cp_students WHERE id=$2)").bind(id).bind(Uuid::parse_str(&c.sub).unwrap()).fetch_optional(&s.db).await;
  let session=match session{Ok(Some(v))=>v,Ok(None)=>return response_error(StatusCode::NOT_FOUND,"Session not found").into_response(),Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to export attendance").into_response()};
+ if c.role!="department_admin" && session.get::<Uuid,_>("created_by").to_string()!=c.sub { return response_error(StatusCode::FORBIDDEN,"You can export attendance only for sessions you created").into_response(); }
  if c.role=="department_admin" {
   let counts=match sqlx::query("SELECT COALESCE(r.status,'absent') AS status,count(*)::bigint AS total FROM cp_students st JOIN cp_attendance_sessions sess ON sess.department=st.department LEFT JOIN cp_attendance_records r ON r.student_id=st.id AND r.session_id=sess.id WHERE sess.id=$1 GROUP BY COALESCE(r.status,'absent') ORDER BY status").bind(id).fetch_all(&s.db).await{Ok(v)=>v,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to export attendance summary").into_response()};
   let mut out=format!("CAMPUS PLUG ATTENDANCE SUMMARY\\n{} ({})\\n{} - {}\\n\\nSTATUS | TOTAL\\n",session.get::<String,_>("title"),session.get::<String,_>("course_code"),session.get::<chrono::DateTime<Utc>,_>("starts_at"),session.get::<chrono::DateTime<Utc>,_>("ends_at"));
@@ -321,7 +337,7 @@ async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path
 
 #[cfg(test)]
 mod authentication_security_tests {
-    use super::auth_version_is_current;
+    use super::{auth_version_is_current, can_export_session_register, is_assignable_department_role};
 
     #[test]
     fn current_authentication_version_is_accepted() {

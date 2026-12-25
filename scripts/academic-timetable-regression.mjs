@@ -30,6 +30,7 @@ for (const value of [
   'save_academic_class_session',
   'grant execute on function public.save_academic_class_session(jsonb, text, text) to authenticated, service_role',
   'attendance_required',
+  'attendance_url',
   'drive_url',
   'verification_status',
   'notify_academic_class_session_change',

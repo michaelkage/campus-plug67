@@ -238,7 +238,7 @@ declare
 begin
   if auth.uid() is not null and new.updated_by is distinct from auth.uid() then
     raise exception 'Academic timetable changes must be attributed to the authenticated admin' using errcode = '42501';
-  elsif auth.uid() is null and coalesce(auth.jwt() ->> 'role', '') <> 'service_role' then
+  elsif auth.uid() is null and coalesce(auth.jwt() ->> 'role', '') <> 'service_role' and session_user <> 'postgres' then
     raise exception 'Academic timetable notification requires an authorized publisher' using errcode = '42501';
   end if;
 

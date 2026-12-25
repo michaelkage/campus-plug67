@@ -39,7 +39,7 @@ export async function updateDepartmentPrivacy(show_email:boolean,show_level:bool
 
 export async function createDepartmentSession(input:{course_code:string;title:string;starts_at:string;ends_at:string;venue?:string}){return request<{id:string}>('/api/v1/attendance/sessions',{method:'POST',body:JSON.stringify(input)})}
 export async function createDepartmentPost(input:{kind:string;title:string;body:string;category?:string;source_url?:string}){return request<{id:string}>('/api/v1/feed',{method:'POST',body:JSON.stringify(input)})}
-export async function importDepartmentStudent(input:{matric_number:string;full_name:string;surname:string;email?:string;department:string;programme?:string;level?:string}){return request<{success:boolean}>('/api/v1/admin/students',{method:'POST',body:JSON.stringify(input)})}
+export async function importDepartmentStudent(input:{matric_number:string;full_name:string;surname:string;email?:string;programme?:string;level?:string}){return request<{success:boolean}>('/api/v1/admin/students',{method:'POST',body:JSON.stringify(input)})}
 export async function createDepartmentResource(input:{title:string;url:string;kind:string}){return request<{id:string}>('/api/v1/resources',{method:'POST',body:JSON.stringify(input)})}
 export async function departmentReports(){return request<{reports:{id:string;target_type:string;target_id:string;reason:string;details:string|null;status:string;created_at:string}[]}>('/api/v1/reports')}
 export async function reviewDepartmentReport(id:string,status:string){return request<{success:boolean}>(`/api/v1/reports/${id}/review`,{method:'PATCH',body:JSON.stringify({status})})}

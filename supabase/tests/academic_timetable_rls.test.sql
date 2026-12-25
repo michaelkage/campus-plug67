@@ -7,7 +7,7 @@ select plan(13);
 insert into public.academic_class_sessions (
   id, university, course_code, title, starts_at, status, verification_status
 ) values
-  ('c4000000-0000-4000-8000-000000000004', 'Campus Test University', 'CSC 200', 'Algorithms', '2027-01-12 09:00:00+01', 'scheduled', 'confirmed'),
+  ('c4000000-0000-4000-8000-000000000004', 'Campus test University', 'CSC 200', 'Algorithms', '2027-01-12 09:00:00+01', 'scheduled', 'confirmed'),
   ('c5000000-0000-4000-8000-000000000005', 'Other Test University', 'MTH 201', 'Calculus', '2027-01-12 11:00:00+01', 'scheduled', 'provisional');
 
 insert into auth.users (

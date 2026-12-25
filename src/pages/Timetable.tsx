@@ -95,7 +95,6 @@ export default function Timetable() {
         event: '*',
         schema: 'public',
         table: 'academic_class_sessions',
-        filter: `university=eq.${profile.university}`,
       }, () => {
         void qc.invalidateQueries({ queryKey: ['academic-class-sessions', profile.university] })
       })

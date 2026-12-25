@@ -6,6 +6,7 @@ const migration = read('../supabase/migrations/20261225130000_academic_timetable
 const page = read('../src/pages/Timetable.tsx')
 const app = read('../src/App.tsx')
 const nav = read('../src/components/layout/BottomNav.jsx')
+const topNav = read('../src/components/layout/TopNav.jsx')
 const workflow = read('../.github/workflows/academic-timetable-publish.yml')
 const readme = read('../README.md')
 
@@ -40,6 +41,7 @@ for (const value of [
 
 assert.ok(app.includes("path=\"timetable\" element={<Timetable/>}"), 'Timetable must be mounted under the authenticated application layout')
 assert.ok(nav.includes("to: '/timetable'"), 'Timetable must be reachable from mobile navigation')
+assert.ok(topNav.includes("'/timetable','Timetable',CalendarDays"), 'Timetable must be reachable from desktop navigation')
 
 for (const value of [
   'workflow_dispatch:',

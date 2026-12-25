@@ -13,7 +13,7 @@ for (const value of [
   'academic_class_sessions',
   'academic_class_update_evidence',
   'enable row level security',
-  'Students read published university timetable',
+  'Students read university timetable',
   'Admins read academic update evidence',
   'Platform admin access required',
   'security definer',

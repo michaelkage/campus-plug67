@@ -109,17 +109,17 @@ select is(
   1::bigint,
   'The original announcement is retained in private evidence'
 );
-select is(
-  (select count(*) from public.notifications where user_id = 'c2000000-0000-4000-8000-000000000002' and type = 'class_alert'),
-  1::bigint,
-  'Publishing a class update notifies students at that university'
-);
 
 -- A different student still cannot inspect the original group-chat message.
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c2000000-0000-4000-8000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"c2000000-0000-4000-8000-000000000002","role":"authenticated","app_metadata":{}}', true);
+select is(
+  (select count(*) from public.notifications where user_id = 'c2000000-0000-4000-8000-000000000002' and type = 'class_alert'),
+  1::bigint,
+  'Publishing a class update notifies students at that university'
+);
 select is_empty(
   $$select * from public.academic_class_update_evidence$$,
   'Students cannot read source evidence even after a class is published'

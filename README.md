@@ -178,7 +178,7 @@ Example:
 
 ```json
 {
-  "university": "University of Lagos",
+  "university": "University Of Lagos",
   "course_code": "CSC 301",
   "title": "Data Structures",
   "starts_at": "2027-01-12T10:00:00+01:00",

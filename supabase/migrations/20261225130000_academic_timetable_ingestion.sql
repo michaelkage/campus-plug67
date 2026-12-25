@@ -60,8 +60,8 @@ alter table public.academic_class_update_evidence enable row level security;
 grant select on public.academic_class_sessions to authenticated;
 grant select on public.academic_class_update_evidence to authenticated;
 
-drop policy if exists "Students read published university timetable" on public.academic_class_sessions;
-create policy "Students read published university timetable"
+drop policy if exists "Students read university timetable" on public.academic_class_sessions;
+create policy "Students read university timetable"
   on public.academic_class_sessions for select to authenticated
   using (
     university = (

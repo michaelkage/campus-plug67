@@ -19,6 +19,11 @@ insert into auth.users (
   ('c3000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'academic-student-b@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
 
+-- The auth.users trigger creates the base profiles; use the trusted fixture role
+-- to set university fields without weakening the production profile guard.
+select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
 insert into public.profiles (id, email, full_name, university)
 values
   ('c1000000-0000-4000-8000-000000000001', 'academic-admin@campusplug.test', 'Academic Admin', 'Campus Test University'),

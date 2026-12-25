@@ -84,7 +84,7 @@ select set_config('request.jwt.claims', '{"sub":"c1000000-0000-4000-8000-0000000
 
 select results_eq(
   $$select course_code from public.save_academic_class_session(
-    '{"university":"Campus Test University","course_code":"CSC 301","title":"Data Structures","starts_at":"2027-01-12T10:00:00+01:00","ends_at":"2027-01-12T12:00:00+01:00","attendance_required":true,"attendance_notes":"Bring student ID and sign the attendance sheet.","drive_url":"https://drive.google.com/drive/folders/test","verification_status":"confirmed"}'::jsonb,
+    '{"university":"Campus Test University","course_code":"CSC 301","title":"Data Structures","starts_at":"2027-01-12T10:00:00+01:00","ends_at":"2027-01-12T12:00:00+01:00","attendance_required":true,"attendance_notes":"Bring student ID and sign the attendance sheet.","attendance_url":"https://forms.google.com/test","drive_url":"https://drive.google.com/drive/folders/test","verification_status":"confirmed"}'::jsonb,
     'CSC 301 lecture: attendance is mandatory.',
     'CSC 300L class GC'
   )$$,

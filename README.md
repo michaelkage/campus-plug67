@@ -172,7 +172,7 @@ The `.github/workflows/academic-timetable-publish.yml` workflow supports `workfl
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY` (server-side key only; never add it to frontend environment variables or commit it)
 
-Open **GitHub → Actions → Publish academic timetable updates → Run workflow**. Supply one JSON object or an array. Required fields are `university`, `course_code`, `title`, and `starts_at` (ISO 8601 with timezone). Optional fields include `ends_at`, `department`, `programme`, `level`, `lecturer`, `venue`, `attendance_required`, `attendance_notes`, `class_url`, `drive_url`, `materials_url`, `status`, `verification_status`, and `id` (to update an existing session).
+Open **GitHub → Actions → Publish academic timetable updates → Run workflow**. Supply one JSON object or an array. Required fields are `university`, `course_code`, `title`, and `starts_at` (ISO 8601 with timezone). Optional fields include `ends_at`, `department`, `programme`, `level`, `lecturer`, `venue`, `attendance_required`, `attendance_notes`, `attendance_url`, `class_url`, `drive_url`, `materials_url`, `status`, `verification_status`, and `id` (to update an existing session).
 
 Example:
 

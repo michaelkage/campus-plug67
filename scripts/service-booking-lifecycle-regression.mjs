@@ -71,6 +71,11 @@ for (const value of [
 ]) includes(actions, value, `Service booking UI missing invariant: ${value}`)
 
 includes(actions, ".eq('status', 'accepted')", 'Accepted quotes must be fetched independently of the recent quote history limit')
+includes(actions, "confirmed: 'Confirmed'", 'Legacy confirmed booking status must not assume quote acceptance')
+includes(actions, "const effectiveStatusLabel = booking.status === 'confirmed'", 'Accessible booking status must reflect whether a final quote was accepted')
+includes(actions, 'Awaiting final quote', 'Legacy confirmed bookings without an accepted quote must be announced accurately')
+includes(actions, 'This booking was confirmed before in-app quotes were introduced.', 'Legacy confirmed bookings must explain why a final quote is still required')
+includes(actions, '{effectiveStatusLabel}', 'Screen-reader status must use the effective legacy-aware label')
 includes(actions, '.maybeSingle()', 'Accepted quote lookup must return the authoritative accepted quote')
 includes(databaseTypes, 'service_booking_quotes:', 'Database types must include service booking quotes')
 includes(databaseTypes, "'quoted' | 'confirmed' | 'in_progress' | 'delivered' | 'disputed' | 'completed'", 'Database types must include the full service booking state machine')

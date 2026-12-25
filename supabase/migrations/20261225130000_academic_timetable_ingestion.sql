@@ -19,6 +19,7 @@ create table if not exists public.academic_class_sessions (
   venue text,
   attendance_required boolean not null default false,
   attendance_notes text,
+  attendance_url text,
   class_url text,
   drive_url text,
   materials_url text,
@@ -32,6 +33,8 @@ create table if not exists public.academic_class_sessions (
   updated_at timestamptz not null default now(),
   constraint academic_class_sessions_valid_window
     check (ends_at is null or ends_at > starts_at),
+  constraint academic_class_sessions_attendance_url
+    check (attendance_url is null or attendance_url ~* '^https?://'),
   constraint academic_class_sessions_class_url
     check (class_url is null or class_url ~* '^https?://'),
   constraint academic_class_sessions_drive_url
@@ -158,7 +161,7 @@ begin
   if v_id is null then
     insert into public.academic_class_sessions (
       university, department, programme, level, course_code, title, lecturer,
-      starts_at, ends_at, venue, attendance_required, attendance_notes,
+      starts_at, ends_at, venue, attendance_required, attendance_notes, attendance_url,
       class_url, drive_url, materials_url, status, verification_status,
       created_by, updated_by
     ) values (
@@ -174,6 +177,7 @@ begin
       nullif(btrim(p_payload ->> 'venue'), ''),
       coalesce((p_payload ->> 'attendance_required')::boolean, false),
       nullif(btrim(p_payload ->> 'attendance_notes'), ''),
+      nullif(btrim(p_payload ->> 'attendance_url'), ''),
       nullif(btrim(p_payload ->> 'class_url'), ''),
       nullif(btrim(p_payload ->> 'drive_url'), ''),
       nullif(btrim(p_payload ->> 'materials_url'), ''),
@@ -196,6 +200,7 @@ begin
         venue = nullif(btrim(p_payload ->> 'venue'), ''),
         attendance_required = coalesce((p_payload ->> 'attendance_required')::boolean, false),
         attendance_notes = nullif(btrim(p_payload ->> 'attendance_notes'), ''),
+        attendance_url = nullif(btrim(p_payload ->> 'attendance_url'), ''),
         class_url = nullif(btrim(p_payload ->> 'class_url'), ''),
         drive_url = nullif(btrim(p_payload ->> 'drive_url'), ''),
         materials_url = nullif(btrim(p_payload ->> 'materials_url'), ''),
@@ -258,6 +263,7 @@ begin
      old.programme is not distinct from new.programme and
      old.level is not distinct from new.level and
      old.attendance_notes is not distinct from new.attendance_notes and
+     old.attendance_url is not distinct from new.attendance_url and
      old.materials_url is not distinct from new.materials_url then
     return new;
   end if;
@@ -288,6 +294,7 @@ begin
       'status', new.status,
       'verification_status', new.verification_status,
       'attendance_required', new.attendance_required,
+      'attendance_url', new.attendance_url,
       'drive_url', new.drive_url,
       'class_url', new.class_url
     )
@@ -302,7 +309,7 @@ $$;
 drop trigger if exists academic_class_session_notify on public.academic_class_sessions;
 create trigger academic_class_session_notify
   after insert or update of starts_at, ends_at, venue, attendance_required,
-    attendance_notes, drive_url, class_url, materials_url, status,
+    attendance_notes, attendance_url, drive_url, class_url, materials_url, status,
     verification_status, title, course_code, lecturer, department, programme, level
   on public.academic_class_sessions
   for each row execute function app_private.notify_academic_class_session_change();

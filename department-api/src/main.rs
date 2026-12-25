@@ -27,7 +27,9 @@ use uuid::Uuid;
 #[derive(Deserialize)] struct ReviewRequest { status:String, response:Option<String> }
 #[derive(Deserialize)] struct BulkImportStudent { matric_number:String, full_name:String, surname:String, email:Option<String>, programme:Option<String>, level:Option<String> }
 
-#[derive(Deserialize)] struct ImportStudent { matric_number: String, full_name: String, surname: String, email: Option<String>, department: String, programme: Option<String>, level: Option<String> }
+#[derive(Deserialize)] struct ImportStudent { matric_number: String, full_name: String, surname: String, email: Option<String>, programme: Option<String>, level: Option<String> }
+
+fn auth_version_is_current(claimed: i32, current: i32) -> bool { claimed > 0 && claimed == current }
 
 fn response_error(status: StatusCode, message: &str) -> (StatusCode, Json<Value>) { (status, Json(json!({"error":message}))) }
 async fn bearer(headers: &HeaderMap, secret: &str, db: &PgPool) -> Result<Claims, (StatusCode, Json<Value>)> {
@@ -43,7 +45,7 @@ async fn bearer(headers: &HeaderMap, secret: &str, db: &PgPool) -> Result<Claims
         .map_err(|_| response_error(StatusCode::SERVICE_UNAVAILABLE,"Authentication service temporarily unavailable"))?
         .ok_or_else(|| response_error(StatusCode::UNAUTHORIZED,"Account unavailable"))?;
     let current_version: i32 = account.get("auth_version");
-    if current_version != claims.auth_version {
+    if !auth_version_is_current(claims.auth_version, current_version) {
         return Err(response_error(StatusCode::UNAUTHORIZED,"Session revoked; sign in again"));
     }
     claims.matric = account.get("matric_number");
@@ -299,4 +301,24 @@ async fn cancel_session(State(s):State<AppState>,headers:HeaderMap,Path(id):Path
     let app=Router::new().route("/healthz",get(health)).route("/readyz",get(ready)).route("/api/v1/auth/login",post(login)).route("/api/v1/auth/me",get(me)).route("/api/v1/auth/password",patch(change_password)).route("/api/v1/auth/privacy",patch(update_privacy)).route("/api/v1/attendance/sessions",get(list_sessions).post(create_session)).route("/api/v1/attendance/challenge",post(attendance_challenge)).route("/api/v1/attendance/check-in",post(checkin)).route("/api/v1/attendance/sessions/:id/cancel",post(cancel_session)).route("/api/v1/feed",get(list_posts).post(create_post)).route("/api/v1/chat",get(list_messages).post(create_message)).route("/api/v1/resources",get(routes).post(create_resource)).route("/api/v1/reports",post(report).get(list_reports)).route("/api/v1/reports/:id/review",patch(review_report)).route("/api/v1/admin/students/:id/role",patch(set_student_role)).route("/api/v1/attendance/sessions/:id/export",get(attendance_export)).route("/api/v1/admin/students",post(import_student)).route("/api/v1/admin/students/bulk",post(bulk_import_students)).route("/api/v1/requests",post(create_request)).route("/api/v1/requests/me",get(my_requests)).route("/api/v1/admin/requests",get(admin_requests)).route("/api/v1/admin/requests/:id",patch(review_request)).with_state(state).layer(RequestBodyLimitLayer::new(1024*1024)).layer(cors).layer(TraceLayer::new_for_http());
     let addr:SocketAddr=format!("0.0.0.0:{}",env::var("PORT").unwrap_or_else(|_|"10000".into())).parse().expect("invalid PORT");
     tracing::info!("department API listening on {addr}");let listener=tokio::net::TcpListener::bind(addr).await.expect("bind failed");axum::serve(listener,app).await.expect("server failed");
+}
+
+#[cfg(test)]
+mod authentication_security_tests {
+    use super::auth_version_is_current;
+
+    #[test]
+    fn current_authentication_version_is_accepted() {
+        assert!(auth_version_is_current(4, 4));
+    }
+
+    #[test]
+    fn changed_authentication_version_revokes_old_sessions() {
+        assert!(!auth_version_is_current(3, 4));
+    }
+
+    #[test]
+    fn legacy_tokens_without_a_version_are_rejected() {
+        assert!(!auth_version_is_current(0, 1));
+    }
 }

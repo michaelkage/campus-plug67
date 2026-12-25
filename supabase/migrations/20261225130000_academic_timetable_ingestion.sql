@@ -44,7 +44,7 @@ create table if not exists public.academic_class_sessions (
 );
 
 create index if not exists academic_class_sessions_university_start_idx
-  on public.academic_class_sessions (university, starts_at asc)
+  on public.academic_class_sessions (lower(btrim(university)), starts_at asc)
   where status <> 'cancelled';
 create index if not exists academic_class_sessions_course_idx
   on public.academic_class_sessions (university, upper(course_code), starts_at asc);
@@ -73,8 +73,8 @@ drop policy if exists "Students read university timetable" on public.academic_cl
 create policy "Students read university timetable"
   on public.academic_class_sessions for select to authenticated
   using (
-    university = (
-      select p.university from public.profiles p where p.id = (select auth.uid())
+    lower(btrim(university)) = (
+      select lower(btrim(p.university)) from public.profiles p where p.id = (select auth.uid())
     )
   );
 
@@ -300,7 +300,7 @@ begin
       'class_url', new.class_url
     )
   from public.profiles p
-  where p.university = new.university
+  where lower(btrim(p.university)) = lower(btrim(new.university))
     and p.id is distinct from new.updated_by;
 
   return new;

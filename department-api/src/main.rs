@@ -52,7 +52,7 @@ async fn ready(State(s):State<AppState>)->impl IntoResponse {
 async fn login(State(s):State<AppState>,Json(input):Json<Login>)->impl IntoResponse {
     let matric=input.matric_number.trim().to_uppercase();
     if matric.is_empty() || input.password.is_empty() { return response_error(StatusCode::BAD_REQUEST,"Matric number and password are required").into_response(); }
-    let row=sqlx::query("SELECT id, matric_number, password_hash, role, must_change_password, is_active FROM cp_students WHERE matric_number=$1")
+    let row=sqlx::query("SELECT id, matric_number, password_hash, role, must_change_password, is_active, auth_version FROM cp_students WHERE matric_number=$1")
         .bind(&matric).fetch_optional(&s.db).await;
     let row=match row { Ok(Some(r))=>r,Ok(None)=>return response_error(StatusCode::UNAUTHORIZED,"Invalid matric number or password").into_response(),Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to sign in").into_response() };
     let hash:String=row.get("password_hash");

@@ -202,6 +202,9 @@ The Rust/Axum Department API is a separate service rooted at `department-api/`. 
 - `GET /readyz` is the readiness endpoint. It returns HTTP 200 only when PostgreSQL can execute a lightweight query, and HTTP 503 when the database is unavailable. Render uses this endpoint for service health.
 - CORS permits only GET, POST, PATCH and OPTIONS; origins are controlled by the comma-separated `CORS_ORIGINS` environment variable.
 - The request body limit is 1 MiB. Department sessions remain separate from Supabase Auth sessions.
+- Every authenticated API request reloads the student's active status, department role and onboarding state from PostgreSQL; role changes take effect immediately rather than waiting for a JWT to expire.
+- Password changes and departmental role changes increment an account authentication version, invalidating previously issued tokens. Accounts created before this migration must sign in again once it is applied.
+- Single-student imports are scoped to the signed-in administrator's own department and never overwrite an existing matric-number account. Duplicate imports return HTTP 409.
 
 The frontend may override the Department API base URL with `VITE_DEPARTMENT_API_URL`. The existing default URL remains supported.
 

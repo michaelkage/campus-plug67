@@ -14,7 +14,7 @@ insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values
-  ('c1000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'academic-admin@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
+  ('c1000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'academic-admin@campusplug.test', '', now(), '{"provider":"email","providers":["email"],"role":"admin"}'::jsonb, '{}'::jsonb, now(), now()),
   ('c2000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'academic-student-a@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
   ('c3000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'academic-student-b@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
@@ -24,7 +24,10 @@ values
   ('c1000000-0000-4000-8000-000000000001', 'academic-admin@campusplug.test', 'Academic Admin', 'Campus Test University'),
   ('c2000000-0000-4000-8000-000000000002', 'academic-student-a@campusplug.test', 'Student A', 'Campus Test University'),
   ('c3000000-0000-4000-8000-000000000003', 'academic-student-b@campusplug.test', 'Student B', 'Other Test University')
-on conflict (id) do nothing;
+on conflict (id) do update set
+  email = excluded.email,
+  full_name = excluded.full_name,
+  university = excluded.university;
 
 -- The anon role receives no table grants.
 set local role anon;

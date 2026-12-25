@@ -2,7 +2,7 @@
 -- Runs against the disposable local Supabase database during supabase test db.
 
 begin;
-select plan(14);
+select plan(13);
 
 insert into public.academic_class_sessions (
   id, university, course_code, title, starts_at, status, verification_status
@@ -115,6 +115,7 @@ select is_empty(
 -- The GitHub Actions service-role path is restricted to the server-side key.
 reset role;
 set local role service_role;
+select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select results_eq(
   $$select course_code from public.save_academic_class_session(

@@ -208,6 +208,8 @@ The Rust/Axum Department API is a separate service rooted at `department-api/`. 
 
 The frontend may override the Department API base URL with `VITE_DEPARTMENT_API_URL`. The existing default URL remains supported.
 
+The Department Portal supports single and CSV student imports (up to 100 records per import), role assignment by matric number without exposing a student directory, department announcements, study resources, request review, moderation reports, and attendance scheduling. Student administrators receive aggregate attendance totals only. Class officers can export detailed attendance only for sessions they created. Students see their own check-in status and timestamp in the session list; attendance records for other students are not included in that response.
+
 ### Department API checks
 
 From `department-api/` run:

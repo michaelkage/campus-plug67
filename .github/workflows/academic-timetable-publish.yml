@@ -39,7 +39,8 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const fail = message => { console.error(message); process.exit(1) }
-          const baseUrl = process.env.SUPABASE_URL?.replace(/\\/+$/, '')
+          let baseUrl = process.env.SUPABASE_URL || ''
+          while (baseUrl.endsWith('/')) baseUrl = baseUrl.slice(0, -1)
           const key = process.env.SUPABASE_SERVICE_ROLE_KEY
           if (!baseUrl || !key) fail('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY repository secret.')
 

@@ -18,7 +18,7 @@ const journeyRoutes = [
 
 async function signIn(page: Page) {
   await page.goto('/auth')
-  await page.getByLabel('Email address').fill(email!)
+  await page.getByLabel('Email or matric number').fill(email!)
   await page.locator('input#password').fill(password!)
   await page.locator('form').getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
@@ -78,7 +78,7 @@ test.describe('authenticated student journey', () => {
     await page.getByRole('button', { name: 'Account menu' }).click()
     await page.getByRole('menuitem', { name: 'Sign Out', exact: true }).click()
     await expect(page).toHaveURL(/\/auth(?:\?|$)/, { timeout: 15_000 })
-    await expect(page.getByLabel('Email address')).toBeVisible()
+    await expect(page.getByLabel('Email or matric number')).toBeVisible()
 
     await page.goto('/marketplace')
     await expect(page).toHaveURL(/\/auth(?:\?|$)/, { timeout: 15_000 })

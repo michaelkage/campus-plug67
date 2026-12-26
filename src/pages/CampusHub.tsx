@@ -54,7 +54,7 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
   const {data:unreadRows=[]}=useQuery({
     queryKey:['academic-group-unread',userId],
     enabled:!!userId,
-    queryFn:async()=>{const {data,error}=await supabase.rpc('get_my_group_unread_counts');if(error)throw error;return data||[]},
+    queryFn:async()=>{const {data,error}=await (supabase as any).rpc('get_my_group_unread_counts');if(error)throw error;return data||[]},
     refetchInterval:30000,
   });
   const unreadByGroup=new Map((unreadRows as any[]).map(row=>[row.group_id,Number(row.unread_count||0)]));
@@ -79,14 +79,14 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
   const {data:receipts=[]}=useQuery({
     queryKey:['group-message-reads',selected?.id,messageIds.length],
     enabled:!!selected?.id&&messageIds.length>0,
-    queryFn:async()=>{const {data,error}=await supabase.from('group_chat_message_reads').select('message_id,user_id').eq('group_id',selected.id).in('message_id',messageIds);if(error)throw error;return data||[]},
+    queryFn:async()=>{const {data,error}=await (supabase as any).from('group_chat_message_reads').select('message_id,user_id').eq('group_id',selected.id).in('message_id',messageIds);if(error)throw error;return data||[]},
   });
   const seenByMessage=new Map<string,number>();
   (receipts as any[]).forEach(r=>{if(r.user_id!==userId)seenByMessage.set(r.message_id,(seenByMessage.get(r.message_id)||0)+1)});
 
   useEffect(()=>{
     if(!selected?.id)return;
-    void supabase.rpc('mark_group_chat_read',{p_group_id:selected.id}).then(({error})=>{
+    void (supabase as any).rpc('mark_group_chat_read',{p_group_id:selected.id}).then(({error})=>{
       if(error)toast.error('Could not update read receipts');
       else void Promise.all([
         qc.invalidateQueries({queryKey:['academic-group-unread',userId]}),

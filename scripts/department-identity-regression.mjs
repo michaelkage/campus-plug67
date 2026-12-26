@@ -62,6 +62,7 @@ assert.ok(app.includes('<Route path="department" element={<DepartmentWorkspace/>
 assert.ok(nav.includes("['/department','Department Plug',GraduationCap]"), 'Main navigation must expose Department Plug')
 assert.ok(bottomNav.includes("label: 'Department Plug', note: 'Your classes, attendance and resources'"), 'Mobile navigation must expose Department Plug')
 assert.ok(auth.includes('clearDepartmentToken();await supabase.auth.signOut()'), 'Campus Plug sign-out must clear the integrated department session')
+assert.ok(auth.includes('if(!nextSession?.user){clearDepartmentToken();'), 'Lost Campus Plug sessions must clear integrated department access')
 assert.ok(workspace.includes('to="/timetable"'), 'Department workspace must link back to the Campus Plug timetable')
 assert.ok(login.includes('Department Plug student or staff?'), 'Auth page must explain separate department login')
 assert.ok(login.includes('to="/department-login"'), 'Separate department login must be reachable')

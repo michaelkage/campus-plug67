@@ -39,9 +39,12 @@ export default function RuntimeDebugger() {
     try { localStorage.setItem('cp-debugger-position', JSON.stringify(position)) } catch {}
   }, [position])
   useEffect(() => {
+    // Do not instrument fetch, console, storage, or history during normal use.
+    // Install diagnostics only after the developer explicitly reveals the tool.
+    if (!enabled) return
     installRuntimeDebugger()
     return subscribeDebugger(setEvents)
-  }, [])
+  }, [enabled])
   useEffect(() => {
     // Debug mode is deliberately never activated by a URL parameter.
     // Strip legacy ?debug=1 links so they cannot surprise users.

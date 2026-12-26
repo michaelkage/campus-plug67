@@ -160,7 +160,7 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     try{
       const scan=await scanChatMessage('temp-group-edit-'+messageId,userId,selected.id,body,'academic-group') as {flagged?:boolean;confidence?:number}|null;
       if(scan?.flagged&&(scan.confidence??1)>=0.8)throw new Error('Trust Guard blocked this edited message.');
-      const {data,error}=await (supabase as any).from('group_chat_messages').update({body}).eq('id',messageId).eq('sender_id',userId).select('*').single();
+      const {error}=await (supabase as any).from('group_chat_messages').update({body}).eq('id',messageId).eq('sender_id',userId);
       if(error)throw error;
       try{await writeSecurityAudit('group_chat_message',messageId,'edit',{group_id:selected.id})}catch(auditError){console.error('Group message edit audit failed:',auditError)}
       setEditingMessageId(null);setEditText('');

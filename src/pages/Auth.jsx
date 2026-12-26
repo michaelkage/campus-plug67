@@ -70,17 +70,11 @@ export default function Auth() {
   }
 
   const handlePasskey = async () => {
-    if (!form.email) {
-      setFormError(true)
-      setFormMessage('Enter your email address before using a passkey. Matric sign-in uses your Campus Plug password.')
-      return
-    }
     setFormMessage('')
     setFormError(false)
-
     setPasskeyLoading(true)
     try {
-      const result = await signInWithPasskey(form.email, rememberMe)
+      const result = await signInWithPasskey(rememberMe)
       if (result?.error) {
         setFormError(true)
         setFormMessage(typeof result.error === 'string' ? result.error : 'Passkey sign-in failed. Try your password instead.')
@@ -225,7 +219,7 @@ export default function Auth() {
                   <label className="label" htmlFor="university-email">{mode === 'signin' ? 'Email or matric number' : 'Email address'}</label>
                   <div className="relative">
                     <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/25" />
-                    <input id="university-email" className="input pl-10" type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} autoComplete={mode === 'signup' ? 'email' : 'username'} placeholder={mode === 'signin' ? 'you@example.com or 220000000' : 'you@example.com'} value={form.email} onChange={set('email')} required />
+                    <input id="university-email" className="input pl-10" type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} autoComplete={mode === 'signup' ? 'email' : 'username webauthn'} placeholder={mode === 'signin' ? 'you@example.com or 220000000' : 'you@example.com'} value={form.email} onChange={set('email')} required />
                   </div>
                   {mode === 'signin' && (
                     <p className="mt-2 text-[11px] leading-4 text-on-surface-variant/55">
@@ -293,14 +287,14 @@ export default function Auth() {
                   <motion.button
                     type="button"
                     onClick={handlePasskey}
-                    disabled={passkeyLoading || !form.email.includes('@')}
+                    disabled={passkeyLoading}
                     whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                     className="mt-4 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md border border-outline-variant bg-surface-container text-sm font-bold text-on-surface/70 transition-colors hover:border-primary/25 hover:bg-primary/[0.04] hover:text-primary disabled:cursor-not-allowed disabled:opacity-35"
                   >
                     <Fingerprint size={17} className={passkeyLoading ? 'animate-pulse' : ''} />
-                    {passkeyLoading ? 'Verifying…' : 'Use Face ID or fingerprint'}
+                    {passkeyLoading ? 'Verifying…' : 'Use a passkey'}
                   </motion.button>
-                  {!form.email && <p className="mt-2 text-center text-[11px] text-on-surface/20">Enter your email first to use passkey sign-in.</p>}
+                  <p className="mt-2 text-center text-[11px] text-on-surface/40">Use Face ID, fingerprint, device PIN, or a passkey from another device or password manager.</p>
                 </div>
               )}
 

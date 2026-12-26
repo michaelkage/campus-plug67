@@ -23,6 +23,7 @@
 | **Social** | Gig marketplace | `gigs` table + real-time pulsing dots |
 | **Academic** | Class timetable | University-scoped class sessions with confirmed/provisional status, venue, attendance requirements, online class links, Google Drive and materials links |
 | **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
+| **Academic** | Scheduled class reminders | University-scoped in-app reminders 30 minutes before class and 1 hour before attendance-required sessions, with idempotent delivery and student opt-out |
 | **Academic** | Class Alert Hub | `class_alerts` & Note Marketplace integration |
 | **Career** | PlugScore | Dynamic 500–1000, DB triggers: +50 sale, +10 EXIF, -100 dispute |
 | **Career** | Verified Resume PDF | `jsPDF` with live QR code → `/verify/:id` public route |
@@ -35,6 +36,10 @@
 | **UI/UX** | Real-time activity feed | Supabase Realtime subscription, prepend-on-insert |
 | **Perf** | Edge AI Proxy | Semantic chat interceptor via `@google/genai` |
 | **PWA** | Offline support | Workbox network-first for API, cache-first for images |
+
+### Academic reminder delivery
+
+Migration `20261226100000_academic_class_reminders.sql` installs a private idempotency ledger and a service-authorized PostgreSQL worker scheduled every five minutes with `pg_cron`. Reminders are written to the existing in-app notification inbox; no email, SMS or browser-push delivery is claimed. Students can disable class reminders in Settings (`profiles.preferences.classAlerts`); the default is enabled. Apply the migration with `supabase db push` before expecting scheduled reminders in production.
 
 ---
 

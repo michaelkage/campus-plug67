@@ -30,9 +30,6 @@ for (const value of [
   'Admins update academic timetable sessions',
   'app_private.notify_academic_class_session_change',
   'save_academic_class_session',
-  'copyWorkflowPayload',
-  'navigator.clipboard.writeText',
-  'Copy workflow JSON',
   'grant execute on function public.save_academic_class_session(jsonb, text, text) to authenticated, service_role',
   'attendance_required',
   'attendance_url',
@@ -52,6 +49,9 @@ for (const value of [
   'isAdmin',
   'provisional',
   'confirmed',
+  'copyWorkflowPayload',
+  'navigator.clipboard.writeText',
+  'Copy workflow JSON',
 ]) assert.ok(page.includes(value), `Timetable UI missing invariant: ${value}`)
 
 assert.ok(app.includes("path=\"timetable\" element={<Timetable/>}"), 'Timetable must be mounted under the authenticated application layout')

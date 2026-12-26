@@ -35,7 +35,7 @@ assert.ok(profile.includes('programmeOptions.map'))
 assert.ok(!profile.includes('@/data/academicOptions'))
 assert.ok(!profile.includes('DEPARTMENTS'), 'Profile faculty options must come from the academic directory')
 
-assert.ok(timetable.includes("supabase.rpc('get_my_academic_directory')"))
+assert.ok(timetable.includes("(supabase as any).rpc('get_my_academic_directory')"))
 assert.ok(timetable.includes('facultyOptions.map'))
 assert.ok(timetable.includes('programmeOptions.map'))
 assert.ok(!timetable.includes('Programme<input'), 'Timetable programme must be selected, not typed')

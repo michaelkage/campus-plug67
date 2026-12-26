@@ -69,6 +69,8 @@ for (const value of [
   'departmentSessions',
   'departmentFeed',
   'departmentResources',
+  'window.setInterval',
+  '45*60*1000',
   'Opt out',
   'separate department credentials',
 ]) assert.ok(workspace.includes(value), `Integrated department workspace missing invariant: ${value}`)

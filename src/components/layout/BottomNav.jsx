@@ -1,5 +1,5 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -31,13 +31,46 @@ const moreLinks = [
 
 export default function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
+  const moreTriggerRef = useRef(null)
+  const moreMenuRef = useRef(null)
   const reduceMotion = useReducedMotion()
   const location = useLocation()
   const moreActive = moreLinks.some(item => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
 
+  useEffect(() => { setMoreOpen(false) }, [location.pathname])
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const menu = moreMenuRef.current
+    const first = menu?.querySelector('a, button')
+    first?.focus()
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMoreOpen(false)
+        moreTriggerRef.current?.focus()
+        return
+      }
+      if (event.key !== 'Tab' || !menu) return
+      const items = [...menu.querySelectorAll('a[href], button:not([disabled])')]
+      if (!items.length) return
+      const firstItem = items[0]
+      const lastItem = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === firstItem) {
+        event.preventDefault()
+        lastItem.focus()
+      } else if (!event.shiftKey && document.activeElement === lastItem) {
+        event.preventDefault()
+        firstItem.focus()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [moreOpen])
+
   return (
     <>
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-outline-variant bg-surface/95 shadow-none backdrop-blur-none md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom, 8px)' }} aria-label="Primary navigation">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-outline-variant bg-surface/95 shadow-none backdrop-blur-xl md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom, 8px)' }} aria-label="Primary navigation">
         <div className="mx-auto flex max-w-lg items-end justify-around px-1 pt-1.5 pb-1">
           {primaryTabs.map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to} end={to === '/'} className="min-h-12 min-w-0 flex-1" aria-label={label}>
@@ -52,7 +85,7 @@ export default function BottomNav() {
               )}
             </NavLink>
           ))}
-          <button type="button" onClick={() => setMoreOpen(value => !value)} aria-expanded={moreOpen} aria-controls="mobile-more-menu" aria-label="More navigation" className="min-h-12 min-w-0 flex-1">
+          <button type="button" onClick={() => setMoreOpen(value => !value)} aria-expanded={moreOpen} aria-controls="mobile-more-menu" aria-label="More navigation" ref={moreTriggerRef} className="min-h-12 min-w-0 flex-1">
             <motion.div className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1" whileTap={{ scale: 0.92 }}>
               <motion.span animate={reduceMotion ? undefined : { rotate: moreOpen ? 90 : 0, y: moreActive ? -2 : 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }} className={`rounded-md p-2 ${moreActive || moreOpen ? 'bg-primary/15 text-primary' : 'text-on-surface-variant'}`}>
                 {moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}
@@ -66,7 +99,7 @@ export default function BottomNav() {
         {moreOpen && (
           <>
             <motion.button aria-label="Close more navigation" className="fixed inset-0 z-[60] bg-black/55 md:hidden" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? undefined : { opacity: 0 }} onClick={() => setMoreOpen(false)} />
-            <motion.div id="mobile-more-menu" role="dialog" aria-modal="true" aria-label="More Campus Plug destinations" className="fixed bottom-[calc(4.8rem+env(safe-area-inset-bottom))] left-3 right-3 z-[61] max-h-[70dvh] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container p-3 shadow-2xl md:hidden" initial={reduceMotion ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, y: 18, scale: 0.98 }} transition={{ type: 'spring', stiffness: 360, damping: 30 }}>
+            <motion.div id="mobile-more-menu" ref={moreMenuRef} role="dialog" aria-modal="true" aria-label="More Campus Plug destinations" className="fixed bottom-[calc(4.8rem+env(safe-area-inset-bottom))] left-3 right-3 z-[61] max-h-[70dvh] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container p-3 shadow-2xl md:hidden" initial={reduceMotion ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, y: 18, scale: 0.98 }} transition={{ type: 'spring', stiffness: 360, damping: 30 }}>
               <div className="mb-3 flex items-center justify-between px-1">
                 <div><p className="text-sm font-black">The rest of campus</p><p className="text-xs text-on-surface-variant">All your other destinations. No hide and seek.</p></div>
                 <button type="button" onClick={() => setMoreOpen(false)} className="icon-button" aria-label="Close menu"><X size={18}/></button>

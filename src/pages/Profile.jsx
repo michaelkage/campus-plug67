@@ -270,7 +270,7 @@ export default function Profile() {
       if (error) throw error
       return data || []
     },
-    enabled: Boolean(profile?.university),
+    enabled: viewingOwn && Boolean(profile?.university),
     staleTime: 5 * 60_000,
   })
   const facultyOptions = [...new Set(academicDirectory.map(item => item.faculty).filter(Boolean))]

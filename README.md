@@ -25,7 +25,8 @@
 | **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
 | **Academic** | Scheduled class reminders | University-scoped in-app reminders 30 minutes before class and 1 hour before attendance-required sessions, with idempotent delivery and student opt-out |
 | **Academic** | Class Alert Hub | `class_alerts` & Note Marketplace integration |
-| **Career** | PlugScore | Dynamic 500–1000, DB triggers: +50 sale, +10 EXIF, -100 dispute |
+| **Career** | PlugScore | Dynamic 500–1000, idempotent server-side event worker, +50 sale, +10 verified metadata, -100 dispute |
+| **Career** | Daily login streaks | UTC-day idempotency, authenticated-shell activity tracking, streak freezes, milestone PlugScore bonuses and departmental score aggregation |
 | **Career** | Verified Resume PDF | `jsPDF` with live QR code → `/verify/:id` public route |
 | **Passkeys** | Registration & Auth | Challenge → biometric → signature verify → session token |
 | **UI/UX** | Page transitions and micro-interactions | Framer Motion route, card, menu and navigation motion with reduced-motion support |
@@ -144,6 +145,10 @@ PostGIS remains installed because the application uses spatial functionality. Th
 Security-definer functions that are intentionally callable by signed-in users must enforce identity and ownership inside the function. Sensitive worker/admin routines are restricted to trusted server roles. In particular, wallet, escrow, duress, safe-arrival, session-handoff, and related routines are treated as server-authoritative state transitions rather than trusted client parameters.
 
 ---
+
+## PlugScore and login streak systems
+
+Login activity is recorded once per UTC calendar day for every authenticated route, not only when the Home page is opened. Streak updates are server-authoritative, refresh the live streak query after each successful update, and clear a used freeze state on the next consecutive active day. Department scores aggregate profile PlugScore by department while normalizing university-name casing and whitespace.
 
 ## PlugScore System
 

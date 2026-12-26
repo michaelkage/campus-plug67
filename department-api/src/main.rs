@@ -144,7 +144,7 @@ async fn campus_plug_sso(State(s):State<AppState>, Json(input):Json<SupabaseToke
         Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to open department workspace").into_response()
     };
     let student_id:Uuid=row.get("id");let matric:String=row.get("matric_number");let role:String=row.get("role");let must:bool=row.get("must_change_password");
-    let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into())) {Ok(v)=>v,Err(e)=>return e.into_response()};
+    let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into()),Some(user_id.to_string())) {Ok(v)=>v,Err(e)=>return e.into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(student_id).execute(&s.db).await;
     Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
 }

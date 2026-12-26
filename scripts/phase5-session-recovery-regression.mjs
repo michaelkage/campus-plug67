@@ -6,6 +6,7 @@ const authContext = read('src/contexts/AuthContext.tsx')
 const authPage = read('src/pages/Auth.jsx')
 const entry = read('src/main.tsx')
 const vite = read('vite.config.ts')
+const home = read('src/pages/Home.jsx')
 
 const requireText = (source, text, label) => {
   if (!source.includes(text)) throw new Error(`Phase 5 regression: ${label} missing (${text})`)
@@ -26,6 +27,10 @@ requireText(entry, "window.addEventListener('vite:preloadError'", 'Vite lazy-chu
 requireText(entry, 'CHUNK_RECOVERY_KEY', 'one-reload loop guard')
 requireText(entry, 'window.location.reload()', 'stale-chunk recovery reload')
 requireText(vite, "cacheName: 'static-network-first-v3'", 'versioned static asset cache')
+requireText(home, "['student-today-classes', currentUniversity, todayRange.key]", 'university-scoped daily class query')
+requireText(home, 'Attendance required', 'attendance requirement visibility')
+requireText(home, 'safeExternalUrl(item.class_url)', 'safe external class resource links')
+requireText(home, 'to=\"/timetable\"', 'student timetable navigation')
 
 const recoveryGuard = entry.indexOf('if (!attemptedAt || Date.now() - attemptedAt > 30_000)')
 const recoveryPrevent = entry.indexOf('event.preventDefault()')

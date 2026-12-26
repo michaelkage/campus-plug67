@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const [migration, settings, notifications, timetable] = await Promise.all([
+const [migration, settings, notifications, timetable, notificationNavigation] = await Promise.all([
   readFile(new URL('../supabase/migrations/20261226100000_academic_class_reminders.sql', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Settings.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Home.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/lib/notificationNavigation.js', import.meta.url), 'utf8'),
 ])
 
 for (const value of [
@@ -34,7 +35,8 @@ assert.ok(settings.includes("update('classAlerts',e.target.checked)"), 'Students
 assert.ok(settings.includes('checked={prefs.classAlerts !== false}'), 'Reminder preference must handle profiles created before this setting')
 assert.ok(settings.includes('Academic reminders'), 'Settings must explain academic reminders')
 assert.ok(notifications.includes("class_alert:           '🎓'"), 'Class alerts must have a dedicated notification icon')
-assert.ok(notifications.includes("const internalPath = data.path || data.url || data.route"), 'Class reminders must open their safe internal timetable path')
+assert.ok(notificationNavigation.includes("const internalPath = data.path || data.url || data.route"), 'Notification destinations must prioritize safe internal paths')
+assert.ok(notificationNavigation.includes("case 'class_alert':") && notificationNavigation.includes("return '/timetable'"), 'Class reminders must open their safe internal timetable path')
 assert.ok(timetable.includes('Coming up this week'), 'The reminder destination must have the weekly class command centre')
 
 console.log('Academic class reminder idempotency, schedule, preferences and inbox regression checks passed.')

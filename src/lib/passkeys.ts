@@ -1,144 +1,67 @@
 /**
- * Campus Plug — Passkey (WebAuthn) Utilities
+ * Campus Plug passkeys.
  *
- * Uses @simplewebauthn/browser. Private keys remain in the platform authenticator;
- * the server receives only WebAuthn ceremony data and verifies the signature.
+ * Supabase Auth owns the WebAuthn challenge, credential store and verification.
+ * Private key material stays with the student's authenticator/password manager.
+ * The browser's native passkey picker handles local biometrics and cross-device
+ * (hybrid QR) authentication when the platform supports it.
  */
-
-import {
-  startRegistration,
-  startAuthentication,
-  browserSupportsWebAuthn,
-  browserSupportsWebAuthnAutofill,
-} from '@simplewebauthn/browser'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import { getDeviceHash } from './security'
 
-export { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill }
+const PRODUCTION_RP_HOST = 'michaelkage.github.io'
 
-/** WebAuthn RP IDs cannot be scoped to GitHub Pages' shared github.io suffix. */
 export function passkeysAvailableOnThisOrigin(): boolean {
-  if (typeof window === 'undefined' || !browserSupportsWebAuthn()) return false
-  const hostname = window.location.hostname.toLowerCase()
-  return hostname === 'michaelkage.github.io'
+  if (typeof window === 'undefined' || !window.isSecureContext) return false
+  if (!('PublicKeyCredential' in window) || !navigator.credentials) return false
+  const host = window.location.hostname.toLowerCase()
+  return host === PRODUCTION_RP_HOST || host === 'localhost' || host === '127.0.0.1'
 }
 
-type RegistrationOptionsResponse = {
-  options: Parameters<typeof startRegistration>[0]
-}
-
-type AuthenticationOptionsResponse = {
-  options: Parameters<typeof startAuthentication>[0] | null
-  userId: string | null
-}
-
-type VerifyResponse = {
-  verified?: boolean
-  access_token?: string
-  refresh_token?: string
-  [key: string]: unknown
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-export async function registerPasskey(user: User, deviceLabel: string): Promise<VerifyResponse> {
-  if (!passkeysAvailableOnThisOrigin()) throw new Error('Passkeys are unavailable on this hosting domain. Use your password to sign in.')
-
-  const { data: optionsRes, error } = await supabase.functions.invoke<RegistrationOptionsResponse>('passkey-auth', {
-    body: { action: 'generate_registration_options', userId: user.id, userEmail: user.email },
-  })
-  if (error) throw new Error(error.message)
-  if (!optionsRes?.options) throw new Error('Passkey registration options unavailable')
-
-  let regResponse: Awaited<ReturnType<typeof startRegistration>>
-  try {
-    regResponse = await startRegistration(optionsRes.options)
-  } catch (error: unknown) {
-    if (errorMessage(error) === 'NotAllowedError' || (error instanceof DOMException && error.name === 'NotAllowedError')) {
-      throw new Error('Biometric prompt was dismissed')
-    }
-    throw error
+function explainPasskeyError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error)
+  if (message.includes('passkey_disabled')) {
+    return 'Passkey sign-in is not enabled for Campus Plug yet. Use your password for now.'
   }
-
-  const { data: verifyRes, error: verifyErr } = await supabase.functions.invoke<VerifyResponse>('passkey-auth', {
-    body: {
-      action: 'verify_registration',
-      userId: user.id,
-      response: regResponse,
-      deviceLabel: deviceLabel || 'My Device',
-    },
-  })
-  if (verifyErr) throw new Error(verifyErr.message)
-  if (!verifyRes?.verified) throw new Error('Passkey verification failed')
-  return verifyRes
+  if (message.includes('email_not_confirmed')) {
+    return 'Verify the email linked to your Campus Plug account before adding a passkey.'
+  }
+  if (message.includes('NotAllowedError') || message.includes('AbortError')) {
+    return 'Passkey request was cancelled or timed out. You can try again.'
+  }
+  return message
 }
 
-export async function authenticateWithPasskey(email: string) {
-  if (!passkeysAvailableOnThisOrigin()) throw new Error('Passkeys are unavailable on this hosting domain. Use your password to sign in.')
-
-  const clientFingerprint = await getDeviceHash().catch(() => null)
-
-  const { data: optionsRes, error } = await supabase.functions.invoke<AuthenticationOptionsResponse>('passkey-auth', {
-    body: {
-      action: 'generate_authentication_options',
-      userEmail: email.trim().toLowerCase(),
-      client_fingerprint: clientFingerprint,
-    },
-  })
-  if (error) throw new Error(error.message)
-  if (!optionsRes?.options || !optionsRes.userId) throw new Error('No passkeys registered for this account')
-
-  let authResponse: Awaited<ReturnType<typeof startAuthentication>>
-  try {
-    authResponse = await startAuthentication(optionsRes.options)
-  } catch (error: unknown) {
-    if (error instanceof DOMException && error.name === 'NotAllowedError') {
-      throw new Error('Biometric prompt was dismissed')
-    }
-    throw error
+export async function registerPasskey(user: User): Promise<{ id: string; friendly_name?: string }> {
+  if (!passkeysAvailableOnThisOrigin()) {
+    throw new Error('Passkeys require a supported browser and the secure Campus Plug website.')
   }
-
-  const { data: verifyRes, error: verifyErr } = await supabase.functions.invoke<VerifyResponse>('passkey-auth', {
-    body: {
-      action: 'verify_authentication',
-      userId: optionsRes.userId,
-      response: authResponse,
-      client_fingerprint: clientFingerprint,
-    },
-  })
-  if (verifyErr) throw new Error(verifyErr.message)
-  if (!verifyRes?.verified) throw new Error('Authentication failed — signature invalid')
-
-  if (verifyRes.access_token && verifyRes.refresh_token) {
-    const { data, error: sessionError } = await supabase.auth.setSession({
-      access_token: verifyRes.access_token,
-      refresh_token: verifyRes.refresh_token,
-    })
-    if (sessionError) throw sessionError
-    return data
+  if (!user.email || !user.email_confirmed_at) {
+    throw new Error('Link and verify an email address on your Campus Plug account before adding a passkey.')
   }
-
-  throw new Error('Server did not return a session token')
+  const { data, error } = await supabase.auth.registerPasskey()
+  if (error) throw new Error(explainPasskeyError(error))
+  if (!data?.id) throw new Error('Campus Plug could not confirm the new passkey. Please try again.')
+  return data
 }
 
-export async function listPasskeys(userId: string) {
-  const { data, error } = await supabase
-    .from('passkey_credentials')
-    .select('id, credential_id, device_label, created_at, last_used_at, backed_up, transports')
-    .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-  if (error) throw error
+export async function authenticateWithPasskey() {
+  if (!passkeysAvailableOnThisOrigin()) {
+    throw new Error('Passkeys require a supported browser and the secure Campus Plug website.')
+  }
+  const { data, error } = await supabase.auth.signInWithPasskey()
+  if (error) throw new Error(explainPasskeyError(error))
+  if (!data?.session || !data.user) throw new Error('Passkey sign-in did not return a Campus Plug session.')
+  return data
+}
+
+export async function listPasskeys(_userId?: string) {
+  const { data, error } = await supabase.auth.passkey.list()
+  if (error) throw new Error(explainPasskeyError(error))
   return data || []
 }
 
-export async function removePasskey(credentialId: string, userId: string): Promise<void> {
-  const { error } = await supabase
-    .from('passkey_credentials')
-    .delete()
-    .eq('credential_id', credentialId)
-    .eq('user_id', userId)
-  if (error) throw error
+export async function removePasskey(passkeyId: string, _userId?: string): Promise<void> {
+  const { error } = await supabase.auth.passkey.delete({ passkeyId })
+  if (error) throw new Error(explainPasskeyError(error))
 }

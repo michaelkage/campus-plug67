@@ -43,7 +43,14 @@ export default function RuntimeDebugger() {
     return subscribeDebugger(setEvents)
   }, [])
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('debug') === '1') setEnabled(true)
+    // Debug mode is deliberately never activated by a URL parameter.
+    // Strip legacy ?debug=1 links so they cannot surprise users.
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('debug')) {
+      params.delete('debug')
+      const query = params.toString()
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`)
+    }
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
         event.preventDefault()
@@ -57,6 +64,12 @@ export default function RuntimeDebugger() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+  useEffect(() => {
+    if (!open) return
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [open])
   useEffect(() => {
     window.addEventListener('pointermove', moveLauncher)
     window.addEventListener('pointerup', finishDrag)
@@ -92,8 +105,8 @@ export default function RuntimeDebugger() {
     style={{ left: position.x, top: position.y, touchAction: 'none' }}
     className="fixed z-[100] h-11 w-11 cursor-grab rounded-md border border-[var(--md-primary)]/30 bg-[var(--md-surface)]/95 text-[var(--md-primary)] shadow-lg flex items-center justify-center active:cursor-grabbing hover:scale-105 transition-transform"
   ><Bug size={19} />{stats.errors > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-error text-[9px] font-black text-on-error flex items-center justify-center">{stats.errors > 99 ? '99+' : stats.errors}</span>}</button>
-  return <div className="fixed inset-0 z-[200] bg-[var(--md-scrim)]/75 p-2 sm:p-5" onClick={e => e.target === e.currentTarget && setOpen(false)}>
-    <section className="h-full max-w-7xl mx-auto rounded-md overflow-hidden border border-[var(--md-outline-variant)] bg-[var(--md-surface)] shadow-none flex flex-col text-[var(--md-on-surface)]">
+  return <div className="pointer-events-none fixed inset-0 z-[200] p-2 sm:p-5">
+    <section className="pointer-events-auto absolute bottom-2 left-2 right-2 h-[58dvh] max-h-[680px] rounded-md overflow-hidden border border-[var(--md-outline-variant)] bg-[var(--md-surface)] shadow-xl flex flex-col text-[var(--md-on-surface)] sm:bottom-4 sm:left-auto sm:right-4 sm:top-4 sm:h-auto sm:max-h-none sm:w-[min(58vw,900px)]">
       <header className="shrink-0 border-b border-[var(--md-outline-variant)] px-4 py-3 flex flex-wrap items-center gap-3 bg-[var(--md-surface-container-high)]/95">
         <div className="flex items-center gap-2"><div className="w-9 h-9 rounded-md bg-[var(--md-primary)]/10 border border-primary/20 flex items-center justify-center text-[var(--md-primary)]"><Bug size={18} /></div><div><div className="font-black tracking-tight">Runtime Debugger</div><div className="text-[10px] uppercase tracking-widest text-[var(--md-on-surface-variant)]">CampusPlug diagnostic console</div></div></div>
         <div className="flex gap-2 ml-auto text-[11px] font-mono"><span className="px-2 py-1 rounded-sm border border-[var(--md-outline-variant)] bg-[var(--md-on-surface)]/5">{stats.total} events</span><span className="px-2 py-1 rounded-sm border border-error/20 text-error">{stats.errors} errors</span><span className="px-2 py-1 rounded-sm border border-secondary/20 text-secondary">{stats.warnings} warnings</span></div>

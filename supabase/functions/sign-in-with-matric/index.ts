@@ -84,8 +84,9 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: account, error: accountError } = await admin.auth.admin.getUserById(student.campus_plug_user_id);
-  const email = account?.user?.email;
-  if (accountError || !email || !account.user.email_confirmed_at) {
+  const campusUser = account?.user;
+  const email = campusUser?.email;
+  if (accountError || !campusUser || !email || !campusUser.email_confirmed_at) {
     return reply(req, { error: "Invalid matric number or password" }, 401);
   }
 

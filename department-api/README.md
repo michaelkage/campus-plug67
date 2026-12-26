@@ -15,6 +15,8 @@ unchanged.
 Required environment:
 - `DATABASE_URL`: private PostgreSQL connection string for the existing Supabase project. On Render, use the Supabase **shared Session pooler** (IPv4, port `5432`), not the direct `db.<project-ref>.supabase.co` endpoint (IPv6-only on projects without the IPv4 add-on). Copy the exact pooler host from Supabase → Connect → Session pooler. Authenticate with the dedicated role using username `cp_department_api_login.<project-ref>` and require TLS (`sslmode=require`). The shared Session pooler supports persistent connections and prepared statements.
 - `DEPARTMENT_JWT_SECRET`: independently generated random secret of at least 32 characters.
+- `SUPABASE_URL`: Campus Plug Supabase project URL (server-side identity verification only).
+- `SUPABASE_ANON_KEY`: Supabase publishable key used with the Auth `/user` endpoint to validate a caller's access token. This is not a service-role secret.
 - `CORS_ORIGINS`: comma-separated exact frontend origins, including the deployed GitHub Pages origin.
 - `PORT`: supplied by Render.
 
@@ -54,6 +56,11 @@ control. A student import list should be validated against the university's curr
 official register before loading.
 
 ## Current API
+
+- `GET /api/v1/departments` (public names only)
+- `POST /api/v1/auth/link-campus-plug` (one-time proof of both accounts)
+- `POST /api/v1/auth/campus-plug` (exchange a verified Campus Plug session for a department session)
+- `PATCH /api/v1/auth/integration` (student-controlled opt-in / opt-out)
 
 - `POST /api/v1/auth/login`
 - `GET /api/v1/auth/me`
@@ -98,3 +105,10 @@ The API uses a short-lived one-time attendance challenge but cannot prove that a
 human is physically present; supervisors must use operational controls as well.
 \n\nThe API tables remain inaccessible to Supabase `anon` and `authenticated` roles; only the trusted backend role receives the departmental table policies. Student administrators do not receive a directory or student profiles. Role assignment is performed by matric number and cannot grant another administrator role. Individual attendance registers are limited to the officer who created the session; department administrators receive aggregate counts.\n
 CI formats the Rust workspace, then runs cargo check, strict Clippy, and all Rust tests.
+
+
+## Unified identity and opt-out
+
+A student first signs in to Campus Plug, then proves their existing departmental account once using their matric number and current department password. The API independently validates the Supabase access token with the Auth user endpoint, verifies the department password, and stores a one-to-one link to the Supabase Auth UUID. Future Department Plug sessions use the Campus Plug access token; the student does not need to keep a second password in daily use. Separate matric/password login remains supported at `/department-login`.
+
+Opting out sets `campus_plug_enabled=false`. Integrated Department Plug tokens are rejected on subsequent API calls; the Campus Plug account and department record remain intact, and the separate department login remains available. The `cp_departments` registry is university-scoped and seeded with the UNILAG programme departments already listed in Campus Plug's academic options.

@@ -8,7 +8,7 @@ function getSnapshot() {
     || document.documentElement.dataset.reducedMotion === 'true'
 }
 
-function subscribe(onChange) {
+function subscribe(onChange: () => void): () => void {
   if (typeof window === 'undefined') return () => {}
   const media = window.matchMedia?.(mediaQuery)
   const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(onChange)

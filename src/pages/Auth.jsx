@@ -227,6 +227,11 @@ export default function Auth() {
                     <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/25" />
                     <input id="university-email" className="input pl-10" type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} autoComplete={mode === 'signup' ? 'email' : 'username'} placeholder={mode === 'signin' ? 'you@example.com or 220000000' : 'you@example.com'} value={form.email} onChange={set('email')} required />
                   </div>
+                  {mode === 'signin' && (
+                    <p className="mt-2 text-[11px] leading-4 text-on-surface-variant/55">
+                      Use your Campus Plug password. Matric sign-in becomes available after you connect your department account once.
+                    </p>
+                  )}
                   {mode === 'signup' && (
                     <p className="mt-2 text-[11px] leading-4 text-on-surface/30">
                       Confirm your email to activate your account. Campus membership can be verified separately.

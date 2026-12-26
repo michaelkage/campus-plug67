@@ -179,3 +179,4 @@ if (runtimeDebugger.includes("get('debug') === '1'")) fail('A URL query flag mus
 if (!runtimeDebugger.includes('params.delete(\'debug\')')) fail('Legacy debug query parameters must be removed from the address bar');
 if (!runtimeDebugger.includes('pointer-events-none fixed inset-0 z-[200]')) fail('Debugger wrapper must not block clicks outside the diagnostic panel');
 if (!runtimeDebugger.includes("event.key === 'Escape'")) fail('Debugger panel must close with Escape');
+if (!runtimeDebugger.includes('if (!enabled) return') || !runtimeDebugger.includes('}, [enabled])')) fail('Runtime instrumentation must remain off until the secret debugger toggle is enabled');

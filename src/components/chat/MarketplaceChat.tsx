@@ -164,11 +164,12 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
     queryFn: async () => {
       const { data: rows, error } = await supabase.rpc('get_chat_inbox')
       if (error) throw error
-      const unique = new Map()
-      for (const row of rows || []) {
+      const inboxRows = (rows || []) as Array<{ other_user_id: string | null; transaction_id: string | null }>
+      const unique = new Map<string, { transaction_id: string | null }>()
+      for (const row of inboxRows) {
         if (row.other_user_id && row.other_user_id !== otherUserId && !unique.has(row.other_user_id)) unique.set(row.other_user_id, row)
       }
-      const ids = [...unique.keys()]
+      const ids = Array.from(unique.keys())
       if (!ids.length) return []
       const { data: profiles, error: profileError } = await supabase.from('public_profiles').select('id,full_name').in('id', ids)
       if (profileError) throw profileError

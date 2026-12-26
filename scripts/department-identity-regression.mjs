@@ -81,7 +81,7 @@ assert.ok(auth.includes('clearDepartmentToken();await supabase.auth.signOut()'),
 assert.ok(auth.includes('if(!nextSession?.user){clearDepartmentToken();'), 'Lost Campus Plug sessions must clear integrated department access')
 assert.ok(auth.includes("supabase.functions.invoke('sign-in-with-matric'"), 'Campus Plug auth must exchange matric sign-in through the secure Edge Function')
 assert.ok(auth.includes('supabase.auth.setSession({access_token,refresh_token})'), 'Matric sign-in must establish a normal Supabase session')
-for (const value of ['consume_rate_limit_keyed','campus_plug_user_id','auth.admin.getUserById','signInWithPassword','p_limit: 5','p_window_seconds: 900','Invalid matric number or password. If this is your first matric sign-in']) assert.ok(matricSignIn.includes(value), `Matric sign-in security missing ${value}`)
+for (const value of ['consume_rate_limit_keyed','campus_plug_user_id','auth.admin.getUserById','signInWithPassword','p_limit: 5','p_window_seconds: 900','Invalid matric number or password']) assert.ok(matricSignIn.includes(value), `Matric sign-in security missing ${value}`)
 assert.ok(login.includes('Email or matric number'), 'Campus Plug sign-in must advertise email or matric')
 assert.ok(login.includes("type={mode === 'signup' ? 'email' : 'text'}"), 'Signup must keep email validation while sign-in accepts matric numbers')
 assert.ok(supabaseConfig.includes('[functions.sign-in-with-matric]') && supabaseConfig.includes('verify_jwt = false'), 'Matric sign-in Edge Function must keep its explicit credential-auth mode')

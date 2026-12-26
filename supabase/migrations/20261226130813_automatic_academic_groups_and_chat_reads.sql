@@ -11,7 +11,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS group_chats_auto_department_scope_uidx
 CREATE UNIQUE INDEX IF NOT EXISTS group_chats_auto_faculty_scope_uidx
   ON public.group_chats(university, faculty) WHERE group_scope = 'faculty';
 CREATE INDEX IF NOT EXISTS group_chat_members_user_group_idx ON public.group_chat_members(user_id, group_id);
-CREATE INDEX IF NOT EXISTS group_chat_messages_group_created_idx ON public.group_chat_messages(group_id, created_at DESC);
 
 CREATE OR REPLACE FUNCTION public.sync_academic_groups_for_user(p_user_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp

@@ -94,6 +94,18 @@ export default function Timetable() {
     refetchInterval: 60_000,
   })
 
+  const { data: academicDirectory = [] } = useQuery<Array<{ faculty: string; department: string }>>({
+    queryKey: ['academic-directory', profile?.university],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_my_academic_directory')
+      if (error) throw error
+      return data || []
+    },
+    enabled: Boolean(profile?.university),
+    staleTime: 5 * 60_000,
+  })
+  const departmentOptions = [...new Set(academicDirectory.map(item => item.department).filter(Boolean))]
+
   const {
     data: departmentClassSessions = [],
     isLoading: departmentSessionsLoading,
@@ -388,7 +400,7 @@ export default function Timetable() {
                 <label className="text-xs font-semibold">Class title<input className="input mt-1" required maxLength={140} value={form.title} onChange={e=>setField('title',e.target.value)} placeholder="Data Structures"/></label>
                 <label className="text-xs font-semibold">Lecturer<input className="input mt-1" maxLength={140} value={form.lecturer||''} onChange={e=>setField('lecturer',e.target.value)} placeholder="Lecturer name"/></label>
                 <label className="text-xs font-semibold">Venue<input className="input mt-1" maxLength={180} value={form.venue||''} onChange={e=>setField('venue',e.target.value)} placeholder="LT1, Faculty of Science"/></label>
-                <label className="text-xs font-semibold">Department<input className="input mt-1" maxLength={120} value={form.department||''} onChange={e=>setField('department',e.target.value)} placeholder="Computer Science"/></label>
+                <label className="text-xs font-semibold">Department<select className="input mt-1" value={form.department||''} onChange={e=>setField('department',e.target.value)}><option value="">Select department</option>{departmentOptions.map(department=><option key={department} value={department}>{department}</option>)}{form.department&&!departmentOptions.includes(form.department)&&<option value={form.department}>Existing: {form.department}</option>}</select></label>
                 <label className="text-xs font-semibold">Programme<input className="input mt-1" maxLength={120} value={form.programme||''} onChange={e=>setField('programme',e.target.value)} placeholder="B.Sc. Computer Science"/></label>
                 <label className="text-xs font-semibold">Level<input className="input mt-1" maxLength={24} value={form.level||''} onChange={e=>setField('level',e.target.value)} placeholder="300 level"/></label>
                 <label className="text-xs font-semibold">Starts<input className="input mt-1" type="datetime-local" required value={form.starts_at} onChange={e=>setField('starts_at',e.target.value)}/></label>

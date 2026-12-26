@@ -18,6 +18,7 @@ const TYPE_ICON = {
   purchase_started:     '🛍️',
   purchase_request:      '🛒',
   order_processing:     '📦',
+  class_alert:           '🎓',
 }
 
 export default function Notifications() {

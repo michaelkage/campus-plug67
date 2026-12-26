@@ -3,7 +3,7 @@ import fs from 'node:fs'
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261226140000_department_identity_and_registry.sql')
-const officialCatalog = read('../supabase/migrations/20261226150000_official_unilag_department_catalog.sql')
+const officialCatalog = read('../supabase/migrations/20261226114622_official_unilag_department_catalog.sql')
 const api = read('../department-api/src/main.rs')
 const apiClient = read('../src/lib/departmentApi.ts')
 const workspace = read('../src/pages/DepartmentWorkspace.tsx')

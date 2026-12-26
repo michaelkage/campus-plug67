@@ -309,7 +309,7 @@ export default function Auth() {
             <div className="mt-5 rounded-md border border-primary/20 bg-primary/[0.04] p-4 text-center">
               <p className="text-sm font-bold text-on-surface">Department Plug student or staff?</p>
               <p className="mt-1 text-xs leading-5 text-on-surface-variant">Use your matric number and department-issued password if you prefer separate credentials.</p>
-              <Link to="/department" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-primary/30 px-4 text-sm font-bold text-primary transition-colors hover:bg-primary/10">
+              <Link to="/department-login" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-primary/30 px-4 text-sm font-bold text-primary transition-colors hover:bg-primary/10">
                 Open department login
                 <ArrowRight size={15} className="ml-2" />
               </Link>

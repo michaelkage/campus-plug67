@@ -1,7 +1,7 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldCheck, AlertCircle, Plus, Pencil, X, CheckCircle2, Users } from 'lucide-react'
+import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldCheck, AlertCircle, Plus, Pencil, X, CheckCircle2, Users, Copy } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
@@ -169,6 +169,44 @@ export default function Timetable() {
     toast.success('Message scanned. Review every field before publishing.')
   }
 
+  const copyWorkflowPayload = async () => {
+    if (!profile?.university || !form.course_code.trim() || !form.title.trim() || !form.starts_at) {
+      toast.error('Add the university, course code, title and start time first.')
+      return
+    }
+    if (form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) {
+      toast.error('End time must be after the start time.')
+      return
+    }
+    const payload = {
+      ...(form.id ? { id: form.id } : {}),
+      university: profile.university,
+      department: form.department || null,
+      programme: form.programme || null,
+      level: form.level || null,
+      course_code: form.course_code.trim().toUpperCase(),
+      title: form.title.trim(),
+      lecturer: form.lecturer || null,
+      starts_at: new Date(form.starts_at).toISOString(),
+      ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
+      venue: form.venue || null,
+      attendance_required: form.attendance_required,
+      attendance_notes: form.attendance_notes || null,
+      attendance_url: safeUrl(form.attendance_url),
+      class_url: safeUrl(form.class_url),
+      drive_url: safeUrl(form.drive_url),
+      materials_url: safeUrl(form.materials_url),
+      status: form.status,
+      verification_status: form.verification_status,
+    }
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+      toast.success('Workflow JSON copied. Paste it into GitHub Actions → Publish academic timetable updates.')
+    } catch {
+      toast.error('Clipboard access is unavailable. Check browser permissions and try again.')
+    }
+  }
+
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!profile?.university) return toast.error('Your profile needs a university before publishing class updates.')
@@ -317,9 +355,12 @@ export default function Timetable() {
                 {parseWarnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-bold text-amber-500">Needs a quick human check</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-on-surface-variant">{parseWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
                 <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">The scanner only fills details it can recognise. It does not guess missing dates or times. Check the fields above before publishing; the raw message is not visible to students.</p>
               </div>
-              <div className="flex flex-col-reverse gap-2 border-t border-outline-variant pt-4 sm:flex-row sm:justify-end">
-                <button type="button" className="btn-secondary" onClick={()=>setShowEditor(false)}>Cancel</button>
-                <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : <><CheckCircle2 size={15}/> Publish timetable update</>}</button>
+              <div className="flex flex-col-reverse gap-2 border-t border-outline-variant pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" className="btn-secondary text-xs" onClick={()=>void copyWorkflowPayload()}><Copy size={14}/> Copy workflow JSON</button>
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button type="button" className="btn-secondary" onClick={()=>setShowEditor(false)}>Cancel</button>
+                  <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : <><CheckCircle2 size={15}/> Publish timetable update</>}</button>
+                </div>
               </div>
             </form>
           </section>

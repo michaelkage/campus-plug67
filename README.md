@@ -233,3 +233,15 @@ cargo test --all-targets
 ```
 
 The Department API workflow runs these checks when its source or departmental schema migrations change on `main` or in a pull request targeting `main`.
+
+
+## Phase 5 — Student experience and session reliability
+
+Phase 5 begins by fixing the two reliability problems that interrupt everyday student use:
+
+- **Stale deployment chunks:** Vite lazy-route preload failures trigger one guarded reload so a tab left open across a deployment can fetch the current asset manifest. A repeated failure is allowed to reach the React error boundary instead of entering a reload loop. The Workbox static-asset cache name is versioned so old cached script/style entries are retired.
+- **Remember me:** password and passkey sign-in share the same preference. When enabled, Supabase keeps the refresh session in device-local storage; when disabled, the session is stored in tab-scoped session storage and is cleared when that tab is closed. The sign-in screen explains that the option should be disabled on shared devices.
+- **Session restoration:** initial session lookup and auth-state events are versioned so a late initial read cannot overwrite a newer sign-in/sign-out event. Bootstrap failures are logged and release the loading gate instead of leaving the app stuck on its loading screen.
+- **Regression coverage:** `scripts/phase5-session-recovery-regression.mjs` is part of `npm run test:platform-integrity`.
+
+Session persistence is not an indefinite login guarantee: Supabase access/refresh-token validity, server-side revocation, and account security policies still apply. Signing out removes the session from both browser storage locations.

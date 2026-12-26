@@ -84,7 +84,7 @@ assert.ok(nav.includes("['/department','Department Plug',GraduationCap]"), 'Main
 assert.ok(bottomNav.includes("label: 'Department Plug', note: 'Your classes, attendance and resources'"), 'Mobile navigation must expose Department Plug')
 for (const value of ['fetchDepartmentSessions','getDepartmentToken','department-class-sessions','source: \'department\'','Open department attendance']) assert.ok(timetable.includes(value), `Main Campus Plug timetable missing integrated department classes: ${value}`)
 assert.ok(auth.includes('clearDepartmentToken();await supabase.auth.signOut()'), 'Campus Plug sign-out must clear the integrated department session')
-assert.ok(auth.includes('if(!nextSession?.user){clearDepartmentToken();'), 'Lost Campus Plug sessions must clear integrated department access')
+assert.ok(/if\(!nextSession\?\.user\)\s*\{\s*clearDepartmentToken\(\)/.test(auth), 'Lost Campus Plug sessions must clear integrated department access')
 assert.ok(auth.includes("supabase.functions.invoke('sign-in-with-matric'"), 'Campus Plug auth must exchange matric sign-in through the secure Edge Function')
 assert.ok(auth.includes('supabase.auth.setSession({access_token,refresh_token})'), 'Matric sign-in must establish a normal Supabase session')
 for (const value of ['consume_rate_limit_keyed','campus_plug_user_id','auth.admin.getUserById','signInWithPassword','p_limit: 5','p_window_seconds: 900','Invalid matric number or password']) assert.ok(matricSignIn.includes(value), `Matric sign-in security missing ${value}`)

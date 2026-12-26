@@ -22,7 +22,7 @@ WHERE id = 'cacf7055-6911-4053-848e-5d24f57a3f4b';
 
 UPDATE public.group_chats
 SET name = replace(name, 'University Of Lagos', 'University of Lagos')
-WHERE id = '32094d04-3bfa-4a1d-a545-501cc65a850c';
+WHERE name LIKE '%University Of Lagos%';
 
 CREATE OR REPLACE FUNCTION public.canonicalize_university_value()
 RETURNS trigger

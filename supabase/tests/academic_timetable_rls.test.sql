@@ -2,12 +2,18 @@
 -- Runs against the disposable local Supabase database during supabase test db.
 
 begin;
+
+-- Canonical university values are directory-backed. Add a second test-only
+-- institution so cross-campus isolation remains covered without free-text labels.
+insert into public.institutions (name, slug, country_code, timezone, is_active)
+values ('Other Test University', 'other-test-university', 'NG', 'Africa/Lagos', true)
+on conflict (normalized_name) do nothing;
 select plan(19);
 
 insert into public.academic_class_sessions (
   id, university, course_code, title, starts_at, status, verification_status
 ) values
-  ('c4000000-0000-4000-8000-000000000004', 'Campus test University', 'CSC 200', 'Algorithms', '2027-01-12 09:00:00+01', 'scheduled', 'confirmed'),
+  ('c4000000-0000-4000-8000-000000000004', 'University of Lagos', 'CSC 200', 'Algorithms', '2027-01-12 09:00:00+01', 'scheduled', 'confirmed'),
   ('c5000000-0000-4000-8000-000000000005', 'Other Test University', 'MTH 201', 'Calculus', '2027-01-12 11:00:00+01', 'scheduled', 'provisional');
 
 insert into auth.users (
@@ -26,8 +32,8 @@ select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
 insert into public.profiles (id, email, full_name, university)
 values
-  ('c1000000-0000-4000-8000-000000000001', 'academic-admin@campusplug.test', 'Academic Admin', 'Campus Test University'),
-  ('c2000000-0000-4000-8000-000000000002', 'academic-student-a@campusplug.test', 'Student A', 'Campus Test University'),
+  ('c1000000-0000-4000-8000-000000000001', 'academic-admin@campusplug.test', 'Academic Admin', 'University of Lagos'),
+  ('c2000000-0000-4000-8000-000000000002', 'academic-student-a@campusplug.test', 'Student A', 'University of Lagos'),
   ('c3000000-0000-4000-8000-000000000003', 'academic-student-b@campusplug.test', 'Student B', 'Other Test University')
 on conflict (id) do update set
   email = excluded.email,
@@ -50,7 +56,7 @@ select set_config('request.jwt.claims', '{"sub":"c2000000-0000-4000-8000-0000000
 
 select is(auth.uid()::text, 'c2000000-0000-4000-8000-000000000002', 'Student JWT subject is available to RLS');
 select is(auth.jwt() ->> 'role', 'authenticated', 'Student JWT role is available to RLS');
-select is((select university from public.profiles where id = auth.uid()), 'Campus Test University', 'Student can resolve their own university profile');
+select is((select university from public.profiles where id = auth.uid()), 'University of Lagos', 'Student can resolve their own university profile');
 
 select is(
   (select count(*) from public.academic_class_sessions),
@@ -68,7 +74,7 @@ select is_empty(
 );
 select throws_ok(
   $$insert into public.academic_class_sessions (university, course_code, title, starts_at)
-    values ('Campus Test University', 'CSC 999', 'Forged class', now())$$,
+    values ('University of Lagos', 'CSC 999', 'Forged class', now())$$,
   '42501', null,
   'Students cannot publish timetable sessions'
 );
@@ -98,7 +104,7 @@ select is(auth.jwt() -> 'app_metadata' ->> 'role', 'admin', 'Admin app metadata 
 
 select results_eq(
   $$select course_code from public.save_academic_class_session(
-    '{"university":"Campus Test University","course_code":"CSC 301","title":"Data Structures","starts_at":"2027-01-12T10:00:00+01:00","ends_at":"2027-01-12T12:00:00+01:00","attendance_required":true,"attendance_notes":"Bring student ID and sign the attendance sheet.","attendance_url":"https://forms.google.com/test","drive_url":"https://drive.google.com/drive/folders/test","verification_status":"confirmed"}'::jsonb,
+    '{"university":"University of Lagos","course_code":"CSC 301","title":"Data Structures","starts_at":"2027-01-12T10:00:00+01:00","ends_at":"2027-01-12T12:00:00+01:00","attendance_required":true,"attendance_notes":"Bring student ID and sign the attendance sheet.","attendance_url":"https://forms.google.com/test","drive_url":"https://drive.google.com/drive/folders/test","verification_status":"confirmed"}'::jsonb,
     'CSC 301 lecture: attendance is mandatory.',
     'CSC 300L class GC'
   )$$,
@@ -139,7 +145,7 @@ select set_config('request.jwt.claim.sub', '', true);
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select results_eq(
   $$select course_code from public.save_academic_class_session(
-    '{"university":"Campus Test University","course_code":"CSC 302","title":"Operating Systems","starts_at":"2027-01-13T10:00:00+01:00","attendance_required":false,"verification_status":"provisional"}'::jsonb,
+    '{"university":"University of Lagos","course_code":"CSC 302","title":"Operating Systems","starts_at":"2027-01-13T10:00:00+01:00","attendance_required":false,"verification_status":"provisional"}'::jsonb,
     null,
     null
   )$$,

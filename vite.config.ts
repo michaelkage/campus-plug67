@@ -55,7 +55,7 @@ export default defineConfig(({ mode }) => ({
           urlPattern: ({ request }) => request.destination === 'style' || request.destination === 'script' || request.destination === 'worker',
           handler: 'NetworkFirst',
           options: {
-            cacheName: 'static-network-first-v2',
+            cacheName: 'static-network-first-v3',
             networkTimeoutSeconds: 3,
             expiration: { maxEntries: 120, maxAgeSeconds: 86400 },
             cacheableResponse: { statuses: [0, 200] },

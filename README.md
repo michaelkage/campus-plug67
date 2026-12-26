@@ -27,7 +27,11 @@
 | **Career** | PlugScore | Dynamic 500–1000, DB triggers: +50 sale, +10 EXIF, -100 dispute |
 | **Career** | Verified Resume PDF | `jsPDF` with live QR code → `/verify/:id` public route |
 | **Passkeys** | Registration & Auth | Challenge → biometric → signature verify → session token |
-| **UI/UX** | Page transitions | Framer Motion `AnimatePresence` + spring |
+| **UI/UX** | Page transitions and micro-interactions | Framer Motion route, card, menu and navigation motion with reduced-motion support |
+| **UI/UX** | Motion and visual system | Theme-aware animated campus grid, tactile hover/press states, animated loading surfaces and focus glow |
+| **UI/UX** | Mobile navigation | Safe-area-aware bottom bar, keyboard-trapped More sheet, Escape handling and route-aware dismissal |
+| **UI/UX** | Display themes | Material Light, Material Dark and AMOLED, with profile-synced preferences |
+| **Accessibility** | Motion preferences | System reduced-motion plus the synced in-app preference controls CSS and Framer Motion |
 | **UI/UX** | Real-time activity feed | Supabase Realtime subscription, prepend-on-insert |
 | **Perf** | Edge AI Proxy | Semantic chat interceptor via `@google/genai` |
 | **PWA** | Offline support | Workbox network-first for API, cache-first for images |
@@ -158,6 +162,13 @@ By deploying, interacting with, or registering on Campus Plug, users and adminis
 *These terms are subject to change. Ensure you consult with a legal professional before launching commercially.*
 
 ---
+
+
+## Phase 4 visual and interaction system
+
+The authenticated shell uses a restrained, theme-aware campus grid and ambient light, with route/page entrance motion, tactile card and button states, polished navigation surfaces, animated loading placeholders, and responsive bottom navigation. Motion is intentionally limited to opacity and small transforms so it stays lightweight; the app's **Reduce motion** preference is combined with the operating-system preference and is respected by Framer Motion as well as CSS.
+
+Settings exposes all three supported display modes: **Material Light**, **Material Dark**, and **AMOLED**. The mobile **More** sheet supports Escape-to-close, keyboard focus containment, safe-area spacing, and automatic dismissal after navigation. Focus rings, high-contrast states, and reduced-motion fallbacks remain available.
 
 ## Academic timetable updates
 

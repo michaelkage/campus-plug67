@@ -21,6 +21,9 @@ export function getNotificationPath(notification) {
     case 'purchase_request':
     case 'order_processing':
       return transactionId ? `/safe-swap?tx=${encodeURIComponent(transactionId)}` : '/safe-swap'
+    case 'class_alert':
+    case 'class_reminder':
+      return '/timetable'
     case 'credit_topup':
       return '/wallet'
     case 'badge_earned':

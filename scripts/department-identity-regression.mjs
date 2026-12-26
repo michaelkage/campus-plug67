@@ -3,6 +3,7 @@ import fs from 'node:fs'
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261226140000_department_identity_and_registry.sql')
+const officialCatalog = read('../supabase/migrations/20261226150000_official_unilag_department_catalog.sql')
 const api = read('../department-api/src/main.rs')
 const apiClient = read('../src/lib/departmentApi.ts')
 const workspace = read('../src/pages/DepartmentWorkspace.tsx')
@@ -25,6 +26,9 @@ for (const value of [
   'cp_departments_api_read',
   'GRANT SELECT ON public.cp_departments TO cp_department_api',
 ]) assert.ok(migration.includes(value), `Identity migration missing invariant: ${value}`)
+
+assert.equal((officialCatalog.match(/\\('University of Lagos',/g) || []).length, 98, 'Official UNILAG catalogue must seed 98 departments')
+for (const value of ['Architecture','Basic Clinical Sciences','Communication and Media Studies','Computing and Informatics','Health Professions','Physical and Earth Sciences','Building Department']) assert.ok(officialCatalog.includes(value), `Official department catalogue missing ${value}`)
 
 for (const value of [
   '/auth/v1/user',

@@ -34,7 +34,7 @@ export default function DepartmentWorkspace() {
   const [linkRequired,setLinkRequired]=useState(false)
   const [disabled,setDisabled]=useState(false)
   const [error,setError]=useState('')
-  const [matric,setMatric]=useState(profile?.matric_number||'')
+  const [matric,setMatric]=useState('')
   const [departmentPassword,setDepartmentPassword]=useState('')
   const [mustChange,setMustChange]=useState(false)
   const [currentPassword,setCurrentPassword]=useState('')

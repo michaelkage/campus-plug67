@@ -23,7 +23,6 @@ export const DEPARTMENTS = [
   'Sciences',
   'Medicine & Health Sciences',
   'Arts & Humanities',
-  'Social Sciences',
   'Agriculture & Food Sciences',
   'Other',
 ]
@@ -196,15 +195,6 @@ export const PROGRAMMES_BY_DEPARTMENT = {
     'Philosophy',
     'Theatre Arts',
     'Fine Arts',
-    'Other',
-  ],
-  'Social Sciences': [
-    'Economics',
-    'Geography',
-    'Political Science',
-    'Psychology',
-    'Sociology',
-    'Mass Communication',
     'Other',
   ],
   'Agriculture & Food Sciences': [

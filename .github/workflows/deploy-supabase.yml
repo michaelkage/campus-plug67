@@ -134,6 +134,9 @@ jobs:
           # and 20261223133000. Revert the shadow history entries so db push can
           # apply the canonical files and make Git the source of migration truth.
           supabase migration repair 20261223113007 20261223114300 --status reverted --linked
+          # Academic group edit/delete policy was applied through the Supabase connector
+          # under an execution-time version; the canonical migration now lives in Git.
+          supabase migration repair 20261226141332 --status reverted --linked
 
       - name: Apply database migrations
         shell: bash

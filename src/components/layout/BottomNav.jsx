@@ -87,7 +87,7 @@ export default function BottomNav() {
             </NavLink>
           ))}
           <button type="button" onClick={() => setMoreOpen(value => !value)} aria-expanded={moreOpen} aria-controls="mobile-more-menu" aria-label="More navigation" ref={moreTriggerRef} className="min-h-12 min-w-0 flex-1">
-            <motion.div className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1" whileTap={{ scale: 0.92 }}>
+            <motion.div className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1" whileTap={reduceMotion ? undefined : { scale: 0.92 }}>
               <motion.span animate={reduceMotion ? undefined : { rotate: moreOpen ? 90 : 0, y: moreActive ? -2 : 0 }} transition={{ type: 'spring', stiffness: 360, damping: 22 }} className={`rounded-md p-2 ${moreActive || moreOpen ? 'bg-primary/15 text-primary' : 'text-on-surface-variant'}`}>
                 {moreOpen ? <X size={19}/> : <MoreHorizontal size={19}/>}
               </motion.span>
@@ -107,7 +107,7 @@ export default function BottomNav() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {moreLinks.map(({ to, icon: Icon, label, note }, index) => (
-                  <motion.div key={to} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: index * 0.025 }}>
+                  <motion.div key={to} initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={reduceMotion ? undefined : { opacity: 1, y: 0 }} transition={{ delay: reduceMotion ? 0 : index * 0.025 }}>
                     <Link to={to} onClick={() => setMoreOpen(false)} className={`flex min-h-[76px] items-center gap-2 rounded-xl border p-3 transition-colors ${location.pathname === to ? 'border-primary bg-primary/10' : 'border-outline-variant bg-surface-container-high hover:border-primary/50'}`}>
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={17}/></span>
                       <span className="min-w-0"><span className="block truncate text-xs font-bold">{label}</span><span className="mt-0.5 block text-[10px] leading-4 text-on-surface-variant">{note}</span></span>

@@ -7,6 +7,7 @@ const authPage = read('src/pages/Auth.jsx')
 const entry = read('src/main.tsx')
 const vite = read('vite.config.ts')
 const home = read('src/pages/Home.jsx')
+const topNav = read('src/components/layout/TopNav.jsx')
 
 const requireText = (source, text, label) => {
   if (!source.includes(text)) throw new Error(`Phase 5 regression: ${label} missing (${text})`)
@@ -34,6 +35,15 @@ requireText(home, "['student-upcoming-classes', currentUniversity, upcomingRange
 requireText(home, 'requiredAttendanceCount', 'upcoming attendance requirement count')
 requireText(home, 'Open attendance link for', 'direct attendance link access')
 requireText(home, 'Coming up this week', 'weekly academic command centre')
+requireText(topNav, 'bg-[var(--md-surface-container-high)]', 'opaque account dropdown surface')
+requireText(topNav, 'max-h-[min(78vh,38rem)]', 'scrollable account menu on short screens')
+requireText(topNav, 'Your account', 'visible account menu grouping')
+requireText(topNav, 'Campus activity', 'visible campus activity menu grouping')
+requireText(topNav, 'My Profile', 'profile navigation item')
+requireText(topNav, 'My Listings', 'listing navigation item')
+requireText(topNav, 'My Rentals', 'rental navigation item')
+requireText(topNav, 'Sign Out', 'sign-out navigation item')
+
 requireText(home, 'to=\"/timetable\"', 'student timetable navigation')
 
 const recoveryGuard = entry.indexOf('if (!attemptedAt || Date.now() - attemptedAt > 30_000)')

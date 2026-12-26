@@ -77,7 +77,7 @@ export function setAuthPersistence(rememberMe: boolean) {
   }
 }
 
-const rawSupabase=createClient<Database>(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:AUTH_STORAGE_KEY,storage:authStorage,flowType:'pkce'},realtime:{params:{eventsPerSecond:12}},global:{headers:{'x-app-version':'3.1.0'},fetch:debugFetch}})
+const rawSupabase=createClient<Database>(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:AUTH_STORAGE_KEY,storage:authStorage,flowType:'pkce',experimental:{passkey:true}},realtime:{params:{eventsPerSecond:12}},global:{headers:{'x-app-version':'3.1.0'},fetch:debugFetch}})
 type TypedRpcClient=Omit<typeof rawSupabase,'rpc'>&{rpc<Name extends RpcName>(name:Name,args:RpcDefinitions[Name]['Args']):Promise<RpcResult<Name>>;rpc(name:string,args?:Record<string,unknown>):Promise<{data:unknown;error:{message:string}|null}>}
 export const supabase:TypedRpcClient=rawSupabase as unknown as TypedRpcClient
 export { SUPABASE_URL, SUPABASE_ANON_KEY }

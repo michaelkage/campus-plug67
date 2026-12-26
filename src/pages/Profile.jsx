@@ -357,15 +357,15 @@ export default function Profile() {
               <input className="input" placeholder="Full name" value={form.full_name || ''}
                 onChange={e => setForm(f => ({ ...f, full_name: e.target.value }))} />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <select aria-label="Department" className="input" value={form.department || ''}
+                <select aria-label="Faculty" className="input" value={form.department || ''}
                   onChange={e => setForm(f => ({ ...f, department: e.target.value, course: '' }))}>
-                  <option value="">Select department</option>
+                  <option value="">Select faculty</option>
                   {form.department && !DEPARTMENTS.includes(form.department) && <option value={form.department}>{form.department} (current)</option>}
                   {DEPARTMENTS.map(department => <option key={department} value={department}>{department}</option>)}
                 </select>
-                <select aria-label="Course / Programme" className="input" value={form.course || ''}
+                <select aria-label="Department / Programme" className="input" value={form.course || ''}
                   onChange={e => setForm(f => ({ ...f, course: e.target.value }))}>
-                  <option value="">Choose a department first</option>
+                  <option value="">Choose a faculty first</option>
                   {form.course && !getProgrammesForDepartment(form.department).includes(form.course) && <option value={form.course}>{form.course} (current)</option>}
                   {getProgrammesForDepartment(form.department).map(programme => <option key={programme} value={programme}>{programme}</option>)}
                 </select>

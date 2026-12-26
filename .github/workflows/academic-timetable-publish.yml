@@ -3,8 +3,14 @@ name: Publish academic timetable updates
 on:
   workflow_dispatch:
     inputs:
+      university:
+        description: Select the canonical campus for these class updates
+        required: true
+        type: choice
+        options:
+          - University of Lagos
       payload:
-        description: JSON object or array of class sessions (university, course_code, title, starts_at required)
+        description: JSON object or array of class sessions (course_code, title, starts_at required; university is supplied above)
         required: true
         type: string
       source_message:
@@ -34,6 +40,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           CLASS_PAYLOAD: ${{ inputs.payload }}
+          SELECTED_UNIVERSITY: ${{ inputs.university }}
           SOURCE_MESSAGE: ${{ inputs.source_message }}
           SOURCE_GROUP: ${{ inputs.source_group }}
         run: |
@@ -44,18 +51,23 @@ jobs:
           const key = process.env.SUPABASE_SERVICE_ROLE_KEY
           if (!baseUrl || !key) fail('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY repository secret.')
 
+          const university = process.env.SELECTED_UNIVERSITY || ''
+          if (university !== 'University of Lagos') fail('Choose a university from the approved directory.')
+
           let decoded
           try { decoded = JSON.parse(process.env.CLASS_PAYLOAD || '') }
           catch { fail('Payload must be valid JSON.') }
           const items = Array.isArray(decoded) ? decoded : [decoded]
           if (!items.length || items.length > 30) fail('Provide between 1 and 30 class sessions.')
 
-          const required = ['university', 'course_code', 'title', 'starts_at']
+          const required = ['course_code', 'title', 'starts_at']
           const allowedStatuses = new Set(['scheduled', 'cancelled', 'completed'])
           const allowedVerification = new Set(['provisional', 'confirmed'])
           for (const [index, item] of items.entries()) {
             if (!item || typeof item !== 'object' || Array.isArray(item)) fail(`Item ${index + 1} must be a JSON object.`)
             for (const key of required) if (typeof item[key] !== 'string' || !item[key].trim()) fail(`Item ${index + 1}: ${key} is required.`)
+            if (item.university && item.university.trim().toLowerCase() !== university.toLowerCase()) fail(`Item ${index + 1}: university must match the selected campus.`)
+            item.university = university
             const start = Date.parse(item.starts_at)
             if (!Number.isFinite(start)) fail(`Item ${index + 1}: starts_at must be a valid ISO date/time.`)
             if (item.ends_at) {

@@ -1,8 +1,8 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bell, BookOpen, FileText, GraduationCap, MapPin, MessageCircle, Paperclip, Send, Sparkles, Users, Zap } from 'lucide-react'
+import { Bell, BookOpen, FileText, GraduationCap, MapPin, MessageCircle, Paperclip, Send, Sparkles, Users, X, Zap } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'

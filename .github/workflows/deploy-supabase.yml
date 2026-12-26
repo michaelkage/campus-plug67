@@ -77,6 +77,28 @@ jobs:
           [[ "$host" =~ ^[a-z0-9]{20}$ ]] || { echo "Could not derive a valid Supabase project ref from SUPABASE_URL"; exit 1; }
           echo "ref=$host" >> "$GITHUB_OUTPUT"
 
+      - name: Configure native Supabase Auth passkeys
+        shell: bash
+        run: |
+          set -euo pipefail
+          auth_url="https://api.supabase.com/v1/projects/${{ steps.project.outputs.ref }}/config/auth"
+          payload='{"passkey_enabled":true,"webauthn_rp_display_name":"Campus Plug","webauthn_rp_id":"michaelkage.github.io","webauthn_rp_origins":"https://michaelkage.github.io"}'
+          curl --fail-with-body --silent --show-error \
+            --request PATCH "$auth_url" \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "$payload" >/dev/null
+          config="$(curl --fail-with-body --silent --show-error \
+            --request GET "$auth_url" \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN")"
+          echo "$config" | jq -e '
+            .passkey_enabled == true and
+            .webauthn_rp_display_name == "Campus Plug" and
+            .webauthn_rp_id == "michaelkage.github.io" and
+            .webauthn_rp_origins == "https://michaelkage.github.io"
+          ' >/dev/null
+          echo "Native passkeys enabled for the Campus Plug production origin."
+
       - name: Synchronize Edge Function service credentials
         shell: bash
         run: |

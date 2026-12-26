@@ -2,9 +2,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bell, BookOpen, FileText, GraduationCap, MapPin, MessageCircle, Paperclip, Send, Sparkles, Users, X, Zap } from 'lucide-react'
+import { Bell, BookOpen, FileText, Forward, GraduationCap, MapPin, MessageCircle, Paperclip, Pencil, Send, Sparkles, Trash2, Users, X, Zap } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { supabase } from '@/lib/supabase'
+import { supabase, scanChatMessage } from '@/lib/supabase'
+import { writeSecurityAudit } from '@/lib/audit'
 import { useAuth } from '@/contexts/AuthContext'
 import { ReferralCard } from '@/components/ui/Referral'
 import { ThemeToggle } from '@/components/ui/ThemeToggle'
@@ -20,6 +21,11 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
   const [caption,setCaption]=useState('');
   const [uploading,setUploading]=useState(false);
   const [replyTarget,setReplyTarget]=useState<any>(null);
+  const [editingMessageId,setEditingMessageId]=useState<string|null>(null);
+  const [editText,setEditText]=useState('');
+  const [forwardMessage,setForwardMessage]=useState<any>(null);
+  const [forwardTargetGroupId,setForwardTargetGroupId]=useState('');
+  const [forwarding,setForwarding]=useState(false);
   const [typingNames,setTypingNames]=useState<string[]>([]);
   const typingChannelRef=useRef<any>(null);
   const typingTimeoutRef=useRef<ReturnType<typeof setTimeout>|null>(null);
@@ -148,6 +154,80 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     void qc.invalidateQueries({queryKey:['group-message-reactions',selected.id]});
   };
 
+  const handleEdit=async(messageId:string)=>{
+    const body=editText.trim();
+    if(!body||!selected)return;
+    try{
+      const scan=await scanChatMessage('temp-group-edit-'+messageId,userId,selected.id,body,'academic-group') as {flagged?:boolean;confidence?:number}|null;
+      if(scan?.flagged&&(scan.confidence??1)>=0.8)throw new Error('Trust Guard blocked this edited message.');
+      const {data,error}=await (supabase as any).from('group_chat_messages').update({body}).eq('id',messageId).eq('sender_id',userId).select('*').single();
+      if(error)throw error;
+      try{await writeSecurityAudit('group_chat_message',messageId,'edit',{group_id:selected.id})}catch(auditError){console.error('Group message edit audit failed:',auditError)}
+      setEditingMessageId(null);setEditText('');
+      void qc.invalidateQueries({queryKey:['group-messages',selected.id]});
+      toast.success('Message updated');
+    }catch(error:any){toast.error(error?.message||'Could not edit message')}
+  };
+
+  const handleDelete=async(message:any)=>{
+    if(!selected||!window.confirm('Delete this message for everyone in this group?'))return;
+    const storagePath=message.metadata?.storage_path;
+    try{
+      const {error}=await (supabase as any).from('group_chat_messages').update({body:'[Message deleted]',deleted_at:new Date().toISOString()}).eq('id',message.id).eq('sender_id',userId);
+      if(error)throw error;
+      if(storagePath){
+        const {error:storageError}=await supabase.storage.from('campus-chat-media').remove([storagePath]);
+        if(storageError)console.error('Deleted group message attachment cleanup failed:',storageError);
+      }
+      try{await writeSecurityAudit('group_chat_message',message.id,'delete',{group_id:selected.id,message_type:message.message_type})}catch(auditError){console.error('Group message delete audit failed:',auditError)}
+      setEditingMessageId(null);setReplyTarget(null);
+      void qc.invalidateQueries({queryKey:['group-messages',selected.id]});
+      void qc.invalidateQueries({queryKey:['academic-group-unread',userId]});
+      toast.success('Message deleted');
+    }catch(error:any){toast.error(error?.message||'Could not delete message')}
+  };
+
+  const handleForward=async()=>{
+    if(!forwardMessage||!forwardTargetGroupId||forwarding)return;
+    const target=(groups as any[]).find(group=>group.id===forwardTargetGroupId);
+    if(!target)return;
+    setForwarding(true);
+    let copiedPath:string|null=null;
+    try{
+      const body=forwardMessage.body==='Photo'||forwardMessage.body==='Video'?'':(forwardMessage.body||'');
+      if(body.trim()){
+        const scan=await scanChatMessage('temp-group-forward-'+forwardMessage.id,userId,target.id,body,'academic-group') as {flagged?:boolean;confidence?:number}|null;
+        if(scan?.flagged&&(scan.confidence??1)>=0.8)throw new Error('Trust Guard blocked this forwarded message.');
+      }
+      const metadata:any={forwarded_from_message_id:forwardMessage.id,forwarded_from_group:selected?.name||'Academic group'};
+      const sourcePath=forwardMessage.metadata?.storage_path;
+      if(sourcePath){
+        const {data:blob,error:downloadError}=await supabase.storage.from('campus-chat-media').download(sourcePath);
+        if(downloadError||!blob)throw downloadError||new Error('The original attachment is unavailable.');
+        const safeName=String(forwardMessage.metadata?.file_name||'attachment').replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100);
+        copiedPath=target.id+'/'+userId+'/'+crypto.randomUUID()+'-'+safeName;
+        const {error:uploadError}=await supabase.storage.from('campus-chat-media').upload(copiedPath,blob,{contentType:forwardMessage.metadata?.mime_type||blob.type||'application/octet-stream',upsert:false});
+        if(uploadError)throw uploadError;
+        metadata.storage_path=copiedPath;
+        metadata.file_name=forwardMessage.metadata?.file_name||safeName;
+        metadata.mime_type=forwardMessage.metadata?.mime_type||blob.type;
+        metadata.size_bytes=forwardMessage.metadata?.size_bytes||blob.size;
+      }
+      const {data,error}=await (supabase as any).from('group_chat_messages').insert({
+        group_id:target.id,sender_id:userId,body:forwardMessage.body,message_type:forwardMessage.message_type||'text',metadata,
+      }).select('id').single();
+      if(error)throw error;
+      try{await writeSecurityAudit('group_chat_message',forwardMessage.id,'forward',{forwarded_message_id:data.id,from_group_id:selected?.id,to_group_id:target.id})}catch(auditError){console.error('Group message forward audit failed:',auditError)}
+      setForwardMessage(null);setForwardTargetGroupId('');
+      void qc.invalidateQueries({queryKey:['group-messages',target.id]});
+      toast.success('Message forwarded');
+    }catch(error:any){
+      if(copiedPath)await supabase.storage.from('campus-chat-media').remove([copiedPath]);
+      toast.error(error?.message||'Could not forward message');
+    }finally{setForwarding(false)}
+  };
+
+
   return <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
     <aside className="surface p-4">
       <div className="mb-4"><h2 className="font-bold">Your academic chats</h2><p className="mt-1 text-xs text-on-surface/50">You're automatically added to the rooms for your programme and faculty. Other departments' rooms stay private.</p></div>
@@ -172,13 +252,15 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     <section className="surface flex min-h-[560px] flex-col overflow-hidden">
       {selected?<><header className="flex items-center justify-between border-b border-outline-variant px-4 py-3"><div><h2 className="font-bold">{selected.name}</h2><p className="text-[10px] text-on-surface/45">{selected.group_scope==='faculty'?'Faculty-wide conversation':'Programme / department conversation'} · {selected.university}</p></div><span className="rounded-full border border-primary/20 px-2 py-1 text-[9px] font-bold text-primary">MEMBERS ONLY</span></header>
         <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
-          {(messages as any[]).map(m=>{const own=m.sender_id===userId;const seen=seenByMessage.get(m.id)||0;const reply=m.metadata?.reply_to_id?(messages as any[]).find(item=>item.id===m.metadata.reply_to_id):null;const messageReactions=reactionsByMessage.get(m.id)||[];return <div key={m.id} className={`flex ${own?'justify-end':'justify-start'}`}><div className={`max-w-[85%] rounded-xl border px-3 py-2 ${own?'border-primary/20 bg-primary/10':'border-outline-variant bg-surface-container-high'}`}><div className="mb-1 text-[10px] font-bold text-on-surface/45">{own?'You':m.profiles?.full_name||'Student'}</div>
-            {reply&&<div className="mb-2 rounded-md border-l-2 border-primary/50 bg-surface-container px-2 py-1 text-[10px]"><span className="font-bold text-primary">Replying to {reply.sender_id===userId?'yourself':reply.profiles?.full_name||'Student'}</span><p className="truncate text-on-surface/60">{reply.body||'Attachment'}</p></div>}
-            {m.message_type==='image'&&m.mediaUrl&&<a href={m.mediaUrl} target="_blank" rel="noreferrer"><img src={m.mediaUrl} alt={m.metadata?.file_name||'Shared image'} loading="lazy" className="mb-2 max-h-64 max-w-full rounded-lg object-contain"/></a>}
-            {m.message_type==='video'&&m.mediaUrl&&<video src={m.mediaUrl} controls playsInline preload="metadata" className="mb-2 max-h-64 max-w-full rounded-lg"/>}
-            {m.body&&m.body!=='Photo'&&m.body!=='Video'&&<p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>}
-            <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-on-surface/40">{new Date(m.created_at).toLocaleTimeString('en-NG',{hour:'2-digit',minute:'2-digit'})}{own&&<span className={seen?'text-primary':'text-on-surface/40'}>{seen?'✓✓ Seen':'✓ Sent'}</span>}</div>
-            <div className="mt-2 flex flex-wrap items-center gap-1">{['👍','❤️','😂','🔥'].map(emoji=>{const count=messageReactions.filter((r:any)=>r.emoji===emoji).length;const active=messageReactions.some((r:any)=>r.emoji===emoji&&r.user_id===userId);return <button key={emoji} type="button" onClick={()=>void toggleReaction(m.id,emoji)} aria-label={`React ${emoji}`} className={`rounded-full border px-2 py-0.5 text-xs ${active?'border-primary/50 bg-primary/15':'border-outline-variant/70 bg-surface-container/50'}`}>{emoji}{count>0&&<span className="ml-1 text-[9px]">{count}</span>}</button>})}<button type="button" onClick={()=>setReplyTarget(m)} className="ml-1 text-[10px] font-semibold text-primary hover:underline">Reply</button></div>
+          {(messages as any[]).map(m=>{const own=m.sender_id===userId;const seen=seenByMessage.get(m.id)||0;const deleted=Boolean(m.deleted_at);const canManage=own&&!deleted&&Date.now()-new Date(m.created_at).getTime()<60000;const reply=m.metadata?.reply_to_id?(messages as any[]).find(item=>item.id===m.metadata.reply_to_id):null;const messageReactions=reactionsByMessage.get(m.id)||[];return <div key={m.id} className={`flex ${own?'justify-end':'justify-start'}`}><div className={`max-w-[85%] rounded-xl border px-3 py-2 ${own?'border-primary/20 bg-primary/10':'border-outline-variant bg-surface-container-high'}`}><div className="mb-1 text-[10px] font-bold text-on-surface/45">{own?'You':m.profiles?.full_name||'Student'}</div>
+            {deleted?<p className="py-1 text-xs italic text-on-surface/45">[Message deleted]</p>:<>
+              {reply&&<div className="mb-2 rounded-md border-l-2 border-primary/50 bg-surface-container px-2 py-1 text-[10px]"><span className="font-bold text-primary">Replying to {reply.sender_id===userId?'yourself':reply.profiles?.full_name||'Student'}</span><p className="truncate text-on-surface/60">{reply.body||'Attachment'}</p></div>}
+              {m.message_type==='image'&&m.mediaUrl&&<a href={m.mediaUrl} target="_blank" rel="noreferrer"><img src={m.mediaUrl} alt={m.metadata?.file_name||'Shared image'} loading="lazy" className="mb-2 max-h-64 max-w-full rounded-lg object-contain"/></a>}
+              {m.message_type==='video'&&m.mediaUrl&&<video src={m.mediaUrl} controls playsInline preload="metadata" className="mb-2 max-h-64 max-w-full rounded-lg"/>}
+              {editingMessageId===m.id?<div className="space-y-2"><textarea className="input w-full text-sm" rows={3} value={editText} onChange={event=>setEditText(event.target.value)} aria-label="Edit group message"/><div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={()=>{setEditingMessageId(null);setEditText('')}}>Cancel</button><button type="button" className="btn-primary" onClick={()=>void handleEdit(m.id)} disabled={!editText.trim()}>Save</button></div></div>:m.body&&m.body!=='Photo'&&m.body!=='Video'&&<p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>}
+            </>}
+            <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-on-surface/40">{new Date(m.created_at).toLocaleTimeString('en-NG',{hour:'2-digit',minute:'2-digit'})}{m.edited_at&&!deleted&&<span className="ml-1">· edited</span>}{own&&<span className={seen?'text-primary':'text-on-surface/40'}>{seen?'✓✓ Seen':'✓ Sent'}</span>}</div>
+            {!deleted&&<div className="mt-2 flex flex-wrap items-center gap-1">{['👍','❤️','😂','🔥'].map(emoji=>{const count=messageReactions.filter((r:any)=>r.emoji===emoji).length;const active=messageReactions.some((r:any)=>r.emoji===emoji&&r.user_id===userId);return <button key={emoji} type="button" onClick={()=>void toggleReaction(m.id,emoji)} aria-label={`React ${emoji}`} className={`rounded-full border px-2 py-0.5 text-xs ${active?'border-primary/50 bg-primary/15':'border-outline-variant/70 bg-surface-container/50'}`}>{emoji}{count>0&&<span className="ml-1 text-[9px]">{count}</span>}</button>})}<button type="button" onClick={()=>setReplyTarget(m)} className="ml-1 text-[10px] font-semibold text-primary hover:underline">Reply</button><button type="button" onClick={()=>{setForwardMessage(m);setForwardTargetGroupId((groups as any[]).find(group=>group.id!==selected.id)?.id||'')}} className="text-[10px] font-semibold text-primary hover:underline"><Forward size={12} className="inline"/> Forward</button>{canManage&&<><button type="button" onClick={()=>{setEditingMessageId(m.id);setEditText(m.body)}} className="ml-1 text-[10px] font-semibold text-primary hover:underline"><Pencil size={12} className="inline"/> Edit</button><button type="button" onClick={()=>void handleDelete(m)} className="text-[10px] font-semibold text-error hover:underline"><Trash2 size={12} className="inline"/> Delete</button></>}</div>}
           </div></div>})}
           {!messages.length&&<div className="flex min-h-64 items-center justify-center text-center text-sm text-on-surface/40">This room is fresh. Start the conversation.</div>}
         </div>
@@ -187,6 +269,7 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
           {replyTarget&&<div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2"><div className="min-w-0"><p className="text-[10px] font-bold text-primary">Replying to {replyTarget.sender_id===userId?'yourself':replyTarget.profiles?.full_name||'Student'}</p><p className="truncate text-xs text-on-surface/60">{replyTarget.body||'Attachment'}</p></div><button type="button" className="icon-button" onClick={()=>setReplyTarget(null)} aria-label="Cancel reply"><X size={14}/></button></div>}
           <div className="mb-2 flex items-center gap-2"><button type="button" className="icon-button" onClick={()=>fileRef.current?.click()} disabled={uploading} title="Attach photo or video"><Paperclip size={17}/></button><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>void sendMedia(e.target.files?.[0])}/><input className="input min-w-0 flex-1" placeholder="Write a message…" value={text} onChange={e=>updateTyping(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendText()}}}/><button className="btn-primary" onClick={()=>void sendText()} disabled={!text.trim()}><Send size={15}/></button></div>
           <div className="flex items-center justify-between gap-2"><input className="input min-w-0 flex-1 text-xs" placeholder="Caption for next photo/video (optional)" value={caption} onChange={e=>setCaption(e.target.value)}/><span className="shrink-0 text-[9px] text-on-surface/40">{uploading?'Uploading…':'Images ≤8 MB · Videos ≤16 MB'}</span></div>
+        {forwardMessage&&<div className="modal-backdrop z-50"><button type="button" className="absolute inset-0" onClick={()=>{setForwardMessage(null);setForwardTargetGroupId('')}} aria-label="Close forward dialog"/><div className="modal-panel relative z-10"><div className="modal-header"><h2 className="font-bold">Forward message</h2><button type="button" className="icon-button" onClick={()=>setForwardMessage(null)} aria-label="Close forward dialog"><X size={16}/></button></div><div className="space-y-4 p-5"><p className="text-xs text-on-surface/55">Send this message to another academic room you belong to.</p><select className="input w-full" value={forwardTargetGroupId} onChange={event=>setForwardTargetGroupId(event.target.value)}><option value="">Choose a group</option>{(groups as any[]).filter(group=>group.id!==selected.id).map(group=><option key={group.id} value={group.id}>{group.group_scope==='faculty'?'Faculty · ':'Department · '}{group.name}</option>)}</select><div className="flex justify-end gap-2"><button type="button" className="btn-secondary" onClick={()=>setForwardMessage(null)}>Cancel</button><button type="button" className="btn-primary" onClick={()=>void handleForward()} disabled={!forwardTargetGroupId||forwarding}>{forwarding?'Forwarding…':'Forward'}</button></div></div></div></div>}
         </footer>
       </>:<div className="flex flex-1 items-center justify-center p-8 text-center"><div><MessageCircle className="mx-auto mb-3 text-primary" size={28}/><h2 className="font-bold">Your campus conversations</h2><p className="mt-1 max-w-sm text-sm text-on-surface/45">Pick your department or faculty room. Your memberships are managed automatically from your academic profile.</p></div></div>}
     </section>

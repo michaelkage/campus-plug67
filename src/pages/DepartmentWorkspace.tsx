@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, CalendarDays, CheckCircle2, CircleOff, ExternalLink, FileText, GraduationCap, Link2, LockKeyhole, Megaphone, RefreshCw, ShieldCheck, Unplug } from 'lucide-react'
+import { BookOpen, CalendarDays, CheckCircle2, CircleOff, ExternalLink, FileText, GraduationCap, LockKeyhole, Megaphone, RefreshCw, ShieldCheck, Unplug } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { supabase } from '@/lib/supabase'
@@ -24,7 +24,7 @@ import {
 type Resource = { id:string; title:string; url:string; kind:string; created_at:string }
 
 export default function DepartmentWorkspace() {
-  const { session, profile } = useAuth()
+  const { session } = useAuth()
   const [loading,setLoading]=useState(true)
   const [busy,setBusy]=useState(false)
   const [student,setStudent]=useState<DepartmentStudent|null>(null)

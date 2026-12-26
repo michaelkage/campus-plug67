@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Bell, Check, Fingerprint, Monitor, Moon, Smartphone, Sparkles, Sun, Trash2, Volume2 } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useAuth } from '@/contexts/AuthContext'
@@ -89,7 +89,7 @@ function PasskeySettings({user}){
  const [busy,setBusy]=useState(false)
  const [announcement,setAnnouncement]=useState('')
  const emailVerified=Boolean(user?.email_confirmed_at)
- const refresh=async()=>{
+ const refresh=useCallback(async()=>{
   if(!user?.id||!supported||!emailVerified)return
   setLoading(true)
   try{
@@ -98,8 +98,8 @@ function PasskeySettings({user}){
    setPasskeys(data||[])
   }catch(error){toast.error(error?.message||'Could not load passkeys')}
   finally{setLoading(false)}
- }
- useEffect(()=>{void refresh()},[user?.id,supported,emailVerified])
+ },[user?.id,supported,emailVerified])
+ useEffect(()=>{void refresh()},[refresh])
  const add=async()=>{
   if(!emailVerified){toast.error('Verify the email linked to this Campus Plug account first.');return}
   setBusy(true);setAnnouncement('Waiting for your device to create a passkey')

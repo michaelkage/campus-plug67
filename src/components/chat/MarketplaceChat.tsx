@@ -5,7 +5,7 @@ import { supabase, scanChatMessage } from '@/lib/supabase'
 import { writeSecurityAudit } from '@/lib/audit'
 import { useAuth } from '@/contexts/AuthContext'
 import { scanLive } from '@/lib/chatScanner'
-import { Shield, AlertTriangle, Send, Lock, Info, X, Pencil, Check, Trash2, Loader, Paperclip } from 'lucide-react'
+import { Shield, AlertTriangle, Send, Lock, Info, X, Pencil, Check, Trash2, Loader, Paperclip, Forward } from 'lucide-react'
 import { Database } from '@/types/database'
 
 type Message = Database['public']['Tables']['messages']['Row']
@@ -90,9 +90,10 @@ interface MessageBubbleProps {
   isOwn: boolean
   onEdit: (msgId: string, newContent: string, originalContent: string) => Promise<void>
   onDelete: (msgId: string, originalContent: string) => Promise<void>
+  onForward: (message: OptimisticMessage) => void
 }
 
-function MessageBubble({ message, isOwn, onEdit, onDelete }: MessageBubbleProps) {
+function MessageBubble({ message, isOwn, onEdit, onDelete, onForward }: MessageBubbleProps) {
   const { canEdit, msLeft } = useEditableMessage(isOwn ? message : null)
   const [editing, setEditing] = useState(false)
   const [editText, setEditText] = useState(message.content)
@@ -122,9 +123,10 @@ function MessageBubble({ message, isOwn, onEdit, onDelete }: MessageBubbleProps)
         )}
         <div className={`mt-0.5 flex items-center gap-2 ${isOwn ? 'justify-end' : 'justify-start'}`}>
           <div className="text-[10px] text-on-surface/35">{new Date(message.created_at).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}{isOwn && <span className="ml-1">{message.read ? '✓✓' : '✓'}</span>}</div>
-          {isOwn && !isDeleted && !editing && !message.isOptimistic && <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          {!isDeleted && !editing && !message.isOptimistic && <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
             {canEdit && <button onClick={() => setEditing(true)} className="flex items-center gap-0.5 rounded-lg px-1.5 py-0.5 text-[9px] text-[var(--md-on-surface-variant)] transition-colors hover:bg-primary/10 hover:text-[var(--md-primary)]" title={`Edit (${editSecs}s remaining)`}><Pencil size={9} /> {editSecs}s</button>}
-            {canEdit && <button onClick={() => onDelete(message.id, message.content)} className="rounded p-0.5 text-[var(--md-on-surface-variant)] transition-colors hover:bg-error/10 hover:text-error" title="Delete (within 60s)"><Trash2 size={10} /></button>}
+            {isOwn && canEdit && <button onClick={() => onDelete(message.id, message.content)} className="rounded p-0.5 text-[var(--md-on-surface-variant)] transition-colors hover:bg-error/10 hover:text-error" title="Delete (within 60s)"><Trash2 size={10} /></button>}
+            <button onClick={() => onForward(message)} className="rounded p-0.5 text-[var(--md-on-surface-variant)] transition-colors hover:bg-primary/10 hover:text-primary" title="Forward message"><Forward size={11} /></button>
           </div>}
           {message.isOptimistic && <span className={`font-mono text-[9px] ${message.scanStatus === 'pending' ? 'text-yellow-400' : 'text-red-400'}`}>{message.scanStatus === 'pending' ? 'SENDING...' : message.scanStatus === 'flagged' ? 'FLAGGED' : 'FAILED'}</span>}
         </div>
@@ -152,6 +154,27 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
   const [scanResult, setScanResult] = useState<any>(null)
   const [warnDismissed, setWarnDismissed] = useState(false)
   const [securityWarning, setSecurityWarning] = useState<ChatSecurityWarning>({ show: false, message: '', severity: 'medium' })
+  const [forwardMessage, setForwardMessage] = useState<OptimisticMessage | null>(null)
+  const [forwardTargetId, setForwardTargetId] = useState('')
+  const [forwarding, setForwarding] = useState(false)
+  const { data: forwardTargets = [] } = useQuery({
+    queryKey: ['chat-forward-targets', currentUserId],
+    enabled: !!currentUserId,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data: rows, error } = await supabase.rpc('get_chat_inbox')
+      if (error) throw error
+      const unique = new Map()
+      for (const row of rows || []) {
+        if (row.other_user_id && row.other_user_id !== otherUserId && !unique.has(row.other_user_id)) unique.set(row.other_user_id, row)
+      }
+      const ids = [...unique.keys()]
+      if (!ids.length) return []
+      const { data: profiles, error: profileError } = await supabase.from('public_profiles').select('id,full_name').in('id', ids)
+      if (profileError) throw profileError
+      return (profiles || []).map(profile => ({ ...profile, transactionId: unique.get(profile.id)?.transaction_id ?? null }))
+    },
+  })
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const mediaInputRef = useRef<HTMLInputElement>(null)
@@ -363,6 +386,56 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
       setMessages(prev => prev.map(message => message.id === msgId ? { ...data, isOptimistic: false, scanStatus: 'safe' } : message))
     } catch (e) { console.error('Failed to delete message:', e) }
   }
+  const handleForward = async () => {
+    if (!forwardMessage || !forwardTargetId || forwarding) return
+    const target = forwardTargets.find(item => item.id === forwardTargetId)
+    if (!target) return
+    setForwarding(true)
+    let copiedPath: string | null = null
+    try {
+      const text = forwardMessage.content === 'Photo' || forwardMessage.content === 'Video' ? '' : (forwardMessage.content || '')
+      if (text.trim()) {
+        const scan = await scanChatMessage(`forward-${forwardMessage.id}`, currentUserId, target.id, text, 'marketplace') as { flagged?: boolean; confidence?: number } | null
+        if (scan?.flagged && (scan.confidence ?? 1) >= 0.8) throw new Error('Trust Guard blocked this forwarded message.')
+      }
+      const payload: Record<string, any> = {
+        sender_id: currentUserId,
+        receiver_id: target.id,
+        transaction_id: target.transactionId,
+        content: forwardMessage.content,
+        message_type: forwardMessage.message_type || 'text',
+      }
+      if (forwardMessage.media_path) {
+        const { data: blob, error: downloadError } = await supabase.storage.from('campus-direct-chat-media').download(forwardMessage.media_path)
+        if (downloadError || !blob) throw downloadError || new Error('Attachment could not be downloaded.')
+        const safeName = (forwardMessage.media_file_name || 'attachment').replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100)
+        copiedPath = `${currentUserId}/${target.id}/${crypto.randomUUID()}-${safeName}`
+        const { error: uploadError } = await supabase.storage.from('campus-direct-chat-media').upload(copiedPath, blob, {
+          contentType: forwardMessage.media_mime_type || blob.type || 'application/octet-stream',
+          upsert: false,
+        })
+        if (uploadError) throw uploadError
+        payload.media_path = copiedPath
+        payload.media_mime_type = forwardMessage.media_mime_type
+        payload.media_file_name = forwardMessage.media_file_name
+        payload.media_size_bytes = forwardMessage.media_size_bytes
+      }
+      const { data, error } = await supabase.from('messages').insert(payload).select('id').single()
+      if (error) throw error
+      await writeSecurityAudit('message', forwardMessage.id, 'forward', { forwarded_message_id: data.id, recipient_id: target.id })
+      setForwardMessage(null)
+      setForwardTargetId('')
+      void Promise.all([
+        qc.invalidateQueries({ queryKey: ['chat-inbox', currentUserId] }),
+        qc.invalidateQueries({ queryKey: ['unread-messages', target.id] }),
+      ])
+    } catch (error: any) {
+      if (copiedPath) await supabase.storage.from('campus-direct-chat-media').remove([copiedPath])
+      setSecurityWarning({ show: true, message: error?.message || 'Message could not be forwarded.', severity: 'low' })
+    } finally {
+      setForwarding(false)
+    }
+  }
   const handleKeyDown = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage() } }
   const grouped = messages.reduce((acc: any, msg: any) => { const day = new Date(msg.created_at).toDateString(); if (!acc[day]) acc[day] = []; acc[day].push(msg); return acc }, {})
   const otherUserInitials = otherUser?.full_name?.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '??'
@@ -378,7 +451,8 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
       </div>
       {transactionId && <div className="flex items-center gap-2 border-b border-[var(--md-outline-variant)] bg-[var(--md-primary-container)]\/20 px-4 py-2"><Info size={11} className="shrink-0 text-[var(--md-primary)]" /><span className="text-[10px] text-[var(--md-primary)]/70">Chat linked to transaction {transactionId.slice(0, 8).toUpperCase()}. Messages are preserved as dispute evidence.</span></div>}
       {securityWarning.show && <div className={`flex items-start gap-2.5 border-b p-3 ${securityWarning.severity === 'high' || securityWarning.severity === 'critical' ? 'border-[var(--md-error)]\/40 bg-[var(--md-error-container)] text-error' : 'border-[var(--md-secondary)]\/40 bg-[var(--md-secondary-container)]\/30 text-tertiary'}`}>{securityWarning.severity === 'high' || securityWarning.severity === 'critical' ? <AlertTriangle size={14} className="mt-0.5 shrink-0" /> : <Shield size={14} className="mt-0.5 shrink-0" />}<div className="flex-1"><div className="text-xs font-bold uppercase">Trust Guard Alert</div><div className="mt-0.5 text-xs leading-relaxed text-on-surface/70">{securityWarning.message}</div></div><button onClick={() => setSecurityWarning({ show: false, message: '', severity: 'medium' })} className="text-[var(--md-on-surface-variant)] hover:text-on-surface/50"><X size={12} /></button></div>}
-      <div className="flex-1 overflow-y-auto bg-[var(--md-surface)] py-3">{loading ? <div className="flex h-full flex-col items-center justify-center gap-2 text-[var(--md-on-surface-variant)]"><Loader size={20} className="animate-spin text-[var(--md-primary)]" /><span className="font-mono text-xs">LOADING MESSAGES...</span></div> : messages.length === 0 ? <div className="py-12 text-center text-[var(--md-on-surface-variant)]"><Shield size={28} className="mx-auto mb-3 text-[var(--md-primary)] opacity-30" /><p className="text-sm">Start the conversation</p><p className="mt-1 text-xs">Keep communication here to ensure transaction protection.</p></div> : Object.entries(grouped).map(([day, msgs]: [string, any]) => <div key={day}><DateSep date={msgs[0].created_at} />{msgs.map((msg: OptimisticMessage) => <MessageBubble key={msg.id} message={msg} isOwn={msg.sender_id === currentUserId} onEdit={handleEdit} onDelete={handleDelete} />)}</div>)}<div ref={bottomRef} /></div>
+      <div className="flex-1 overflow-y-auto bg-[var(--md-surface)] py-3">{loading ? <div className="flex h-full flex-col items-center justify-center gap-2 text-[var(--md-on-surface-variant)]"><Loader size={20} className="animate-spin text-[var(--md-primary)]" /><span className="font-mono text-xs">LOADING MESSAGES...</span></div> : messages.length === 0 ? <div className="py-12 text-center text-[var(--md-on-surface-variant)]"><Shield size={28} className="mx-auto mb-3 text-[var(--md-primary)] opacity-30" /><p className="text-sm">Start the conversation</p><p className="mt-1 text-xs">Keep communication here to ensure transaction protection.</p></div> : Object.entries(grouped).map(([day, msgs]: [string, any]) => <div key={day}><DateSep date={msgs[0].created_at} />{msgs.map((msg: OptimisticMessage) => <MessageBubble key={msg.id} message={msg} isOwn={msg.sender_id === currentUserId} onEdit={handleEdit} onDelete={handleDelete} onForward={setForwardMessage} />)}</div>)}<div ref={bottomRef} /></div>
+      {forwardMessage && <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Forward message"><div className="w-full max-w-sm rounded-md border border-outline-variant bg-surface-container-high p-4 shadow-2xl"><div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 font-bold"><Forward size={16}/> Forward message</div><button onClick={() => setForwardMessage(null)} aria-label="Close forward dialog"><X size={16}/></button></div><p className="mb-3 line-clamp-3 rounded-md bg-surface-container p-3 text-xs text-on-surface-variant">{forwardMessage.content || (forwardMessage.message_type === 'image' ? 'Photo attachment' : 'Video attachment')}</p><label className="mb-1 block text-xs font-semibold text-on-surface-variant" htmlFor="forward-recipient">Send to</label><select id="forward-recipient" value={forwardTargetId} onChange={event => setForwardTargetId(event.target.value)} className="mb-4 h-11 w-full rounded-md border border-outline-variant bg-surface px-3 text-sm text-on-surface"><option value="">Choose a conversation…</option>{forwardTargets.map(target => <option key={target.id} value={target.id}>{target.full_name || 'Campus Plug student'}</option>)}</select><div className="flex justify-end gap-2"><button onClick={() => setForwardMessage(null)} className="rounded-md border border-outline-variant px-3 py-2 text-xs font-semibold">Cancel</button><button onClick={() => void handleForward()} disabled={!forwardTargetId || forwarding} className="rounded-md bg-primary px-4 py-2 text-xs font-bold text-on-primary disabled:opacity-50">{forwarding ? 'Forwarding…' : 'Forward'}</button></div></div></div>}
       <AnimatePresence>{scanResult && !scanResult.clean && !warnDismissed && <TrustGuardWarning result={scanResult} onDismiss={() => setWarnDismissed(true)} />}</AnimatePresence>
       <div className="shrink-0 border-t border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-3"><input ref={mediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>void handleSendMedia(e.target.files?.[0])}/><div className="flex items-end gap-2"><button type="button" onClick={()=>mediaInputRef.current?.click()} disabled={sending} title="Attach a photo or short video" className="shrink-0 rounded-md border border-outline-variant p-2.5 text-on-surface-variant hover:bg-surface-container-high disabled:opacity-50"><Paperclip size={16}/></button><textarea ref={inputRef} value={input} onChange={handleInput} onKeyDown={handleKeyDown} placeholder={scanResult?.blocked ? 'Remove payment/contact details to send...' : uploadingMedia ? 'Uploading attachment…' : 'Type a message or add a caption...'} rows={1} disabled={sending} className={`max-h-28 flex-1 resize-none rounded-md border bg-[var(--md-surface-container-high)] px-4 py-2.5 text-sm text-on-surface outline-none transition-colors placeholder:text-on-surface/30 ${scanResult?.blocked ? 'border-error/50 focus:border-error/70' : scanResult ? 'border-tertiary/40 focus:border-tertiary/60' : 'border-outline-variant focus:border-primary/50'}`} /><motion.button onClick={handleSendMessage} disabled={!input.trim() || sending || !!scanResult?.blocked} whileTap={{ scale: 0.92 }} className={`shrink-0 rounded-md p-2.5 transition-all ${input.trim() && !scanResult?.blocked ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] shadow-primary' : 'cursor-not-allowed bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'}`}><Send size={16} /></motion.button></div><div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--md-on-surface-variant)]"><span>Enter to send · Editable for 60 seconds</span><span>{uploadingMedia?'Uploading…':'Photos ≤8 MB · Videos ≤16 MB'}</span></div></div>
     </div>

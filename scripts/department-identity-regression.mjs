@@ -98,7 +98,8 @@ assert.ok(portal.includes('departmentCount'), 'Standalone portal must discover d
 for (const value of ['Architecture','Basic Clinical Sciences','Communication and Media Studies','Computing and Informatics','Creative Arts','Dental Sciences','Health Professions','Life Sciences','Physical and Earth Sciences','Cybersecurity and Software Engineering','Landscape Architecture and Urban Design']) assert.ok(academicOptions.includes(value), `Profile academic options missing ${value}`)
 const facultyList = academicOptions.match(/export const DEPARTMENTS = \[([\s\S]*?)\]/)?.[1] || ''
 assert.equal((facultyList.match(/^  '/gm) || []).length, 19, 'New profile selections must show the 19 official UNILAG faculties')
-for (const legacy of ['Sciences','Medicine & Health Sciences','Arts & Humanities','Agriculture & Food Sciences','Other']) assert.ok(academicOptions.includes(`'${legacy}': [`), `Legacy profile mapping must remain for ${legacy}`)
+for (const legacy of ['Sciences','Medicine & Health Sciences','Arts & Humanities','Agriculture & Food Sciences']) assert.ok(academicOptions.includes(`'${legacy}': [`), `Legacy profile mapping must remain for ${legacy}`)
+assert.ok(academicOptions.includes("Other: ['Other']"), 'Legacy Other profile mapping must remain available')
 assert.ok(profilePage.includes('aria-label="Faculty"') && profilePage.includes('aria-label="Department / Programme"'), 'Profile must distinguish faculty from department selection')
 assert.ok(docs.includes('Opting out sets `campus_plug_enabled=false`'), 'Department API docs must explain revocable opt-out')
 console.log('Department identity, opt-out and multi-department regression checks passed.')

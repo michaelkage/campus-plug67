@@ -14,6 +14,26 @@ async function request<T>(path:string,init:RequestInit={}):Promise<T>{
  if(!response.ok)throw new Error(payload.error||'Department request failed')
  return payload as T
 }
+async function identityRequest<T>(path:string,body:unknown,method='POST'):Promise<T>{
+ if(!API_BASE)throw new Error('Department service is not configured yet.')
+ const response=await fetch(API_BASE+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const payload=await response.json().catch(()=>({error:'Unexpected server response'}))
+ if(!response.ok)throw new Error(payload.error||'Department request failed')
+ return payload as T
+}
+export type DepartmentDirectoryItem={university:string;faculty:string|null;name:string;slug:string}
+export async function departmentDirectory(){return identityRequest<{departments:DepartmentDirectoryItem[]}>('/api/v1/departments',{})}
+export async function linkDepartmentIdentity(access_token:string,matric_number:string,department_password:string){
+ const result=await identityRequest<{access_token:string;must_change_password:boolean;student:{id:string;matric_number:string;role:string}}>('/api/v1/auth/link-campus-plug',{access_token,matric_number,department_password})
+ setDepartmentToken(result.access_token);return result
+}
+export async function departmentCampusPlugSignIn(access_token:string){
+ const result=await identityRequest<{access_token:string;must_change_password:boolean;student:{id:string;matric_number:string;role:string}}>('/api/v1/auth/campus-plug',{access_token})
+ setDepartmentToken(result.access_token);return result
+}
+export async function setDepartmentIntegration(access_token:string,enabled:boolean){
+ return identityRequest<{success:boolean;enabled:boolean}>('/api/v1/auth/integration',{access_token,enabled},'PATCH')
+}
 export async function departmentLogin(matric_number:string,password:string){const result=await request<{access_token:string;must_change_password:boolean;student:{id:string;matric_number:string;role:string}}>('/api/v1/auth/login',{method:'POST',body:JSON.stringify({matric_number,password})});setDepartmentToken(result.access_token);return result}
 export async function departmentMe(){return request<{student:DepartmentStudent}>('/api/v1/auth/me')}
 export async function changeDepartmentPassword(current_password:string,new_password:string){const result=await request<{success:boolean;access_token:string}>('/api/v1/auth/password',{method:'PATCH',body:JSON.stringify({current_password,new_password})});setDepartmentToken(result.access_token);return result}

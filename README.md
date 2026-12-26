@@ -52,11 +52,7 @@ Campus Plug single sign-on for the linked departmental account and revokes its a
 integrated tokens; it does not delete either account or departmental records. The
 standalone `/department-login` route remains available for separate matric/password login.
 
-The university-scoped `cp_departments` registry seeds the current UNILAG programme
-departments (including Building, Architecture, Quantity Surveying, Engineering,
-Sciences, Law, Medicine, Arts, Social Sciences, Management, Education and Agriculture).
-Department records remain isolated by department; each department's authorised
-administrator manages only that department's student accounts and records.
+The university-scoped `cp_departments` registry currently contains **98 active UNILAG departments across 19 faculties**, aligned with the university's official structure announced on 1 August 2025 ([official UNILAG announcement](https://unilag.edu.ng/when-the-future-calls-unilag-answers-with-new-faculties-and-a-new-vision/)). The old `Building Department` label is preserved as an inactive alias so existing students and records are not broken; the active directory uses `Building`. Department records remain isolated by department; each department's authorised administrator manages only that department's student accounts and records.
 
 ### Academic reminder delivery
 

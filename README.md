@@ -163,7 +163,7 @@ By deploying, interacting with, or registering on Campus Plug, users and adminis
 
 The authenticated app exposes `/timetable` (also available from the mobile **More** menu). Students see class sessions for their university, including course code, time, venue, lecturer, attendance requirements, online class links, Google Drive folders and materials links. Every entry is marked **confirmed** or **provisional** so an unverified group-chat message is not presented as fact.
 
-Platform admins can add or edit entries in the timetable editor. Paste the original announcement and optionally identify its group; the raw message is stored in the admin-only `academic_class_update_evidence` table and is never returned by the student timetable query. Publishing or materially changing a session sends a class notification to other students at that university.
+Platform admins can add or edit entries in the timetable editor. Paste the original announcement and optionally identify its group, then use **Scan message & fill fields** to extract recognisable course codes, titles, dates, times, lecturers, venues, attendance instructions and Drive/class/form links. The scanner is deliberately conservative: it never invents a missing date or time, and it displays a review list for fields it could not confidently identify. Review and correct every extracted field before publishing. The raw message is stored in the admin-only `academic_class_update_evidence` table and is never returned by the student timetable query. Publishing or materially changing a session sends a class notification to other students at that university.
 
 ### Publish a batch from GitHub Actions
 
@@ -188,7 +188,7 @@ Example:
 }
 ```
 
-The workflow validates the payload and calls the restricted `save_academic_class_session` database function. Its service-role credential is read only from GitHub Actions secrets. The workflow never prints the raw group-chat message. Do not mark an announcement confirmed unless the source clearly confirms it.
+The workflow validates the payload and calls the restricted `save_academic_class_session` database function. It accepts up to 30 sessions per run and can retain the original source message and group name privately for audit. Its service-role credential is read only from GitHub Actions secrets. The workflow never prints the raw group-chat message. Do not mark an announcement confirmed unless the source clearly confirms it.
 
 ## Security Policy
 
@@ -208,7 +208,7 @@ The Rust/Axum Department API is a separate service rooted at `department-api/`. 
 
 The frontend may override the Department API base URL with `VITE_DEPARTMENT_API_URL`. The existing default URL remains supported.
 
-The Department Portal supports single and CSV student imports (up to 100 records per import), role assignment by matric number without exposing a student directory, department announcements, study resources, request review, moderation reports, and attendance scheduling. Student administrators receive aggregate attendance totals only. Class officers can export detailed attendance only for sessions they created. Students see their own check-in status and timestamp in the session list; attendance records for other students are not included in that response.
+The Department Portal supports single and CSV student imports (up to 100 records per import), role assignment by matric number without exposing a student directory, department announcements, study resources, request review, moderation reports, and attendance scheduling. Department administrators receive aggregate attendance totals only. Class officers can export detailed attendance only for sessions they created. Students see their own check-in status and timestamp in the session list; attendance records for other students are not included in that response.
 
 ### Department API checks
 

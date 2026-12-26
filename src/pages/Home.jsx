@@ -65,7 +65,7 @@ export default function Home() {
     queryKey: ['student-today-classes', currentUniversity, todayRange.key],
     enabled: Boolean(currentUniversity),
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from('academic_class_sessions')
+      const { data, error } = await supabase.from('academic_class_sessions')
         .select('id,university,course_code,title,starts_at,ends_at,venue,attendance_required,attendance_notes,attendance_url,class_url,drive_url,materials_url,verification_status,status')
         .gte('starts_at', todayRange.start)
         .lt('starts_at', todayRange.end)

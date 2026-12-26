@@ -7,19 +7,19 @@ import toast from 'react-hot-toast'
 import CampusVerificationPanel from '@/components/settings/CampusVerificationPanel'
 import SellerPayoutSettings from '@/components/wallet/SellerPayoutSettings'
 
-const defaults={reducedMotion:false,compactMode:false,transactionAlerts:true,chatAlerts:true}
+const defaults={reducedMotion:false,compactMode:false,transactionAlerts:true,chatAlerts:true,classAlerts:true}
 
 export default function Settings(){
  const {theme,setTheme}=useTheme()
  const {user,profile}=useAuth()
- const [prefs,setPrefs]=useState(profile?.preferences??defaults)
+ const [prefs,setPrefs]=useState({...defaults,...(profile?.preferences??{})})
  const [saving,setSaving]=useState(false)
  const [saveAnnouncement,setSaveAnnouncement]=useState('')
  const prefsRef=useRef(prefs)
  const saveQueueRef=useRef(Promise.resolve())
  const pendingSavesRef=useRef(0)
 
- useEffect(()=>{const next=profile?.preferences??defaults;prefsRef.current=next;setPrefs(next)},[profile?.preferences])
+ useEffect(()=>{const next={...defaults,...(profile?.preferences??{})};prefsRef.current=next;setPrefs(next)},[profile?.preferences])
  useEffect(()=>{document.documentElement.dataset.reducedMotion=prefs.reducedMotion?'true':'false';document.documentElement.dataset.compact=prefs.compactMode?'true':'false'},[prefs])
 
  const enqueuePreferenceSave=(operation,onError)=>{
@@ -74,6 +74,7 @@ export default function Settings(){
      <div className="grid gap-3 sm:grid-cols-3"><button type="button" aria-pressed={theme==='light'} data-selected={theme==='light'} onClick={()=>{setTheme('light');void saveProfile('light')}} className="rounded-md border border-[var(--md-outline-variant)] p-4 text-left"><Sun size={17}/><div className="mt-3 font-bold">Material Light</div><div className="text-xs text-on-surface/40">Warm, bright campus surfaces.</div>{theme==='light'&&<Check className="mt-2 text-primary" size={15}/>}</button><button type="button" aria-pressed={theme==='dark'} onClick={()=>{setTheme('dark');void saveProfile('dark')}} className={`rounded-md border p-4 text-left ${theme==='dark'?'border-primary/40 bg-primary/10':'border-[var(--md-outline-variant)]'}`}><Moon size={17}/><div className="mt-3 font-bold">Material Dark</div><div className="text-xs text-on-surface/40">Balanced campus default.</div>{theme==='dark'&&<Check className="mt-2 text-primary" size={15}/>}</button><button type="button" aria-pressed={theme==='amoled'} onClick={()=>{setTheme('amoled');void saveProfile('amoled')}} className={`rounded-md border p-4 text-left ${theme==='amoled'?'border-primary/40 bg-primary/10':'border-[var(--md-outline-variant)]'}`}><Sparkles size={17}/><div className="mt-3 font-bold">AMOLED</div><div className="text-xs text-on-surface/40">True-black surfaces for OLED screens.</div>{theme==='amoled'&&<Check className="mt-2 text-primary" size={15}/>}</button></div>
    </section>
    <section className="surface p-5"><div className="flex items-center gap-3 mb-5"><Smartphone size={18} className="text-primary"/><div><h2 className="font-black">Accessibility & comfort</h2><p className="text-xs text-on-surface/40">These preferences are synced to your Campus Plug profile.</p></div></div><div className="divide-y divide-[var(--md-outline-variant)]">{[['reducedMotion','Reduce motion','Respects motion-sensitive users',Sparkles],['compactMode','Compact density','Fit more information on desktop',Monitor],['transactionAlerts','Transaction alerts','Important escrow and payment notifications',Bell],['chatAlerts','Chat alerts','New marketplace and group messages',Volume2]].map(([key,title,desc,Icon])=><label key={key} className="flex min-h-16 cursor-pointer items-center gap-3 py-3"><Icon size={17} className="text-on-surface/50"/><span className="flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-on-surface/45">{desc}</span></span><input type="checkbox" checked={Boolean(prefs[key])} onChange={e=>void update(key,e.target.checked)} aria-label={title}/></label>)}</div></section>
+   <section className="surface p-5"><div className="mb-4 flex items-center gap-3"><Bell size={18} className="text-primary"/><div><h2 className="font-black">Academic reminders</h2><p className="text-xs text-on-surface/40">Get in-app alerts before classes and attendance requirements.</p></div></div><label className="flex min-h-16 cursor-pointer items-center gap-3 py-3"><span className="flex-1"><span className="block text-sm font-semibold">Class and attendance alerts</span><span className="block text-xs text-on-surface/45">A reminder 30 minutes before class, and 1 hour before when attendance is required.</span></span><input type="checkbox" checked={prefs.classAlerts !== false} onChange={e=>void update('classAlerts',e.target.checked)} aria-label="Class and attendance alerts"/></label></section>
    <section className="rounded-md border border-primary/20 bg-primary/5 p-4 text-xs text-on-surface/75"><strong className="text-on-surface">Tip:</strong> Reduced motion follows your system preference as well as this setting. Financial actions never rely on offline success states.</section>
    <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{saveAnnouncement}</p>
  </div>

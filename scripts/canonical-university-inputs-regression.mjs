@@ -30,6 +30,7 @@ assert.ok(profile.includes("supabase.rpc('get_my_academic_directory')"))
 assert.ok(profile.includes('facultyOptions.map'))
 assert.ok(profile.includes('programmeOptions.map'))
 assert.ok(!profile.includes('@/data/academicOptions'))
+assert.ok(!profile.includes('DEPARTMENTS'), 'Profile faculty options must come from the academic directory')
 
 assert.ok(timetable.includes("supabase.rpc('get_my_academic_directory')"))
 assert.ok(timetable.includes('departmentOptions.map'))

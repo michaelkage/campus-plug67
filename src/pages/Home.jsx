@@ -11,7 +11,6 @@ import {
 import { supabase, formatNaira, timeAgo } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { useRealtimeTable } from '@/hooks/useRealtime'
-import { useStreak } from '@/components/ui/StreakWidget'
 import { CampusTicker } from '@/components/ui/DemandEngine'
 import { TierBadge } from '@/components/ui/TierSystem'
 import { StreakWidget } from '@/components/ui/StreakWidget'
@@ -50,7 +49,6 @@ export default function Home() {
   const reduceMotion = useCampusReducedMotion()
   const queryClient = useQueryClient()
   const [feedItems, setFeedItems] = useState([])
-  useStreak()
   const currentUniversity = profile?.university ?? null
   const workspaceQuery = useStudentWorkspace(user?.id)
   const workspace = workspaceQuery.data

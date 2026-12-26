@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase, validateEduEmail } from '@/lib/supabase'
+import { setAuthPersistence } from '@/lib/supabase/client'
 import { debugError, debugInfo, debugSuccess, debugWarn, startDebugTrace } from '@/lib/debugger'
 import { registerDevice, getDeviceHash, checkDeviceBan } from '@/lib/security'
 import { registerPasskey, authenticateWithPasskey, passkeysAvailableOnThisOrigin } from '@/lib/passkeys'
@@ -9,7 +10,7 @@ import toast from 'react-hot-toast'
 
 type Profile = Database['public']['Tables']['profiles']['Row'] & { magistrate_at?:string|null;juror_streak?:number|null;free_listing_tokens?:number|null;referral_code?:string|null;badges?:string[]|null;department?:string|null;course?:string|null;level?:string|null }
 type AuthResult={data?:unknown;error?:unknown;success?:boolean}
-type AuthContextValue={session:Session|null;profile:Profile|null;user:User|null;loading:boolean;deviceHash:string|null;isAuthenticated:boolean;passkeySupported:boolean;signUp:(args:{email:string;password:string;fullName:string})=>Promise<AuthResult>;signIn:(args:{email:string;password:string})=>Promise<AuthResult>;signInWithPasskey:(email:string)=>Promise<AuthResult>;addPasskey:(deviceLabel:string)=>Promise<AuthResult>;signOut:()=>Promise<void>;updateProfile:(updates:Partial<Profile>)=>Promise<AuthResult|undefined>;refreshProfile:()=>Promise<Profile|null|undefined>}
+type AuthContextValue={session:Session|null;profile:Profile|null;user:User|null;loading:boolean;deviceHash:string|null;isAuthenticated:boolean;passkeySupported:boolean;signUp:(args:{email:string;password:string;fullName:string})=>Promise<AuthResult>;signIn:(args:{email:string;password:string;rememberMe?:boolean})=>Promise<AuthResult>;signInWithPasskey:(email:string,rememberMe?:boolean)=>Promise<AuthResult>;addPasskey:(deviceLabel:string)=>Promise<AuthResult>;signOut:()=>Promise<void>;updateProfile:(updates:Partial<Profile>)=>Promise<AuthResult|undefined>;refreshProfile:()=>Promise<Profile|null|undefined>}
 const AuthContext=createContext<AuthContextValue|null>(null)
 function errorMessage(error:unknown,fallback:string){return error instanceof Error?error.message:fallback}
 export function AuthProvider({children}:{children:ReactNode}){
@@ -33,7 +34,32 @@ export function AuthProvider({children}:{children:ReactNode}){
   }
   setProfile(resolved as Profile);t.end('profile.fetch success',{userId,hasUniversity:Boolean(resolved.university),university:resolved.university,hasPrimaryInstitution:Boolean(resolved.primary_institution_id)});return resolved as Profile}if(error){t.fail(error,{userId});debugError('auth','Profile hydration query failed',{userId,error});return null}const{data:{user}}=await supabase.auth.getUser();if(!user||user.id!==userId){debugWarn('auth','Profile bootstrap skipped: authenticated user unavailable',{userId});return null}const fullName=typeof user.user_metadata?.full_name==='string'&&user.user_metadata.full_name.trim()?user.user_metadata.full_name.trim():((user.email||'').split('@')[0]);const{data:created,error:createError}=await supabase.from('profiles').insert({id:user.id,email:user.email||'',full_name:fullName,is_verified:false}).select().single();if(createError){t.fail(createError,{userId});debugError('auth','Profile bootstrap failed',{userId,createError});return null}setProfile(created as Profile);t.end('profile.bootstrap success',{userId,hasUniversity:Boolean(created.university),university:created.university});return created as Profile},[])
  const hydrateSession=useCallback(async(nextSession:Session|null)=>{debugInfo('auth','Session hydration started',{hasSession:Boolean(nextSession),userId:nextSession?.user?.id});setSession(nextSession);if(!nextSession?.user){setProfile(null);debugInfo('auth','Session cleared');return}await fetchProfile(nextSession.user.id);try{await registerDevice(nextSession.user.id);debugSuccess('auth','Device registration completed',{userId:nextSession.user.id})}catch(error:unknown){debugError('auth','Device registration failed',{userId:nextSession.user.id,error});if(errorMessage(error,'').startsWith('DEVICE_BANNED')){await supabase.auth.signOut();setSession(null);setProfile(null);toast.error('🚫 This device has been flagged for policy violations.')}}},[fetchProfile])
- useEffect(()=>{getDeviceHash().then(h=>{setDeviceHash(h);debugInfo('auth','Device hash available')}).catch(error=>debugWarn('auth','Device hash unavailable',{error}));supabase.auth.getSession().then(async({data:{session}})=>{debugInfo('auth','Initial auth session loaded',{hasSession:Boolean(session),userId:session?.user?.id});await hydrateSession(session);setLoading(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{debugInfo('auth','Auth state changed',{event,hasSession:Boolean(next),userId:next?.user?.id});setTimeout(()=>{void hydrateSession(next)},0)});return()=>subscription.unsubscribe()},[hydrateSession])
+ useEffect(()=>{
+  let disposed=false
+  let authEventVersion=0
+  getDeviceHash().then(h=>{if(!disposed)setDeviceHash(h);debugInfo('auth','Device hash available')}).catch(error=>debugWarn('auth','Device hash unavailable',{error}))
+  const{data:{subscription}}=supabase.auth.onAuthStateChange((event,next)=>{
+   const version=++authEventVersion
+   debugInfo('auth','Auth state changed',{event,hasSession:Boolean(next),userId:next?.user?.id})
+   setTimeout(async()=>{
+    if(disposed||version!==authEventVersion)return
+    await hydrateSession(next)
+    if(!disposed&&version===authEventVersion)setLoading(false)
+   },0)
+  })
+  const initialVersion=authEventVersion
+  supabase.auth.getSession().then(async({data:{session},error})=>{
+   if(disposed||authEventVersion!==initialVersion)return
+   if(error)debugWarn('auth','Initial session lookup returned an error',{message:error.message})
+   debugInfo('auth','Initial auth session loaded',{hasSession:Boolean(session),userId:session?.user?.id})
+   await hydrateSession(session)
+   if(!disposed&&authEventVersion===initialVersion)setLoading(false)
+  }).catch(error=>{
+   debugError('auth','Initial session bootstrap failed',{error})
+   if(!disposed&&authEventVersion===initialVersion)setLoading(false)
+  })
+  return()=>{disposed=true;subscription.unsubscribe()}
+ },[hydrateSession])
  const signUp=async({email,password,fullName}:{email:string;password:string;fullName:string})=>{
   const t=startDebugTrace('auth.signUp',{emailDomain:email.split('@')[1]});
   const appBaseUrl=new URL(import.meta.env.BASE_URL,window.location.origin).toString().replace(/\/+$/,'');
@@ -58,8 +84,8 @@ export function AuthProvider({children}:{children:ReactNode}){
   t.end('auth.signUp success',{hasUser:Boolean(data.user)});
   return{data};
  }
- const signIn=async({email,password}:{email:string;password:string})=>{const t=startDebugTrace('auth.signIn',{emailDomain:email.split('@')[1]});try{if(await checkDeviceBan()){toast.error('🚫 This device is restricted from signing in.');t.fail('DEVICE_BANNED');return{error:'DEVICE_BANNED'}}}catch(error:unknown){toast.error('Security check unavailable. Please try again.');t.fail(error);return{error}}const{data,error}=await supabase.auth.signInWithPassword({email,password});if(error){toast.error(error.message);t.fail(error);return{error}}debugSuccess('auth','Password sign-in succeeded',{userId:data.user?.id});t.end('auth.signIn success');return{data}}
- const signInWithPasskey=async(email:string)=>{if(!passkeysAvailableOnThisOrigin()){toast.error('Passkeys not supported on this device');debugWarn('auth','Passkey sign-in unavailable: browser unsupported');return{error:'NOT_SUPPORTED'}};try{if(await checkDeviceBan()){toast.error('🚫 This device is restricted from signing in.');return{error:'DEVICE_BANNED'}}}catch(error:unknown){toast.error('Security check unavailable. Please try again.');return{error}}try{const result=await authenticateWithPasskey(email);toast.success('Signed in with biometrics! 🔐');debugSuccess('auth','Passkey authentication succeeded',{emailDomain:email.split('@')[1]});return{data:result}}catch(error:unknown){toast.error(errorMessage(error,'Passkey authentication failed'));debugError('auth','Passkey authentication failed',{error});return{error:errorMessage(error,'Passkey authentication failed')}}}
+ const signIn=async({email,password,rememberMe=true}:{email:string;password:string;rememberMe?:boolean})=>{setAuthPersistence(rememberMe);const t=startDebugTrace('auth.signIn',{emailDomain:email.split('@')[1],rememberMe});try{if(await checkDeviceBan()){toast.error('🚫 This device is restricted from signing in.');t.fail('DEVICE_BANNED');return{error:'DEVICE_BANNED'}}}catch(error:unknown){toast.error('Security check unavailable. Please try again.');t.fail(error);return{error}}const{data,error}=await supabase.auth.signInWithPassword({email,password});if(error){toast.error(error.message);t.fail(error);return{error}}debugSuccess('auth','Password sign-in succeeded',{userId:data.user?.id});t.end('auth.signIn success');return{data}}
+ const signInWithPasskey=async(email:string,rememberMe=true)=>{setAuthPersistence(rememberMe);if(!passkeysAvailableOnThisOrigin()){toast.error('Passkeys not supported on this device');debugWarn('auth','Passkey sign-in unavailable: browser unsupported');return{error:'NOT_SUPPORTED'}};try{if(await checkDeviceBan()){toast.error('🚫 This device is restricted from signing in.');return{error:'DEVICE_BANNED'}}}catch(error:unknown){toast.error('Security check unavailable. Please try again.');return{error}}try{const result=await authenticateWithPasskey(email);toast.success('Signed in with biometrics! 🔐');debugSuccess('auth','Passkey authentication succeeded',{emailDomain:email.split('@')[1]});return{data:result}}catch(error:unknown){toast.error(errorMessage(error,'Passkey authentication failed'));debugError('auth','Passkey authentication failed',{error});return{error:errorMessage(error,'Passkey authentication failed')}}}
  const addPasskey=async(deviceLabel:string)=>{if(!session?.user)return{error:'Not authenticated'};try{await registerPasskey(session.user,deviceLabel);toast.success('🔐 Passkey registered! Use biometrics to sign in next time.');debugSuccess('auth','Passkey registered',{userId:session.user.id});return{success:true}}catch(error:unknown){toast.error(errorMessage(error,'Passkey registration failed'));debugError('auth','Passkey registration failed',{error});return{error:errorMessage(error,'Passkey registration failed')}}}
  const signOut=async()=>{debugInfo('auth','Sign-out started',{userId:session?.user?.id});await supabase.auth.signOut();setProfile(null);debugSuccess('auth','Sign-out completed')}
  const updateProfile=async(updates:Partial<Profile>)=>{if(!session?.user)return;const safeUpdates:Partial<Profile>={};if(updates.full_name!==undefined)safeUpdates.full_name=String(updates.full_name).trim().slice(0,120);if(updates.department!==undefined)safeUpdates.department=String(updates.department).trim().slice(0,120);if(updates.course!==undefined)safeUpdates.course=String(updates.course).trim().slice(0,120);if(updates.level!==undefined)safeUpdates.level=updates.level;if(updates.bio!==undefined)safeUpdates.bio=String(updates.bio).trim().slice(0,1000);if(Object.keys(safeUpdates).length===0)return{error:'No editable profile fields supplied'};const profileUpdate=safeUpdates as unknown as Database['public']['Tables']['profiles']['Update'];const{data,error}=await supabase.from('profiles').update(profileUpdate).eq('id',session.user.id).select().single();if(error){debugError('auth','Profile update failed',{userId:session.user.id,error});toast.error('Failed to update profile');return{error}}setProfile(data as Profile);debugSuccess('auth','Profile update succeeded',{userId:session.user.id,fields:Object.keys(safeUpdates)});toast.success('Profile updated!');return{data}}

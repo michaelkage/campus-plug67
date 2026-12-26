@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const [hub, migration, mapping, actions] = await Promise.all([
+const [hub, migration, mapping, actions, mediaTypes] = await Promise.all([
   readFile(new URL('../src/pages/CampusHub.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261226130813_automatic_academic_groups_and_chat_reads.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261226130942_include_legacy_course_faculty_mapping.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261226160000_group_chat_message_actions.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261226161000_group_chat_media_message_types.sql', import.meta.url), 'utf8'),
 ])
 assert.ok(hub.includes("from('group_chat_members').select('group_id')"), 'Group list must start from the current user memberships')
 assert.ok(hub.includes(".in('group_scope',['department','faculty'])"), 'Only automatic academic groups are displayed')
@@ -30,4 +31,5 @@ assert.ok(hub.includes('const handleEdit=async') && hub.includes('const handleDe
 assert.ok(hub.includes("scanChatMessage('temp-group-edit-") && hub.includes("scanChatMessage('temp-group-forward-"), 'Edited and forwarded group text must pass Trust Guard')
 assert.ok(hub.includes("storage.from('campus-chat-media').download(sourcePath)") && hub.includes("storage.from('campus-chat-media').upload(copiedPath"), 'Forwarded group media must be copied into member-scoped storage')
 assert.ok(hub.includes("writeSecurityAudit('group_chat_message'"), 'Group message actions must write audit events')
+assert.ok(mediaTypes.includes("'image','video'"), 'Academic group media types must be allowed by the database constraint')
 console.log('Automatic academic group, member-only visibility, read receipt and private media regression checks passed.')

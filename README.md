@@ -37,6 +37,27 @@
 | **Perf** | Edge AI Proxy | Semantic chat interceptor via `@google/genai` |
 | **PWA** | Offline support | Workbox network-first for API, cache-first for images |
 
+### Unified Campus Plug + Department Plug identity
+
+Department Plug now lives inside the authenticated Campus Plug workspace at `/department`.
+Students can keep using Campus Plug normally without activating department services.
+To connect an existing departmental account, they prove ownership once with their matric
+number and current department password while already signed in to Campus Plug. The API
+validates the Campus Plug access token against Supabase Auth, links the two identities,
+and issues a short-lived department token. Campus Plug passwords are never sent to the
+Department API and are not copied into the department password store.
+
+Students can opt out from the Department Plug workspace at any time. Opting out disables
+Campus Plug single sign-on for the linked departmental account and revokes its active
+integrated tokens; it does not delete either account or departmental records. The
+standalone `/department-login` route remains available for separate matric/password login.
+
+The university-scoped `cp_departments` registry seeds the current UNILAG programme
+departments (including Building, Architecture, Quantity Surveying, Engineering,
+Sciences, Law, Medicine, Arts, Social Sciences, Management, Education and Agriculture).
+Department records remain isolated by department; each department's authorised
+administrator manages only that department's student accounts and records.
+
 ### Academic reminder delivery
 
 Migration `20261226100000_academic_class_reminders.sql` installs a private idempotency ledger and a service-authorized PostgreSQL worker scheduled every five minutes with `pg_cron`. Reminders are written to the existing in-app notification inbox; no email, SMS or browser-push delivery is claimed. Students can disable class reminders in Settings (`profiles.preferences.classAlerts`); the default is enabled. Apply the migration with `supabase db push` before expecting scheduled reminders in production.

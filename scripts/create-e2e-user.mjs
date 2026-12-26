@@ -24,7 +24,7 @@ const { data, error } = await admin.auth.admin.createUser({
   email_confirm: true,
   user_metadata: {
     full_name: 'Campus Plug E2E Student',
-    university: 'University of Lagos (UNILAG)',
+    university: 'University of Lagos',
     department: 'Computer Science',
     course: 'Software Engineering',
   },
@@ -39,7 +39,7 @@ const { error: profileError } = await admin
     id: data.user.id,
     email,
     full_name: 'Campus Plug E2E Student',
-    university: 'University of Lagos (UNILAG)',
+    university: 'University of Lagos',
     department: 'Computer Science',
     course: 'Software Engineering',
     is_verified: false,

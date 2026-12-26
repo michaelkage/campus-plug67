@@ -374,7 +374,7 @@ export default function Profile() {
                 <select aria-label="Faculty" className="input" value={form.department || ''}
                   onChange={e => setForm(f => ({ ...f, department: e.target.value, course: '' }))}>
                   <option value="">Select faculty</option>
-                  {form.department && !DEPARTMENTS.includes(form.department) && <option value={form.department}>{form.department} (current)</option>}
+                  {form.department && !facultyOptions.includes(form.department) && <option value={form.department}>{form.department} (current)</option>}
                   {facultyOptions.map(department => <option key={department} value={department}>{department}</option>)}
                 </select>
                 <select aria-label="Department / Programme" className="input" value={form.course || ''}

@@ -55,3 +55,6 @@ verify_jwt = false
 
 [functions.resolve-paystack-payout-attention]
 verify_jwt = true
+
+[functions.sign-in-with-matric]
+verify_jwt = false

@@ -423,7 +423,11 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
       }
       const { data, error } = await supabase.from('messages').insert(payload).select('id').single()
       if (error) throw error
-      await writeSecurityAudit('message', forwardMessage.id, 'forward', { forwarded_message_id: data.id, recipient_id: target.id })
+      try {
+        await writeSecurityAudit('message', forwardMessage.id, 'forward', { forwarded_message_id: data.id, recipient_id: target.id })
+      } catch (auditError) {
+        console.error('Forwarded message was sent, but its audit event could not be recorded:', auditError)
+      }
       setForwardMessage(null)
       setForwardTargetId('')
       void Promise.all([

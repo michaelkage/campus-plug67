@@ -1,7 +1,8 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import {
   Home, ShoppingBag, MessageCircle, WalletCards, Compass, X,
   CalendarDays, Users, Briefcase, Search, GraduationCap,
@@ -33,7 +34,7 @@ export default function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
   const moreTriggerRef = useRef(null)
   const moreMenuRef = useRef(null)
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useCampusReducedMotion()
   const location = useLocation()
   const moreActive = moreLinks.some(item => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
 

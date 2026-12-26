@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bug, Download, Trash2, Pause, Play, Search, X, AlertTriangle, CheckCircle2, Activity } from 'lucide-react'
 import { clearDebugEvents, exportDebugBundle, getDebuggerStats, installRuntimeDebugger, isDebugPaused, setDebugPaused, subscribeDebugger } from '@/lib/debugger'
 import type { DebugEvent } from '@/lib/debugger'
@@ -8,15 +8,89 @@ const buttonClass = 'w-9 h-9 rounded-sm border border-[var(--md-outline-variant)
 const labelClass = 'text-[9px] font-black uppercase tracking-[.2em] text-[var(--md-on-surface)]/25 mb-1'
 
 export default function RuntimeDebugger() {
-  const [open, setOpen] = useState(false), [events, setEvents] = useState<DebugEvent[]>([]), [filter, setFilter] = useState(''), [level, setLevel] = useState('all'), [selected, setSelected] = useState<DebugEvent | null>(null), [paused, setPaused] = useState(isDebugPaused())
+  const [enabled, setEnabled] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [events, setEvents] = useState<DebugEvent[]>([])
+  const [filter, setFilter] = useState('')
+  const [level, setLevel] = useState('all')
+  const [selected, setSelected] = useState<DebugEvent | null>(null)
+  const [paused, setPaused] = useState(isDebugPaused())
+  const [position, setPosition] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cp-debugger-position') || 'null')
+      if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) return saved
+    } catch {}
+    return { x: Math.max(12, window.innerWidth - 64), y: Math.max(12, window.innerHeight - 72) }
+  })
+  const dragRef = useRef<{ pointerId: number; dx: number; dy: number; moved: boolean } | null>(null)
+  const suppressClickRef = useRef(false)
+  const moveLauncher = useCallback((event: PointerEvent) => {
+    const drag = dragRef.current
+    if (!drag || event.pointerId !== drag.pointerId) return
+    const x = Math.min(Math.max(8, event.clientX - drag.dx), Math.max(8, window.innerWidth - 52))
+    const y = Math.min(Math.max(8, event.clientY - drag.dy), Math.max(8, window.innerHeight - 52))
+    if (Math.abs(x - position.x) + Math.abs(y - position.y) > 3) drag.moved = true
+    setPosition({ x, y })
+  }, [position.x, position.y])
+  const finishDrag = useCallback((event: PointerEvent) => {
+    if (!dragRef.current || event.pointerId !== dragRef.current.pointerId) return
+    suppressClickRef.current = dragRef.current.moved
+    dragRef.current = null
+    try { localStorage.setItem('cp-debugger-position', JSON.stringify(position)) } catch {}
+  }, [position])
   useEffect(() => {
     installRuntimeDebugger()
     return subscribeDebugger(setEvents)
   }, [])
-  useEffect(() => { const onKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') { e.preventDefault(); setOpen(v => !v) } }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey) }, [])
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
+        event.preventDefault()
+        setEnabled(value => {
+          const next = !value
+          if (!next) setOpen(false)
+          return next
+        })
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  useEffect(() => {
+    window.addEventListener('pointermove', moveLauncher)
+    window.addEventListener('pointerup', finishDrag)
+    window.addEventListener('pointercancel', finishDrag)
+    return () => {
+      window.removeEventListener('pointermove', moveLauncher)
+      window.removeEventListener('pointerup', finishDrag)
+      window.removeEventListener('pointercancel', finishDrag)
+    }
+  }, [moveLauncher, finishDrag])
+  useEffect(() => {
+    const clamp = () => setPosition(p => ({
+      x: Math.min(p.x, Math.max(8, window.innerWidth - 52)),
+      y: Math.min(p.y, Math.max(8, window.innerHeight - 52)),
+    }))
+    window.addEventListener('resize', clamp)
+    return () => window.removeEventListener('resize', clamp)
+  }, [])
   const stats = useMemo(() => getDebuggerStats(), [events])
   const visible = useMemo(() => events.filter(e => (level === 'all' || e.level === level) && (!filter || `${e.message} ${e.category} ${JSON.stringify(e.data || {})}`.toLowerCase().includes(filter.toLowerCase()))).slice().reverse(), [events, filter, level])
-  if (!open) return <button onClick={() => setOpen(true)} title="Runtime debugger (Ctrl+Shift+D)" className="fixed bottom-4 right-4 z-[100] w-11 h-11 rounded-md border border-[var(--md-primary)]/30 bg-[var(--md-surface)]/90  text-[var(--md-primary)] shadow-none flex items-center justify-center hover:scale-105 transition-transform"><Bug size={19} />{stats.errors > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-error text-[9px] font-black text-on-error flex items-center justify-center">{stats.errors > 99 ? '99+' : stats.errors}</span>}</button>
+  if (!enabled) return null
+  if (!open) return <button
+    onPointerDown={event => {
+      dragRef.current = { pointerId: event.pointerId, dx: event.clientX - position.x, dy: event.clientY - position.y, moved: false }
+      event.currentTarget.setPointerCapture?.(event.pointerId)
+    }}
+    onClick={() => {
+      if (suppressClickRef.current) { suppressClickRef.current = false; return }
+      setOpen(true)
+    }}
+    title="Runtime debugger — drag to move"
+    aria-label="Open movable runtime debugger"
+    style={{ left: position.x, top: position.y, touchAction: 'none' }}
+    className="fixed z-[100] h-11 w-11 cursor-grab rounded-md border border-[var(--md-primary)]/30 bg-[var(--md-surface)]/95 text-[var(--md-primary)] shadow-lg flex items-center justify-center active:cursor-grabbing hover:scale-105 transition-transform"
+  ><Bug size={19} />{stats.errors > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-error text-[9px] font-black text-on-error flex items-center justify-center">{stats.errors > 99 ? '99+' : stats.errors}</span>}</button>
   return <div className="fixed inset-0 z-[200] bg-[var(--md-scrim)]/75 p-2 sm:p-5" onClick={e => e.target === e.currentTarget && setOpen(false)}>
     <section className="h-full max-w-7xl mx-auto rounded-md overflow-hidden border border-[var(--md-outline-variant)] bg-[var(--md-surface)] shadow-none flex flex-col text-[var(--md-on-surface)]">
       <header className="shrink-0 border-b border-[var(--md-outline-variant)] px-4 py-3 flex flex-wrap items-center gap-3 bg-[var(--md-surface-container-high)]/95">

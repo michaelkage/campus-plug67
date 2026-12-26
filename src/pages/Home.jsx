@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion } from 'framer-motion'
+import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import {
   ArrowDownToLine, ArrowRight, Bell, CalendarDays, CheckCircle2,
   ClipboardList, Flame, GraduationCap, MessageCircle, Package, Plus,
@@ -22,7 +23,7 @@ function SectionHeading({ title, to, label = 'View all' }) {
 }
 
 function MetricCard({ label, value, detail, icon: Icon, href }) {
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useCampusReducedMotion()
   const content = <motion.div whileHover={reduceMotion ? undefined : { y: -4, scale: 1.015 }} whileTap={reduceMotion ? undefined : { scale: .985 }} transition={{ type: 'spring', stiffness: 360, damping: 24 }} className="group h-full rounded-xl border border-outline-variant bg-surface-container-high p-4 transition-colors hover:border-primary/45 sm:p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="text-[10px] font-bold uppercase tracking-wider text-on-surface/55">{label}</span><motion.span whileHover={reduceMotion ? undefined : { rotate: 12, scale: 1.12 }} className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary"><Icon size={17}/></motion.span></div><div className="font-mono text-xl font-black tracking-tight sm:text-2xl">{value}</div>{detail && <p className="mt-1 text-[11px] text-on-surface/50">{detail}</p>}</motion.div>
   return href ? <Link to={href} className="block h-full">{content}</Link> : content
 }
@@ -36,7 +37,7 @@ const statusLabel = status => ({
 
 export default function Home() {
   const { profile, user } = useAuth()
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useCampusReducedMotion()
   const queryClient = useQueryClient()
   const [feedItems, setFeedItems] = useState([])
   useStreak()

@@ -44,7 +44,7 @@ if (!index.includes("@import './styles/accessibility.css';")) {
 if (!layout.includes('href="#main-content"') || !layout.includes('id="main-content"')) {
   fail('Authenticated layout must expose a working skip-to-content link')
 }
-if (!layout.includes('useReducedMotion()') || !layout.includes('reduceMotion ? false')) {
+if (!layout.includes('useCampusReducedMotion()') || !layout.includes('reduceMotion ? false')) {
   fail('Route transitions must respect the user reduced-motion preference')
 }
 if (!app.includes('<Layout/>')) fail('Accessibility layout regression must run against the app shell')
@@ -60,10 +60,10 @@ if (!serviceBookingActions.includes('quoteTriggerRef.current?.focus()') || !serv
 if (!serviceBookingActions.includes('aria-expanded={showQuoteForm}') || !serviceBookingActions.includes('aria-expanded={showDisputeForm}')) fail('Service inline form triggers must expose their expanded state')
 if (!authPage.includes('role={formError ? \'alert\' : \'status\'}') || !authPage.includes('aria-live={formError ? \'assertive\' : \'polite\'}')) fail('Authentication outcomes must be announced accessibly')
 if (!authPage.includes('aria-busy={submitting}') || !authPage.includes('aria-pressed={showPass}')) fail('Authentication form and password visibility state must be exposed to assistive technology')
-if (!authPage.includes('useReducedMotion()') || !authPage.includes('prefersReducedMotion ? 0 : 0.3') || !authPage.includes('prefersReducedMotion ? 0 : 0.2')) fail('Authentication transitions must respect reduced-motion preferences')
+if (!authPage.includes('useCampusReducedMotion()') || !authPage.includes('prefersReducedMotion ? 0 : 0.3') || !authPage.includes('prefersReducedMotion ? 0 : 0.2')) fail('Authentication transitions must respect reduced-motion preferences')
 if (!listingDetail.includes('transaction-dispute-help-') || !listingDetail.includes('aria-describedby={`transaction-dispute-help-${tx.id}`}')) fail('Escrow dispute reason fields must expose their minimum-length guidance')
 if (!listingDetail.includes('disputeFieldRef.current?.focus()') || !listingDetail.includes('disputeTriggerRef.current?.focus()') || !listingDetail.includes('aria-expanded={showDispute}')) fail('Escrow dispute forms must manage focus and expose expanded state')
-if (!listingDetail.includes('useReducedMotion()') || !listingDetail.includes('prefersReducedMotion ? 0 : 0.2')) fail('Escrow dispute transitions must respect reduced-motion preferences')
+if (!listingDetail.includes('useCampusReducedMotion()') || !listingDetail.includes('prefersReducedMotion ? 0 : 0.2')) fail('Escrow dispute transitions must respect reduced-motion preferences')
 if ((listingDetail.match(/ref=\{disputeTriggerRef\}/g) || []).length < 3 || (listingDetail.match(/ref=\{disputeFieldRef\}/g) || []).length < 3) fail('Every escrow dispute entry point must label its field and manage keyboard focus')
 
 if (!gearRentalPanel.includes('aria-labelledby={`${sectionId}-title`}') || !gearRentalPanel.includes('id={`${sectionId}-title`}')) fail('Each gear rental panel must have a unique accessible section name')
@@ -106,3 +106,11 @@ if (css.includes('#[0-9a-fA-F]{3,8}') || /#[0-9a-fA-F]{3,8}\b/.test(css)) {
 }
 
 console.log('Design system accessibility regression checks passed.')
+
+const motionPreference = read('src/hooks/useCampusReducedMotion.ts')
+if (!motionPreference.includes('useSyncExternalStore') || !motionPreference.includes('prefers-reduced-motion: reduce') || !motionPreference.includes("dataset.reducedMotion === 'true'")) {
+  fail('Framer Motion must respect both operating-system and in-app reduced-motion preferences')
+}
+for (const file of ['src/components/layout/Layout.jsx','src/components/layout/TopNav.jsx','src/components/layout/BottomNav.jsx','src/pages/Home.jsx','src/pages/Auth.jsx','src/pages/Marketplace.jsx','src/pages/ListingDetail.jsx']) {
+  if (!read(file).includes('useCampusReducedMotion')) fail(`${file} must use the shared reduced-motion preference`)
+}

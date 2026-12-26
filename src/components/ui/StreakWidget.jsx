@@ -105,7 +105,7 @@ export function StreakWidget({ userId, compact = false }) {
             <Flame size={16} className={current >= 7 ? 'text-[var(--md-error)]' : 'text-[var(--md-secondary)]'} />
             <span className="font-bold text-sm">Daily Streak</span>
           </div>
-          <p className="text-xs text-[var(--md-on-surface-variant)]">Login and transact daily to keep your streak alive.</p>
+          <p className="text-xs text-[var(--md-on-surface-variant)]">Log in once a day to keep your streak alive.</p>
         </div>
         {(streak?.freeze_tokens || 0) > 0 && (
           <div className="flex items-center gap-1.5 text-xs text-[var(--md-primary)]">

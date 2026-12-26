@@ -81,17 +81,16 @@ for (const required of [
 
 const campusHub = read('src/pages/CampusHub.tsx');
 for (const required of [
-  "const LEGACY_DEPARTMENT_GROUPS",
-  "'Computer Science'",
-  "'Nursing Science'",
-  "'Accounting'",
-  'LEGACY_DEPARTMENT_TO_FACULTY[department?.trim()]',
-  ".eq('department',canonicalAcademicDepartment(department))",
-  "queryKey:['groups',university,canonicalAcademicDepartment(department)]",
-]) if (!campusHub.includes(required)) fail(`Campus Hub legacy department filter missing: ${required}`);
+  "from('group_chat_members').select('group_id')",
+  ".in('group_scope',['department','faculty'])",
+  "rpc('get_my_group_unread_counts')",
+  "rpc('mark_group_chat_read'",
+  "campus-chat-media",
+  "initialGroupId",
+]) if (!campusHub.includes(required)) fail(`Campus Hub academic group chat invariant missing: ${required}`);
 
-if (!campusHub.includes("supabase.rpc('create_department_group_with_owner'")) {
-  fail('Campus Hub must use the atomic group-creation RPC');
+if (campusHub.includes("from('group_chats').select('*').eq('university'")) {
+  fail('Campus Hub must not expose every department group at a university');
 }
 
 

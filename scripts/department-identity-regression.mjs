@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+
+const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
+const migration = read('../supabase/migrations/20261226140000_department_identity_and_registry.sql')
+const api = read('../department-api/src/main.rs')
+const apiClient = read('../src/lib/departmentApi.ts')
+const workspace = read('../src/pages/DepartmentWorkspace.tsx')
+const app = read('../src/App.tsx')
+const nav = read('../src/components/layout/TopNav.jsx')
+const login = read('../src/pages/Auth.jsx')
+const portal = read('../src/pages/DepartmentHub.jsx')
+const docs = read('../department-api/README.md')
+
+for (const value of [
+  'campus_plug_user_id',
+  'campus_plug_enabled',
+  'campus_plug_linked_at',
+  'CREATE TABLE IF NOT EXISTS public.cp_departments',
+  'UNIQUE (university, name)',
+  'cp_students_university_department_fkey',
+  'cp_departments_no_browser_access',
+  'cp_departments_api_read',
+  'GRANT SELECT ON public.cp_departments TO cp_department_api',
+]) assert.ok(migration.includes(value), `Identity migration missing invariant: ${value}`)
+
+for (const value of [
+  '/auth/v1/user',
+  'verify_supabase_identity',
+  'link_campus_plug',
+  'campus_plug_sso',
+  'set_campus_plug_integration',
+  'campus_plug_user_id',
+  'campus_plug_enabled',
+  'auth_source.as_deref() == Some("campus_plug")',
+  'claims.campus_plug_user_id',
+]) assert.ok(api.includes(value), `Department API missing identity invariant: ${value}`)
+
+for (const value of [
+  '/api/v1/departments',
+  '/api/v1/auth/link-campus-plug',
+  '/api/v1/auth/campus-plug',
+  '/api/v1/auth/integration',
+  'setDepartmentIntegration',
+]) assert.ok(apiClient.includes(value), `Department API client missing endpoint: ${value}`)
+
+for (const value of [
+  'departmentCampusPlugSignIn',
+  'linkDepartmentIdentity',
+  'setDepartmentIntegration(accessToken,false)',
+  'departmentSessions',
+  'departmentFeed',
+  'departmentResources',
+  'Opt out',
+  'separate department credentials',
+]) assert.ok(workspace.includes(value), `Integrated department workspace missing invariant: ${value}`)
+
+assert.ok(app.includes('<Route path="/department-login" element={<DepartmentHub/>}/>'), 'Separate matric/password portal route must remain available')
+assert.ok(app.includes('<Route path="department" element={<DepartmentWorkspace/>}/>'), 'Department workspace must live inside the authenticated Campus Plug layout')
+assert.ok(nav.includes("['/department','Department Plug',GraduationCap]"), 'Main navigation must expose Department Plug')
+assert.ok(login.includes('Department Plug student or staff?'), 'Auth page must explain separate department login')
+assert.ok(login.includes('to="/department-login"'), 'Separate department login must be reachable')
+assert.ok(portal.includes('departmentCount'), 'Standalone portal must discover departments dynamically')
+assert.ok(docs.includes('Opting out sets `campus_plug_enabled=false`'), 'Department API docs must explain revocable opt-out')
+console.log('Department identity, opt-out and multi-department regression checks passed.')

@@ -378,14 +378,20 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
   const handleDelete = async (msgId: string, originalContent: string) => {
     if (!window.confirm('Delete this message?')) return
     try {
+      const existing = messages.find(message => message.id === msgId)
+      const storagePath = existing?.media_path || null
       await writeSecurityAudit('message', msgId, 'delete', { original_content: originalContent, transaction_id: transactionId || null })
       const { data, error } = await supabase.from('messages')
-        .update({ content: '[Message deleted]' })
+        .update({ content: '[Message deleted]', media_path: null, media_mime_type: null, media_file_name: null, media_size_bytes: null })
         .eq('id', msgId)
         .eq('sender_id', currentUserId)
         .select('*')
         .single()
       if (error) throw error
+      if (storagePath) {
+        const { error: storageError } = await supabase.storage.from('campus-direct-chat-media').remove([storagePath])
+        if (storageError) console.error('Deleted direct-message attachment cleanup failed:', storageError)
+      }
       setMessages(prev => prev.map(message => message.id === msgId ? { ...data, isOptimistic: false, scanStatus: 'safe' } : message))
     } catch (e: any) { console.error('Failed to delete message:', e); setSecurityWarning({ show: true, message: e?.message || 'Failed to delete message.', severity: 'low' }) }
   }

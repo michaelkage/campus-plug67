@@ -39,6 +39,9 @@ export default function Notifications() {
       return data || []
     },
     enabled: !!user,
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   })
 
   const { data: unreadCount = 0, error: unreadError } = useQuery({
@@ -153,7 +156,7 @@ export default function Notifications() {
         navigate(listingId ? `/lost-found?item=${encodeURIComponent(listingId)}` : '/lost-found')
         return
       case 'new_message':
-        navigate(otherUserId ? `/chat?user_id=${encodeURIComponent(otherUserId)}` : '/chat')
+        navigate(otherUserId ? `/workspace?other=${encodeURIComponent(otherUserId)}${transactionId ? `&tx=${encodeURIComponent(transactionId)}` : ''}` : '/chat')
         return
       case 'transaction_complete':
       case 'funds_released':

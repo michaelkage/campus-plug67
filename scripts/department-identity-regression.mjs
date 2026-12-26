@@ -73,6 +73,8 @@ for (const value of [
   '45*60*1000',
   'Opt out',
   'separate department credentials',
+  'DepartmentAdminPanel',
+  "student?.role==='department_admin'",
 ]) assert.ok(workspace.includes(value), `Integrated department workspace missing invariant: ${value}`)
 
 assert.ok(app.includes('<Route path="/department-login" element={<DepartmentHub/>}/>'), 'Separate matric/password portal route must remain available')

@@ -12,7 +12,6 @@ const leaderboard = read('src/pages/Leaderboard.jsx')
 const marketplaceChat = read('src/components/chat/MarketplaceChat.tsx')
 const referral = read('src/components/ui/Referral.tsx')
 const passkeys = read('src/lib/passkeys.ts')
-const passkeyAuth = read('supabase/functions/passkey-auth/index.ts')
 const database = read('src/types/database.ts')
 
 for (const invariant of [

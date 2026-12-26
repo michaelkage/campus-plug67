@@ -19,6 +19,10 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
   const [text,setText]=useState('');
   const [caption,setCaption]=useState('');
   const [uploading,setUploading]=useState(false);
+  const [replyTarget,setReplyTarget]=useState<any>(null);
+  const [typingNames,setTypingNames]=useState<string[]>([]);
+  const typingChannelRef=useRef<any>(null);
+  const typingTimeoutRef=useRef<ReturnType<typeof setTimeout>|null>(null);
   const fileRef=useRef<HTMLInputElement>(null);
 
   const {data:groups=[]}=useQuery({
@@ -60,6 +64,13 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     },
   });
   const messageIds=(messages as any[]).map(m=>m.id);
+  const {data:reactions=[]}=useQuery({
+    queryKey:['group-message-reactions',selected?.id,messageIds.length],
+    enabled:!!selected?.id&&messageIds.length>0,
+    queryFn:async()=>{const {data,error}=await (supabase as any).from('group_chat_message_reactions').select('id,message_id,user_id,emoji').eq('group_id',selected.id).in('message_id',messageIds);if(error)throw error;return data||[]},
+  });
+  const reactionsByMessage=new Map<string,any[]>();
+  (reactions as any[]).forEach(reaction=>{const rows=reactionsByMessage.get(reaction.message_id)||[];rows.push(reaction);reactionsByMessage.set(reaction.message_id,rows)});
   const {data:receipts=[]}=useQuery({
     queryKey:['group-message-reads',selected?.id,messageIds.length],
     enabled:!!selected?.id&&messageIds.length>0,
@@ -77,19 +88,25 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
         qc.invalidateQueries({queryKey:['group-message-reads',selected.id]}),
       ]);
     });
-    const channel=supabase.channel(`academic-group:${selected.id}`)
+    const channel=supabase.channel(`academic-group:${selected.id}`,{config:{presence:{key:userId}}})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages',filter:`group_id=eq.${selected.id}`},payload=>{void qc.invalidateQueries({queryKey:['group-messages',selected.id]});if(payload.new?.sender_id!==userId)void (supabase as any).rpc('mark_group_chat_read',{p_group_id:selected.id}).then(()=>qc.invalidateQueries({queryKey:['academic-group-unread',userId]}));void qc.invalidateQueries({queryKey:['academic-group-unread',userId]})})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_message_reads',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reads',selected.id]}))
-      .subscribe();
-    return()=>{void supabase.removeChannel(channel)};
+      .on('postgres_changes',{event:'*',schema:'public',table:'group_chat_message_reactions',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reactions',selected.id]}))
+      .on('presence',{event:'sync'},()=>{
+        const state=channel.presenceState() as Record<string,any[]>;
+        const names=Object.values(state).flat().filter(p=>p.user_id!==userId&&p.typing).map(p=>p.full_name||'Someone');
+        setTypingNames([...new Set(names)]);
+      })
+      .subscribe(async status=>{if(status==='SUBSCRIBED'){typingChannelRef.current=channel;await channel.track({user_id:userId,typing:false,full_name:'You'});}});
+    return()=>{if(typingTimeoutRef.current)clearTimeout(typingTimeoutRef.current);typingChannelRef.current=null;setTypingNames([]);void supabase.removeChannel(channel)};
   },[selected?.id,qc,userId]);
 
   const sendText=async()=>{
     const body=text.trim();
     if(!body||!selected)return;
-    const {error}=await supabase.from('group_chat_messages').insert({group_id:selected.id,sender_id:userId,body,message_type:'text',metadata:{}});
+    const {error}=await supabase.from('group_chat_messages').insert({group_id:selected.id,sender_id:userId,body,message_type:'text',metadata:replyTarget?{reply_to_id:replyTarget.id}:{}});
     if(error)toast.error(error.message);
-    else{setText('');void qc.invalidateQueries({queryKey:['group-messages',selected.id]});}
+    else{setText('');setReplyTarget(null);if(typingTimeoutRef.current)clearTimeout(typingTimeoutRef.current);void typingChannelRef.current?.track({user_id:userId,typing:false,full_name:'You'});void qc.invalidateQueries({queryKey:['group-messages',selected.id]});}
   };
   const sendMedia=async(file?:File)=>{
     if(!file||!selected||uploading)return;
@@ -109,10 +126,10 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
       const body=caption.trim()||(isImage?'Photo':'Video');
       const {error:messageError}=await supabase.from('group_chat_messages').insert({
         group_id:selected.id,sender_id:userId,body,message_type:isImage?'image':'video',
-        metadata:{storage_path:path,file_name:file.name,mime_type:file.type,size_bytes:file.size}
+        metadata:{storage_path:path,file_name:file.name,mime_type:file.type,size_bytes:file.size,...(replyTarget?{reply_to_id:replyTarget.id}:{})}
       });
       if(messageError){await supabase.storage.from('campus-chat-media').remove([path]);throw messageError;}
-      setCaption('');
+      setCaption('');setReplyTarget(null);
       void qc.invalidateQueries({queryKey:['group-messages',selected.id]});
       toast.success(isImage?'Photo sent':'Video sent');
     }catch(error:any){toast.error(error?.message||'Media upload failed');}
@@ -122,6 +139,13 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
   const departmentGroups=(groups as any[]).filter(g=>g.group_scope==='department');
   const facultyGroups=(groups as any[]).filter(g=>g.group_scope==='faculty');
   const totalUnread=(unreadRows as any[]).reduce((sum,row)=>sum+Number(row.unread_count||0),0);
+  const updateTyping=(value:string)=>{setText(value);if(!typingChannelRef.current)return;void typingChannelRef.current.track({user_id:userId,typing:!!value.trim(),full_name:'You'});if(typingTimeoutRef.current)clearTimeout(typingTimeoutRef.current);if(value.trim())typingTimeoutRef.current=setTimeout(()=>{void typingChannelRef.current?.track({user_id:userId,typing:false,full_name:'You'});},1600);};
+  const toggleReaction=async(messageId:string,emoji:string)=>{
+    const existing=(reactions as any[]).find(r=>r.message_id===messageId&&r.user_id===userId&&r.emoji===emoji);
+    if(existing){const {error}=await (supabase as any).from('group_chat_message_reactions').delete().eq('id',existing.id);if(error)toast.error('Could not remove reaction');}
+    else{const {error}=await (supabase as any).from('group_chat_message_reactions').insert({group_id:selected.id,message_id:messageId,user_id:userId,emoji});if(error)toast.error(error.message||'Could not add reaction');}
+    void qc.invalidateQueries({queryKey:['group-message-reactions',selected.id]});
+  };
 
   return <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
     <aside className="surface p-4">
@@ -147,16 +171,20 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     <section className="surface flex min-h-[560px] flex-col overflow-hidden">
       {selected?<><header className="flex items-center justify-between border-b border-outline-variant px-4 py-3"><div><h2 className="font-bold">{selected.name}</h2><p className="text-[10px] text-on-surface/45">{selected.group_scope==='faculty'?'Faculty-wide conversation':'Programme / department conversation'} · {selected.university}</p></div><span className="rounded-full border border-primary/20 px-2 py-1 text-[9px] font-bold text-primary">MEMBERS ONLY</span></header>
         <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
-          {(messages as any[]).map(m=>{const own=m.sender_id===userId;const seen=seenByMessage.get(m.id)||0;return <div key={m.id} className={`flex ${own?'justify-end':'justify-start'}`}><div className={`max-w-[85%] rounded-xl border px-3 py-2 ${own?'border-primary/20 bg-primary/10':'border-outline-variant bg-surface-container-high'}`}><div className="mb-1 text-[10px] font-bold text-on-surface/45">{own?'You':m.profiles?.full_name||'Student'}</div>
+          {(messages as any[]).map(m=>{const own=m.sender_id===userId;const seen=seenByMessage.get(m.id)||0;const reply=m.metadata?.reply_to_id?(messages as any[]).find(item=>item.id===m.metadata.reply_to_id):null;const messageReactions=reactionsByMessage.get(m.id)||[];const reactionCounts=Object.values(messageReactions.reduce((acc:any,r:any)=>{acc[r.emoji]=(acc[r.emoji]||0)+1;return acc;},{} as Record<string,number>)) as number[];return <div key={m.id} className={`flex ${own?'justify-end':'justify-start'}`}><div className={`max-w-[85%] rounded-xl border px-3 py-2 ${own?'border-primary/20 bg-primary/10':'border-outline-variant bg-surface-container-high'}`}><div className="mb-1 text-[10px] font-bold text-on-surface/45">{own?'You':m.profiles?.full_name||'Student'}</div>
+            {reply&&<div className="mb-2 rounded-md border-l-2 border-primary/50 bg-surface-container px-2 py-1 text-[10px]"><span className="font-bold text-primary">Replying to {reply.sender_id===userId?'yourself':reply.profiles?.full_name||'Student'}</span><p className="truncate text-on-surface/60">{reply.body||'Attachment'}</p></div>}
             {m.message_type==='image'&&m.mediaUrl&&<a href={m.mediaUrl} target="_blank" rel="noreferrer"><img src={m.mediaUrl} alt={m.metadata?.file_name||'Shared image'} loading="lazy" className="mb-2 max-h-64 max-w-full rounded-lg object-contain"/></a>}
             {m.message_type==='video'&&m.mediaUrl&&<video src={m.mediaUrl} controls playsInline preload="metadata" className="mb-2 max-h-64 max-w-full rounded-lg"/>}
             {m.body&&m.body!=='Photo'&&m.body!=='Video'&&<p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>}
             <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-on-surface/40">{new Date(m.created_at).toLocaleTimeString('en-NG',{hour:'2-digit',minute:'2-digit'})}{own&&<span className={seen?'text-primary':'text-on-surface/40'}>{seen?'✓✓ Seen':'✓ Sent'}</span>}</div>
+            <div className="mt-2 flex flex-wrap items-center gap-1">{['👍','❤️','😂','🔥'].map(emoji=>{const count=messageReactions.filter((r:any)=>r.emoji===emoji).length;const active=messageReactions.some((r:any)=>r.emoji===emoji&&r.user_id===userId);return <button key={emoji} type="button" onClick={()=>void toggleReaction(m.id,emoji)} aria-label={`React ${emoji}`} className={`rounded-full border px-2 py-0.5 text-xs ${active?'border-primary/50 bg-primary/15':'border-outline-variant/70 bg-surface-container/50'}`}>{emoji}{count>0&&<span className="ml-1 text-[9px]">{count}</span>}</button>})}<button type="button" onClick={()=>setReplyTarget(m)} className="ml-1 text-[10px] font-semibold text-primary hover:underline">Reply</button></div>
           </div></div>})}
           {!messages.length&&<div className="flex min-h-64 items-center justify-center text-center text-sm text-on-surface/40">This room is fresh. Start the conversation.</div>}
         </div>
         <footer className="border-t border-outline-variant p-3">
-          <div className="mb-2 flex items-center gap-2"><button type="button" className="icon-button" onClick={()=>fileRef.current?.click()} disabled={uploading} title="Attach photo or video"><Paperclip size={17}/></button><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>void sendMedia(e.target.files?.[0])}/><input className="input min-w-0 flex-1" placeholder="Write a message…" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendText()}}}/><button className="btn-primary" onClick={()=>void sendText()} disabled={!text.trim()}><Send size={15}/></button></div>
+          {typingNames.length>0&&<p className="mb-2 px-1 text-[10px] font-semibold text-primary">{typingNames.join(', ')} {typingNames.length===1?'is':'are'} typing…</p>}
+          {replyTarget&&<div className="mb-2 flex items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2"><div className="min-w-0"><p className="text-[10px] font-bold text-primary">Replying to {replyTarget.sender_id===userId?'yourself':replyTarget.profiles?.full_name||'Student'}</p><p className="truncate text-xs text-on-surface/60">{replyTarget.body||'Attachment'}</p></div><button type="button" className="icon-button" onClick={()=>setReplyTarget(null)} aria-label="Cancel reply"><X size={14}/></button></div>}
+          <div className="mb-2 flex items-center gap-2"><button type="button" className="icon-button" onClick={()=>fileRef.current?.click()} disabled={uploading} title="Attach photo or video"><Paperclip size={17}/></button><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>void sendMedia(e.target.files?.[0])}/><input className="input min-w-0 flex-1" placeholder="Write a message…" value={text} onChange={e=>updateTyping(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendText()}}}/><button className="btn-primary" onClick={()=>void sendText()} disabled={!text.trim()}><Send size={15}/></button></div>
           <div className="flex items-center justify-between gap-2"><input className="input min-w-0 flex-1 text-xs" placeholder="Caption for next photo/video (optional)" value={caption} onChange={e=>setCaption(e.target.value)}/><span className="shrink-0 text-[9px] text-on-surface/40">{uploading?'Uploading…':'Images ≤8 MB · Videos ≤16 MB'}</span></div>
         </footer>
       </>:<div className="flex flex-1 items-center justify-center p-8 text-center"><div><MessageCircle className="mx-auto mb-3 text-primary" size={28}/><h2 className="font-bold">Your campus conversations</h2><p className="mt-1 max-w-sm text-sm text-on-surface/45">Pick your department or faculty room. Your memberships are managed automatically from your academic profile.</p></div></div>}

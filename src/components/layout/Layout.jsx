@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
+import { useStreak } from '@/components/ui/StreakWidget'
 import TopNav from './TopNav'
 import BottomNav from './BottomNav'
 import NotificationBanner from '@/components/ui/NotificationBanner'
@@ -8,6 +9,7 @@ import NotificationBanner from '@/components/ui/NotificationBanner'
 export default function Layout() {
   const location = useLocation()
   const reduceMotion = useCampusReducedMotion()
+  useStreak()
 
   return (
     <div className="app-shell flex min-h-screen flex-col bg-surface text-on-surface">

@@ -169,3 +169,13 @@ for (const required of [
   'REVOKE ALL ON FUNCTION public.match_global_sku(text) FROM PUBLIC, anon',
   'GRANT EXECUTE ON FUNCTION public.match_global_sku(text) TO authenticated',
 ]) if (!skuRpcPrivileges.includes(required)) fail(`Global SKU RPC privilege invariant missing: ${required}`);
+
+
+const authContext = read('src/contexts/AuthContext.tsx');
+if (!authContext.includes('Never hold the whole application behind profile enrichment or device')) fail('Auth startup must not block the app on secondary hydration');
+if (!authContext.includes('void (async()=>{') || !authContext.includes('await fetchProfile(userId)')) fail('Profile/device hydration must run in the background after session establishment');
+const runtimeDebugger = read('src/components/RuntimeDebugger.tsx');
+if (runtimeDebugger.includes("get('debug') === '1'")) fail('A URL query flag must never enable the runtime debugger');
+if (!runtimeDebugger.includes('params.delete(\'debug\')')) fail('Legacy debug query parameters must be removed from the address bar');
+if (!runtimeDebugger.includes('pointer-events-none fixed inset-0 z-[200]')) fail('Debugger wrapper must not block clicks outside the diagnostic panel');
+if (!runtimeDebugger.includes("event.key === 'Escape'")) fail('Debugger panel must close with Escape');

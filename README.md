@@ -54,7 +54,7 @@ prefer separate passwords can keep using the standalone `/department-login` port
 Students can opt out from the Department Plug workspace at any time. Opting out disables
 Campus Plug single sign-on for the linked departmental account and revokes its active
 integrated tokens; it does not delete either account or departmental records. The
-standalone `/department-login` route remains available for separate matric/password login.
+standalone `/department-login` route remains available for separate matric/password login. Once connected, departmental class sessions are also included in the main Campus Plug `/timetable` view alongside campus-wide class updates, with a Department Plug source label, attendance status and a direct link to the department attendance workspace. Students who have not linked an account continue to see their regular Campus Plug timetable without department data.
 
 The university-scoped `cp_departments` registry currently contains **98 active UNILAG departments across 19 faculties**, aligned with the university's official structure announced on 1 August 2025 ([official UNILAG announcement](https://unilag.edu.ng/when-the-future-calls-unilag-answers-with-new-faculties-and-a-new-vision/)). The old `Building Department` label is preserved as an inactive alias so existing students and records are not broken; the active directory uses `Building`. Department records remain isolated by department; each department's authorised administrator manages only that department's student accounts and records.
 

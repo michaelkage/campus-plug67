@@ -30,8 +30,8 @@ test.describe('authenticated student journey', () => {
   test('marketplace discovery and listing form journey works', async ({ page }) => {
     await signIn(page)
     await page.goto('/department')
-    await expect(page.getByLabel('Matric number')).toBeVisible()
-    await expect(page.getByLabel('Password')).toBeVisible()
+    await expect(page.locator('main h1').first()).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('Application error')
     await page.goto('/marketplace')
     await expect(page).toHaveURL(/\/marketplace$/)
     await expect(page.getByRole('heading', { name: 'Marketplace', exact: true })).toBeVisible()

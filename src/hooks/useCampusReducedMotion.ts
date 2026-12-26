@@ -4,19 +4,19 @@ const mediaQuery = '(prefers-reduced-motion: reduce)'
 
 function getSnapshot() {
   if (typeof window === 'undefined') return false
-  return window.matchMedia(mediaQuery).matches
+  return Boolean(window.matchMedia?.(mediaQuery).matches)
     || document.documentElement.dataset.reducedMotion === 'true'
 }
 
 function subscribe(onChange) {
   if (typeof window === 'undefined') return () => {}
-  const media = window.matchMedia(mediaQuery)
-  const observer = new MutationObserver(onChange)
-  media.addEventListener?.('change', onChange)
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduced-motion'] })
+  const media = window.matchMedia?.(mediaQuery)
+  const observer = typeof MutationObserver === 'undefined' ? null : new MutationObserver(onChange)
+  media?.addEventListener?.('change', onChange)
+  observer?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduced-motion'] })
   return () => {
-    media.removeEventListener?.('change', onChange)
-    observer.disconnect()
+    media?.removeEventListener?.('change', onChange)
+    observer?.disconnect()
   }
 }
 

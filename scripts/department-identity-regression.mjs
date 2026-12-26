@@ -96,7 +96,7 @@ assert.ok(login.includes('Department Plug student or staff?'), 'Auth page must e
 assert.ok(login.includes('to="/department-login"'), 'Separate department login must be reachable')
 assert.ok(portal.includes('departmentCount'), 'Standalone portal must discover departments dynamically')
 for (const value of ['Architecture','Basic Clinical Sciences','Communication and Media Studies','Computing and Informatics','Creative Arts','Dental Sciences','Health Professions','Life Sciences','Physical and Earth Sciences','Cybersecurity and Software Engineering','Landscape Architecture and Urban Design']) assert.ok(academicOptions.includes(value), `Profile academic options missing ${value}`)
-const facultyList = academicOptions.match(/export const DEPARTMENTS = \\[([\\s\\S]*?)\\]/)?.[1] || ''
+const facultyList = academicOptions.match(/export const DEPARTMENTS = \[([\s\S]*?)\]/)?.[1] || ''
 assert.equal((facultyList.match(/^  '/gm) || []).length, 19, 'New profile selections must show the 19 official UNILAG faculties')
 for (const legacy of ['Sciences','Medicine & Health Sciences','Arts & Humanities','Agriculture & Food Sciences','Other']) assert.ok(academicOptions.includes(`'${legacy}': [`), `Legacy profile mapping must remain for ${legacy}`)
 assert.ok(profilePage.includes('aria-label="Faculty"') && profilePage.includes('aria-label="Department / Programme"'), 'Profile must distinguish faculty from department selection')

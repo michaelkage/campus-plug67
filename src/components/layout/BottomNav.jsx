@@ -22,7 +22,7 @@ const moreLinks = [
   { to: '/study-pools', icon: Users, label: 'Study Pools', note: 'Learn together' },
   { to: '/gigs', icon: Briefcase, label: 'Skills & Gigs', note: 'Find campus talent' },
   { to: '/lost-found', icon: Search, label: 'Lost & Found', note: 'Reunite with your stuff' },
-  { to: '/department', icon: GraduationCap, label: 'Department', note: 'Your class workspace' },
+  { to: '/department', icon: GraduationCap, label: 'Department Plug', note: 'Your classes, attendance and resources' },
   { to: '/timetable', icon: CalendarDays, label: 'Timetable', note: 'Class times, attendance and links' },
   { to: '/news', icon: Newspaper, label: 'Campus News', note: 'What is happening' },
   { to: '/safe-swap', icon: ShieldCheck, label: 'Safe Swap', note: 'Safer exchanges' },

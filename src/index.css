@@ -331,3 +331,213 @@ html[data-compact="true"] .surface, html[data-compact="true"] .stat-card { paddi
 @media (prefers-reduced-motion: reduce) {
   .surface-interactive, .surface-interactive:hover { transform: none !important; transition: none !important; }
 }
+
+
+/* Phase 4 — Campus Plug motion and tactile interaction layer. */
+:root {
+  --cp-motion-fast: 140ms;
+  --cp-motion-base: 220ms;
+  --cp-motion-slow: 420ms;
+  --cp-ease-out: cubic-bezier(.2,.75,.25,1);
+  --cp-ease-spring: cubic-bezier(.2,.85,.25,1);
+  --cp-focus-glow: 0 0 0 4px color-mix(in srgb, var(--md-primary) 14%, transparent);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--md-primary) 28%, transparent);
+  color: var(--md-on-surface);
+}
+
+.app-ambient {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--md-primary) 9%, transparent), transparent 38%),
+    radial-gradient(ellipse at 92% 22%, color-mix(in srgb, var(--md-tertiary) 7%, transparent), transparent 32%),
+    var(--md-surface);
+}
+.app-ambient::before,
+.app-ambient::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+}
+.app-ambient::before {
+  opacity: .22;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--md-outline-variant) 25%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--md-outline-variant) 25%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: linear-gradient(to bottom, black, transparent 70%);
+  animation: cp-grid-drift 34s linear infinite;
+}
+.app-ambient::after {
+  inset: -20%;
+  opacity: .16;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--md-primary) 10%, transparent), transparent 58%);
+  animation: cp-ambient-breathe 14s ease-in-out infinite alternate;
+}
+
+@keyframes cp-grid-drift {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 48px 48px, 48px 48px; }
+}
+@keyframes cp-ambient-breathe {
+  from { transform: translate3d(-1%, -1%, 0) scale(.98); opacity: .1; }
+  to { transform: translate3d(1%, 1%, 0) scale(1.03); opacity: .2; }
+}
+@keyframes cp-rise-in {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes cp-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+@keyframes cp-status-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--md-primary) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--md-primary) 12%, transparent); }
+}
+
+.route-stage { min-height: 100%; }
+.page-shell > .page-header,
+.page-shell > header,
+.page-shell > section,
+.page-shell > .surface {
+  animation: cp-rise-in var(--cp-motion-slow) var(--cp-ease-out) both;
+}
+.page-shell > :nth-child(1) { animation-delay: 0ms; }
+.page-shell > :nth-child(2) { animation-delay: 35ms; }
+.page-shell > :nth-child(3) { animation-delay: 70ms; }
+.page-shell > :nth-child(4) { animation-delay: 105ms; }
+.page-shell > :nth-child(5) { animation-delay: 140ms; }
+.page-shell > :nth-child(n+6) { animation-delay: 165ms; }
+
+.surface-interactive {
+  transform: translateZ(0);
+  transition:
+    transform var(--cp-motion-base) var(--cp-ease-out),
+    border-color var(--cp-motion-fast) ease,
+    background-color var(--cp-motion-fast) ease,
+    box-shadow var(--cp-motion-base) var(--cp-ease-out);
+}
+.surface-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px -22px color-mix(in srgb, var(--md-on-surface) 55%, transparent);
+}
+.card-tactical,
+.stat-card {
+  transition: border-color var(--cp-motion-fast) ease, background-color var(--cp-motion-fast) ease, transform var(--cp-motion-base) var(--cp-ease-out);
+}
+.card-tactical:hover,
+.stat-card:hover {
+  transform: translateY(-2px);
+}
+.btn-primary,
+.btn-secondary,
+.icon-button,
+a[class*="rounded"][class*="border"] {
+  transition:
+    color var(--cp-motion-fast) ease,
+    background-color var(--cp-motion-fast) ease,
+    border-color var(--cp-motion-fast) ease,
+    transform var(--cp-motion-fast) var(--cp-ease-out),
+    box-shadow var(--cp-motion-fast) ease;
+}
+.btn-primary:hover,
+.btn-secondary:hover { transform: translateY(-1px); }
+.btn-primary:active,
+.btn-secondary:active,
+.icon-button:active { transform: scale(.97); }
+:where(button, a, [role="button"]):focus-visible {
+  box-shadow: var(--cp-focus-glow);
+}
+button:disabled,
+[aria-disabled="true"] { transform: none !important; }
+
+.app-shell nav.sticky {
+  background: color-mix(in srgb, var(--md-surface-container) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+.app-shell nav.fixed {
+  background: color-mix(in srgb, var(--md-surface-container) 91%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  backdrop-filter: blur(18px) saturate(135%);
+}
+.app-shell nav a[aria-current="page"] { position: relative; }
+.app-shell nav.sticky a[aria-current="page"]::after {
+  position: absolute;
+  right: 12px;
+  bottom: 3px;
+  left: 12px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--md-primary);
+  content: "";
+  transform-origin: left;
+  animation: cp-rise-in 180ms ease-out both;
+}
+.cp-brand-mark {
+  position: relative;
+  isolation: isolate;
+  transition: transform var(--cp-motion-base) var(--cp-ease-spring);
+}
+.cp-brand-mark::after {
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 35%, transparent);
+  border-radius: 8px;
+  content: "";
+  opacity: 0;
+  transform: scale(.78);
+  transition: opacity var(--cp-motion-base) ease, transform var(--cp-motion-base) var(--cp-ease-spring);
+}
+a:hover .cp-brand-mark { transform: rotate(-7deg) scale(1.05); }
+a:hover .cp-brand-mark::after { opacity: 1; transform: scale(1); }
+
+.skeleton {
+  background-image: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--md-on-surface) 6%, transparent) 45%, transparent 70%);
+  background-size: 220% 100%;
+  animation: cp-shimmer 1.8s ease-in-out infinite;
+}
+.plug-dot { animation: cp-status-pulse 2.4s ease-out infinite; }
+img { transition: filter var(--cp-motion-base) ease; }
+a:hover img { filter: saturate(1.04); }
+
+@media (hover: none) {
+  .surface-interactive:hover,
+  .card-tactical:hover,
+  .stat-card:hover,
+  .btn-primary:hover,
+  .btn-secondary:hover { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-ambient::before,
+  .app-ambient::after,
+  .page-shell > .page-header,
+  .page-shell > header,
+  .page-shell > section,
+  .page-shell > .surface,
+  .skeleton,
+  .plug-dot { animation: none !important; }
+  .surface-interactive,
+  .card-tactical,
+  .stat-card,
+  .btn-primary,
+  .btn-secondary,
+  .icon-button,
+  img { transition: none !important; }
+}
+html[data-reduced-motion="true"] .app-ambient::before,
+html[data-reduced-motion="true"] .app-ambient::after,
+html[data-reduced-motion="true"] .page-shell > *,
+html[data-reduced-motion="true"] .skeleton,
+html[data-reduced-motion="true"] .plug-dot { animation: none !important; }
+html[data-reduced-motion="true"] .surface-interactive,
+html[data-reduced-motion="true"] .card-tactical,
+html[data-reduced-motion="true"] .stat-card,
+html[data-reduced-motion="true"] .btn-primary,
+html[data-reduced-motion="true"] .btn-secondary,
+html[data-reduced-motion="true"] .icon-button { transition: none !important; }

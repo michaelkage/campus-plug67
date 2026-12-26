@@ -55,9 +55,7 @@ export default function NotificationBanner() {
       }
       toastId = toast.custom((t) => (
         <div
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
+          role="button"
           tabIndex={0}
           aria-label={`Open notification: ${notif.title || 'Campus Plug update'}`}
           onClick={() => { void open() }}
@@ -65,7 +63,7 @@ export default function NotificationBanner() {
           className={`flex w-full max-w-[360px] cursor-pointer items-start gap-3 rounded-md border border-[var(--md-outline-variant)] bg-[var(--md-surface-container-high)] p-4 text-left shadow-none transition-all ${t.visible ? 'animate-fade-up' : 'opacity-0'}`}
         >
           <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-sm bg-[var(--md-primary-container)] text-lg">{icon}</span>
-          <span className="min-w-0 flex-1">
+          <span role="status" aria-live="polite" aria-atomic="true" className="min-w-0 flex-1">
             <span className="block text-sm font-semibold text-[var(--md-on-surface)]">{notif.title || 'Campus Plug update'}</span>
             {notif.body && <span className="mt-1 block text-xs leading-relaxed text-[var(--md-on-surface-variant)]">{notif.body}</span>}
             <span className="mt-2 block text-[10px] font-semibold text-[var(--md-primary)]">Tap to open</span>

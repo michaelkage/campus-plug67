@@ -95,7 +95,7 @@ async fn verify_supabase_identity(s: &AppState, access_token: &str) -> Result<(U
 fn issue_department_token(s: &AppState, student_id: Uuid, matric: String, role: String, must_change_password: bool, auth_version: i32, auth_source: Option<String>, campus_plug_user_id: Option<String>) -> Result<String, (StatusCode, Json<Value>)> {
     let now = Utc::now();
     let claims = Claims { sub: student_id.to_string(), matric, role, must_change_password, auth_version, auth_source, campus_plug_user_id,
-        iat: now.timestamp() as usize, exp: (now + Duration::hours(12)).timestamp() as usize };
+        iat: now.timestamp() as usize, exp: (now + if auth_source.as_deref() == Some("campus_plug") { Duration::hours(1) } else { Duration::hours(12) }).timestamp() as usize };
     encode(&Header::default(), &claims, &EncodingKey::from_secret(s.jwt_secret.as_bytes()))
         .map_err(|_| response_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to create department session"))
 }
@@ -111,14 +111,12 @@ async fn link_campus_plug(State(s):State<AppState>, Json(input):Json<CampusLink>
     let (user_id, email) = match verify_supabase_identity(&s, &input.access_token).await { Ok(v)=>v, Err(e)=>return e.into_response() };
     let matric = input.matric_number.trim().to_uppercase();
     if matric.is_empty() || input.department_password.is_empty() { return response_error(StatusCode::BAD_REQUEST, "Matric number and current department password are required").into_response(); }
-    let row = match sqlx::query("SELECT id,password_hash,email,is_active,auth_version,role,must_change_password,matric_number FROM cp_students WHERE matric_number=$1").bind(&matric).fetch_optional(&s.db).await {
+    let row = match sqlx::query("SELECT id,password_hash,is_active,auth_version,role,must_change_password,matric_number FROM cp_students WHERE matric_number=$1").bind(&matric).fetch_optional(&s.db).await {
         Ok(Some(row))=>row, Ok(None)=>return response_error(StatusCode::UNAUTHORIZED,"Department credentials could not be verified").into_response(),
         Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to link department account").into_response()
     };
-    let stored_email: Option<String> = row.get("email");
     let hash: String = row.get("password_hash");
-    if !row.get::<bool,_>("is_active") || !verify_password(&input.department_password,&hash)
-        || stored_email.as_deref().is_some_and(|v|!v.trim().is_empty() && v.trim().to_lowercase()!=email) {
+    if !row.get::<bool,_>("is_active") || !verify_password(&input.department_password,&hash) {
         return response_error(StatusCode::UNAUTHORIZED,"Department credentials could not be verified").into_response();
     }
     let student_id:Uuid=row.get("id");

@@ -55,7 +55,9 @@ export default function NotificationBanner() {
       }
       toastId = toast.custom((t) => (
         <div
-          role="button"
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
           tabIndex={0}
           aria-label={`Open notification: ${notif.title || 'Campus Plug update'}`}
           onClick={() => { void open() }}

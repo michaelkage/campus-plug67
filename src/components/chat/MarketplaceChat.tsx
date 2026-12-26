@@ -362,6 +362,8 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
   }
   const handleEdit = async (msgId: string, newContent: string, originalContent: string) => {
     try {
+      const scan = await scanChatMessage(`temp-edit-${msgId}`, currentUserId, otherUserId, newContent, 'marketplace') as { flagged?: boolean; confidence?: number } | null
+      if (scan?.flagged && (scan.confidence ?? 1) >= 0.8) throw new Error('Trust Guard blocked this edited message.')
       await writeSecurityAudit('message', msgId, 'edit', { original_content: originalContent, new_content: newContent, transaction_id: transactionId || null })
       const { data, error } = await supabase.from('messages')
         .update({ content: newContent })
@@ -396,7 +398,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
     try {
       const text = forwardMessage.content === 'Photo' || forwardMessage.content === 'Video' ? '' : (forwardMessage.content || '')
       if (text.trim()) {
-        const scan = await scanChatMessage(`forward-${forwardMessage.id}`, currentUserId, target.id, text, 'marketplace') as { flagged?: boolean; confidence?: number } | null
+        const scan = await scanChatMessage(`temp-forward-${forwardMessage.id}`, currentUserId, target.id, text, 'marketplace') as { flagged?: boolean; confidence?: number } | null
         if (scan?.flagged && (scan.confidence ?? 1) >= 0.8) throw new Error('Trust Guard blocked this forwarded message.')
       }
       const payload: any = {

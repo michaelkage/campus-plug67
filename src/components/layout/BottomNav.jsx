@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import {
   Home, ShoppingBag, MessageCircle, WalletCards, Compass, X,
   CalendarDays, Users, Briefcase, Search, GraduationCap,
-  Newspaper, ShieldCheck, UserRound, Settings, MoreHorizontal,
+  Newspaper, ShieldCheck, UserRound, Settings, MoreHorizontal, LogOut,
 } from 'lucide-react'
 
 const primaryTabs = [
@@ -35,7 +35,7 @@ const moreLinks = [
 
 export default function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
-  const { user } = useAuth()
+  const { user, profile, signOut } = useAuth()
   const queryClient = useQueryClient()
   const { data: directUnread = 0 } = useQuery({
     queryKey: ['mobile-unread-direct', user?.id],
@@ -130,9 +130,9 @@ export default function BottomNav() {
           <>
             <motion.button aria-label="Close more navigation" className="fixed inset-0 z-[60] bg-black/55 md:hidden" initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? undefined : { opacity: 0 }} onClick={() => setMoreOpen(false)} />
             <motion.div id="mobile-more-menu" ref={moreMenuRef} role="dialog" aria-modal="true" aria-label="More Campus Plug destinations" className="fixed bottom-[calc(4.8rem+env(safe-area-inset-bottom))] left-3 right-3 z-[61] max-h-[70dvh] overflow-y-auto rounded-2xl border border-outline-variant bg-surface-container p-3 shadow-2xl md:hidden" initial={reduceMotion ? false : { opacity: 0, y: 28, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? undefined : { opacity: 0, y: 18, scale: 0.98 }} transition={{ type: 'spring', stiffness: 360, damping: 30 }}>
-              <div className="mb-3 flex items-center justify-between px-1">
-                <div><p className="text-sm font-black">The rest of campus</p><p className="text-xs text-on-surface-variant">All your other destinations. No hide and seek.</p></div>
-                <button type="button" onClick={() => setMoreOpen(false)} className="icon-button" aria-label="Close menu"><X size={18}/></button>
+              <div className="mb-3 flex items-center justify-between gap-3 px-1">
+                <div className="min-w-0"><p className="text-sm font-black">The rest of campus</p><p className="truncate text-xs text-on-surface-variant">{profile?.full_name || user?.email || 'Your account'}</p></div>
+                <div className="flex shrink-0 items-center gap-1"><button type="button" onClick={() => { setMoreOpen(false); void signOut() }} className="flex min-h-10 items-center gap-2 rounded-lg border border-error/30 px-3 text-xs font-bold text-error hover:bg-error/10" aria-label="Sign out"><LogOut size={15}/> Sign Out</button><button type="button" onClick={() => setMoreOpen(false)} className="icon-button" aria-label="Close menu"><X size={18}/></button></div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {moreLinks.map(({ to, icon: Icon, label, note }, index) => (

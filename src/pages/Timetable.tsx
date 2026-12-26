@@ -114,7 +114,7 @@ export default function Timetable() {
 
   const sessions = useMemo<SessionRow[]>(() => [
     ...campusSessions.map(item => ({ ...item, source: 'campus' as const })),
-    ...departmentClassSessions.map(item => ({
+    ...departmentClassSessions.filter(item => new Date(item.starts_at).getTime() >= Date.now() - 7 * 86400000).map(item => ({
       id: `department-${item.id}`,
       university: profile?.university || '',
       department: profile?.department || null,

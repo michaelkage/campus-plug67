@@ -11,22 +11,6 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle'
 import toast from 'react-hot-toast'
 
 const TABS = [['community','Community',Users],['classes','Classes',GraduationCap],['notes','Notes',FileText],['places','Campus map',MapPin],['skills','Skills',Zap],['rewards','Rewards',Sparkles]] as const
-const LEGACY_DEPARTMENT_GROUPS: Record<string, string[]> = {
-  Engineering: ['Agricultural Engineering','Chemical Engineering','Civil Engineering','Computer Engineering','Electrical/Electronics Engineering','Mechanical Engineering'],
-  Sciences: ['Biochemistry','Biology','Chemistry','Computer Science','Geology','Industrial Chemistry','Mathematics','Microbiology','Physics','Statistics'],
-  'Medicine & Health Sciences': ['Anatomy','Dentistry','Human Anatomy','Medical Laboratory Science','Medicine and Surgery','Nursing Science','Pharmacy','Physiology','Veterinary Medicine'],
-  'Arts & Humanities': ['English','English and Literary Studies','History','Linguistics','Philosophy','Theatre Arts','Fine Arts'],
-  'Social Sciences': ['Economics','Geography','Political Science','Psychology','Sociology','Mass Communication'],
-  'Management Sciences': ['Accounting','Banking and Finance','Business Administration','Finance','Insurance','Marketing','Public Administration','Industrial Relations'],
-  Education: ['Adult Education','Education','Guidance and Counselling'],
-  'Environmental Sciences': ['Architecture','Building','Estate Management','Quantity Surveying','Surveying and Geoinformatics','Urban and Regional Planning'],
-  'Agriculture & Food Sciences': ['Agricultural Economics','Agriculture','Fisheries','Food Science and Technology'],
-}
-const LEGACY_DEPARTMENT_TO_FACULTY = Object.fromEntries(
-  Object.entries(LEGACY_DEPARTMENT_GROUPS).flatMap(([faculty, departments]) => departments.map(department => [department, faculty]))
-) as Record<string, string>
-const canonicalAcademicDepartment = (department: string) =>
-  LEGACY_DEPARTMENT_TO_FACULTY[department?.trim()] || department?.trim() || 'General'
 function externalMapsUrl(name:string,university:string){return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${university}`)}`}
 export default function CampusHub(){const {profile,user}=useAuth();const [searchParams]=useSearchParams();const [tab,setTab]=useState<(typeof TABS)[number][0]>('community');return <div className="content-width page-gutter py-6 sm:py-8"><div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="section-label">Campus Plug OS</p><h1 className="text-3xl font-black tracking-tight" style={{ textShadow: '0 0 20px color-mix(in srgb, var(--md-primary) 50%, transparent)' }}>Campus Hub</h1><p className="mt-1 max-w-2xl text-sm text-[var(--md-on-surface)]/50">Classes, people, notes, campus places, skills and rewards — in one student layer.</p></div><div className="flex items-center gap-2"><ThemeToggle/><Link to="/chat" className="btn-primary"><MessageCircle size={15}/> Messages</Link></div></div><div className="mb-6 flex gap-2 overflow-x-auto pb-1">{TABS.map(([id,label,Icon])=><button key={id} onClick={()=>setTab(id)} className={`touch-target flex min-h-10 shrink-0 items-center gap-2 rounded-md border px-3 text-xs font-bold transition-all backdrop-blur ${tab===id?'border-[var(--md-primary)] bg-[var(--md-primary)]/10 text-[var(--md-primary)] shadow-[0_0_20px_rgba(0,242,255,0.15)]':'border-[var(--md-outline-variant)] bg-[var(--md-surface-container)]/50 text-[var(--md-on-surface)]/70 hover:border-[var(--md-primary)]/30'}`}><Icon size={14}/>{label}</button>)}</div><AnimatePresence mode="wait"><motion.div key={tab} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.18}}>{tab==='community'&&<Community course={profile?.course||''} userId={user?.id||''} initialGroupId={searchParams.get('group')||''}/>} {tab==='classes'&&<Classes university={profile?.university||''} userId={user?.id||''}/>} {tab==='notes'&&<Notes university={profile?.university||''} userId={user?.id||''}/>} {tab==='places'&&<Places university={profile?.university||''} userId={user?.id||''}/>} {tab==='skills'&&<Skills/>}{tab==='rewards'&&<ReferralCard profile={profile}/>}</motion.div></AnimatePresence></div>}
 function Community({course,userId,initialGroupId}:{course:string;userId:string;initialGroupId:string}){

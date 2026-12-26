@@ -297,3 +297,10 @@ Campus Plug uses Supabase Auth's native WebAuthn passkey APIs. A student must si
 The native API is experimental in the current Supabase JS release. The previous custom passkey credential store is not imported into Supabase Auth; anyone who enrolled through the old custom flow must sign in with their password and register a fresh native passkey.
 
 Academic department/faculty chats also support sender-only edit and soft-delete during the first 60 seconds, plus forwarding to another room the student already belongs to. Forwarded text is re-scanned by Trust Guard; media is copied to a new member-scoped private-storage path. The database trigger and RLS policy enforce the edit/delete window independently of the UI.
+
+
+### Runtime debugger safety
+
+- Disabled by default; URL query parameters never enable it. The legacy `?debug=1` parameter is removed from the address bar.
+- Reveal it with **Ctrl/Cmd + Shift + D**. The diagnostic panel is docked and click-through outside its own panel, and Escape closes it.
+- Authentication releases the app as soon as Supabase returns a valid session; profile enrichment and device registration continue in the background so a slow secondary check cannot freeze the whole interface.

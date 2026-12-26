@@ -1,11 +1,13 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldCheck, AlertCircle, Plus, Pencil, X, CheckCircle2, Users, Copy } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { parseAcademicGroupMessage } from '@/lib/academicMessageParser'
+import { departmentSessions as fetchDepartmentSessions, getDepartmentToken, type DepartmentSession } from '@/lib/departmentApi'
 
 type SessionStatus = 'scheduled' | 'cancelled' | 'completed'
 type VerificationStatus = 'provisional' | 'confirmed'
@@ -29,6 +31,8 @@ type SessionRow = {
   materials_url: string | null
   status: SessionStatus
   verification_status: VerificationStatus
+  source?: 'campus' | 'department'
+  attendance_status?: string | null
 }
 type SessionForm = Omit<SessionRow, 'id' | 'starts_at' | 'ends_at' | 'university'> & {
   id?: string
@@ -73,7 +77,7 @@ export default function Timetable() {
   const [parseWarnings, setParseWarnings] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
-  const { data: sessions = [], isLoading, isError, refetch } = useQuery<SessionRow[]>({
+  const { data: campusSessions = [], isLoading, isError, refetch } = useQuery<SessionRow[]>({
     queryKey: ['academic-class-sessions', profile?.university],
     enabled: Boolean(profile?.university),
     queryFn: async () => {
@@ -89,6 +93,51 @@ export default function Timetable() {
     staleTime: 30_000,
     refetchInterval: 60_000,
   })
+
+  const {
+    data: departmentClassSessions = [],
+    isLoading: departmentSessionsLoading,
+    isError: departmentSessionsError,
+    refetch: refetchDepartmentSessions,
+  } = useQuery<DepartmentSession[]>({
+    queryKey: ['department-class-sessions', user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      if (!getDepartmentToken()) return []
+      const result = await fetchDepartmentSessions()
+      return result.sessions
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    retry: false,
+  })
+
+  const sessions = useMemo<SessionRow[]>(() => [
+    ...campusSessions.map(item => ({ ...item, source: 'campus' as const })),
+    ...departmentClassSessions.map(item => ({
+      id: `department-${item.id}`,
+      university: profile?.university || '',
+      department: profile?.department || null,
+      programme: profile?.course || null,
+      level: profile?.level || null,
+      course_code: item.course_code,
+      title: item.title,
+      lecturer: null,
+      starts_at: item.starts_at,
+      ends_at: item.ends_at,
+      venue: item.venue,
+      attendance_required: true,
+      attendance_notes: null,
+      attendance_url: null,
+      class_url: null,
+      drive_url: null,
+      materials_url: null,
+      status: (['scheduled', 'cancelled', 'completed'].includes(item.status) ? item.status : 'scheduled') as SessionStatus,
+      verification_status: 'confirmed' as VerificationStatus,
+      source: 'department' as const,
+      attendance_status: item.attendance_status,
+    })),
+  ].sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()), [campusSessions, departmentClassSessions, profile])
 
   useEffect(() => {
     if (!profile?.university) return
@@ -263,10 +312,17 @@ export default function Timetable() {
           <p className="page-subtitle">Class times, venues, attendance requirements and the links your course group shares.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-secondary" onClick={() => refetch()}><Clock3 size={15}/> Refresh</button>
+          <button type="button" className="btn-secondary" onClick={() => { void refetch(); void refetchDepartmentSessions() }}><Clock3 size={15}/> Refresh</button>
           {isAdmin && <button type="button" className="btn-primary" onClick={openNew}><Plus size={16}/> Add class update</button>}
         </div>
       </header>
+
+      {departmentSessionsError && getDepartmentToken() && (
+        <p className="rounded-lg border border-outline-variant bg-surface-container p-3 text-xs text-on-surface-variant">
+          Department classes could not refresh. Your main Campus Plug timetable is still available; open Department Plug to reconnect.
+          <Link to="/department" className="ml-1 font-bold text-primary underline">Reconnect</Link>
+        </p>
+      )}
 
       {isAdmin && (
         <section className="surface flex flex-col gap-2 border-l-2 border-primary p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -281,7 +337,7 @@ export default function Timetable() {
         <span className="text-xs text-on-surface-variant">{filtered.length} class{filtered.length === 1 ? '' : 'es'} · {profile.university}</span>
       </div>
 
-      {isLoading ? <div className="surface p-8 text-center text-sm text-on-surface-variant">Loading your campus timetable…</div>
+      {isLoading && departmentSessionsLoading ? <div className="surface p-8 text-center text-sm text-on-surface-variant">Loading your campus timetable…</div>
         : isError ? <div className="surface p-8 text-center"><AlertCircle className="mx-auto mb-2 text-error"/><p className="text-sm">Could not load the timetable.</p><button className="btn-secondary mt-3" onClick={() => refetch()}>Try again</button></div>
         : filtered.length === 0 ? <div className="surface p-10 text-center"><CalendarDays className="mx-auto mb-3 text-on-surface-variant/50" size={30}/><h2 className="font-bold">{query ? 'No matching classes' : 'Nothing scheduled yet'}</h2><p className="mt-2 text-sm text-on-surface-variant">{query ? 'Try another course code, lecturer or venue.' : 'When your class announcements are added, they will appear here.'}</p></div>
         : <div className="space-y-3">
@@ -292,6 +348,8 @@ export default function Timetable() {
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className="rounded-sm bg-primary/10 px-2 py-1 font-mono text-xs font-black text-primary">{item.course_code}</span>
                     <span className={`rounded-sm px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${item.verification_status === 'confirmed' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'}`}>{item.verification_status}</span>
+                    {item.source === 'department' && <span className="rounded-sm bg-secondary-container px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-on-secondary-container">Department Plug</span>}
+                    {item.source === 'department' && item.attendance_status && <span className="rounded-sm bg-primary/10 px-2 py-1 text-[10px] font-bold uppercase text-primary">{item.attendance_status.replaceAll('_', ' ')}</span>}
                     {item.status !== 'scheduled' && <span className="rounded-sm bg-error/10 px-2 py-1 text-[10px] font-bold uppercase text-error">{item.status}</span>}
                     {item.attendance_required && <span className="inline-flex items-center gap-1 rounded-sm bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary"><Users size={11}/> Attendance required</span>}
                   </div>
@@ -310,7 +368,7 @@ export default function Timetable() {
                     {item.materials_url && <a className="btn-secondary text-xs" href={item.materials_url} target="_blank" rel="noreferrer"><FileText size={13}/> Materials</a>}
                   </div>
                 </div>
-                {isAdmin && <button type="button" className="btn-secondary shrink-0 text-xs" onClick={() => openEdit(item)}><Pencil size={13}/> Edit</button>}
+                {item.source === 'department' ? <Link to="/department" className="btn-secondary shrink-0 text-xs">Open department attendance</Link> : isAdmin && <button type="button" className="btn-secondary shrink-0 text-xs" onClick={() => openEdit(item)}><Pencil size={13}/> Edit</button>}
               </div>
             </article>
           ))}

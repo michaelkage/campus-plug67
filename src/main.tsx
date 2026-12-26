@@ -17,10 +17,10 @@ window.addEventListener('vite:preloadError', (event) => {
   const reason = preloadEvent.payload
   const message = reason instanceof Error ? reason.message : String(reason ?? '')
   if (!/Failed to fetch dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(message)) return
-  event.preventDefault()
   try {
     const attemptedAt = Number(sessionStorage.getItem(CHUNK_RECOVERY_KEY) || 0)
     if (!attemptedAt || Date.now() - attemptedAt > 30_000) {
+      event.preventDefault()
       sessionStorage.setItem(CHUNK_RECOVERY_KEY, String(Date.now()))
       window.location.reload()
       return

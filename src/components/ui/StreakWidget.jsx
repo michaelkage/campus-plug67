@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { supabase, callEdgeFunction } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { Flame, Snowflake, Trophy } from 'lucide-react'
@@ -8,7 +8,8 @@ import { Flame, Snowflake, Trophy } from 'lucide-react'
 const MILESTONES = [7, 14, 30, 60, 100]
 
 /**
- * useStreak — fetches and auto-triggers streak activity on app load.
+ * useStreak — records one authenticated activity per UTC calendar day.
+ * Mounted in the authenticated shell so route choice cannot skip the update.
  */
 export function useStreak() {
   const { session, user } = useAuth()
@@ -16,33 +17,44 @@ export function useStreak() {
 
   const { data: streak } = useQuery({
     queryKey: ['streak', user?.id],
-    queryFn:  async () => {
-      const { data } = await supabase
+    queryFn: async () => {
+      const { data, error } = await supabase
         .from('streaks')
         .select('*')
         .eq('user_id', user.id)
         .maybeSingle()
+      if (error) throw error
       return data
     },
     enabled: !!user?.id,
     staleTime: 60_000 * 5,
   })
 
-  // Trigger streak activity once per session (non-blocking)
   useEffect(() => {
-    if (!session?.access_token || !user) return
-    const key = `cp_streak_${user.id}_${new Date().toDateString()}`
-    if (sessionStorage.getItem(key)) return  // Already fired today in this session
+    if (!session?.access_token || !user?.id || typeof window === 'undefined') return
+    const utcDay = new Date().toISOString().slice(0, 10)
+    const key = `cp_streak_${user.id}_${utcDay}`
+    if (window.sessionStorage.getItem(key)) return
 
+    let active = true
     callEdgeFunction('process-growth-events', { action: 'streak_activity' }, session.access_token)
-      .then(({ data }) => {
-        if (data?.milestone) {
-          qc.invalidateQueries({ queryKey: ['streak', user.id] })
-          qc.invalidateQueries({ queryKey: ['profile', user.id] })
+      .then(({ data, error }) => {
+        if (error) {
+          console.warn('[CampusPlug] Daily streak update failed:', error)
+          return
         }
-        sessionStorage.setItem(key, '1')
+        if (!active) return
+        void qc.invalidateQueries({ queryKey: ['streak', user.id] })
+        if (data?.milestone) {
+          void qc.invalidateQueries({ queryKey: ['profile', user.id] })
+          void qc.invalidateQueries({ queryKey: ['workspace', 'overview', user.id] })
+        }
+        window.sessionStorage.setItem(key, '1')
       })
-  }, [user?.id, session?.access_token])
+      .catch(error => console.warn('[CampusPlug] Daily streak update failed:', error))
+
+    return () => { active = false }
+  }, [user?.id, session?.access_token, qc])
 
   return { streak }
 }
@@ -54,8 +66,9 @@ export function useStreak() {
 export function StreakWidget({ userId, compact = false }) {
   const { data: streak } = useQuery({
     queryKey: ['streak', userId],
-    queryFn:  async () => {
-      const { data } = await supabase.from('streaks').select('*').eq('user_id', userId).maybeSingle()
+    queryFn: async () => {
+      const { data, error } = await supabase.from('streaks').select('*').eq('user_id', userId).maybeSingle()
+      if (error) throw error
       return data
     },
     enabled: !!userId,
@@ -102,7 +115,6 @@ export function StreakWidget({ userId, compact = false }) {
         )}
       </div>
 
-      {/* Current streak display */}
       <div className="flex items-end gap-4 mb-5">
         <motion.div
           key={current}
@@ -113,7 +125,7 @@ export function StreakWidget({ userId, compact = false }) {
           <span className={`text-5xl font-black font-mono leading-none ${
             current >= 30 ? 'text-[var(--md-error)]' :
             current >= 14 ? 'text-[var(--md-secondary)]' :
-            current >= 7  ? 'text-[var(--md-primary)]' : 'text-[var(--md-on-surface)]/70'
+            current >= 7 ? 'text-[var(--md-primary)]' : 'text-[var(--md-on-surface)]/70'
           }`}>{current}</span>
           <span className="text-lg text-[var(--md-on-surface-variant)] mb-1">day{current !== 1 ? 's' : ''}</span>
         </motion.div>
@@ -124,7 +136,6 @@ export function StreakWidget({ userId, compact = false }) {
         )}
       </div>
 
-      {/* Progress to next milestone */}
       <div className="mb-4">
         <div className="flex justify-between text-xs mb-1.5">
           <span className="text-[var(--md-on-surface-variant)]">Next milestone: {nextMilestone} days</span>
@@ -132,10 +143,7 @@ export function StreakWidget({ userId, compact = false }) {
         </div>
         <div className="h-2 bg-[var(--md-surface-container-high)] rounded-sm overflow-hidden">
           <motion.div
-            className={`h-full rounded-sm ${
-              current >= 30 ? 'bg-[var(--md-error)]' :
-              'bg-[var(--md-primary)]'
-            }`}
+            className={`h-full rounded-sm ${current >= 30 ? 'bg-[var(--md-error)]' : 'bg-[var(--md-primary)]'}`}
             initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.8, ease: 'easeOut' }}
@@ -143,24 +151,19 @@ export function StreakWidget({ userId, compact = false }) {
         </div>
       </div>
 
-      {/* Milestone badges */}
       <div className="flex gap-2">
         {MILESTONES.map(m => (
-          <div
-            key={m}
-            className={`flex-1 py-2 rounded-md text-center border transition-all ${
-              current >= m
-                ? 'bg-[var(--md-secondary)]/15 border-[var(--md-secondary)]/30 text-[var(--md-secondary)]'
-                : 'bg-[var(--md-surface-container-high)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]/50'
-            }`}
-          >
+          <div key={m} className={`flex-1 py-2 rounded-md text-center border transition-all ${
+            current >= m
+              ? 'bg-[var(--md-secondary)]/15 border-[var(--md-secondary)]/30 text-[var(--md-secondary)]'
+              : 'bg-[var(--md-surface-container-high)] border-[var(--md-outline-variant)] text-[var(--md-on-surface-variant)]/50'
+          }`}>
             {current >= m ? <Trophy size={12} className="mx-auto mb-0.5" /> : null}
             <div className="text-[10px] font-bold">{m}d</div>
           </div>
         ))}
       </div>
 
-      {/* Milestone bonuses explainer */}
       <div className="mt-3 text-xs text-[var(--md-on-surface-variant)]/60 text-center">
         Reach 7d, 14d, 30d, 60d, 100d for PlugScore bonuses
       </div>

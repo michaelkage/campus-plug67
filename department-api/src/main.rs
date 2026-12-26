@@ -139,10 +139,11 @@ async fn link_campus_plug(State(s):State<AppState>, Json(input):Json<CampusLink>
 
 async fn campus_plug_sso(State(s):State<AppState>, Json(input):Json<SupabaseToken>) -> impl IntoResponse {
     let (user_id, _email)=match verify_supabase_identity(&s,&input.access_token).await {Ok(v)=>v,Err(e)=>return e.into_response()};
-    let row=match sqlx::query("SELECT id,matric_number,role,must_change_password,auth_version FROM cp_students WHERE campus_plug_user_id=$1 AND campus_plug_enabled=true AND is_active=true").bind(user_id).fetch_optional(&s.db).await {
+    let row=match sqlx::query("SELECT id,matric_number,role,must_change_password,auth_version,campus_plug_enabled FROM cp_students WHERE campus_plug_user_id=$1 AND is_active=true").bind(user_id).fetch_optional(&s.db).await {
         Ok(Some(v))=>v,Ok(None)=>return response_error(StatusCode::NOT_FOUND,"No active department link was found. Connect your department account first.").into_response(),
         Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to open department workspace").into_response()
     };
+    if !row.get::<bool,_>("campus_plug_enabled") { return response_error(StatusCode::FORBIDDEN,"Department integration is turned off for this Campus Plug account").into_response(); }
     let student_id:Uuid=row.get("id");let matric:String=row.get("matric_number");let role:String=row.get("role");let must:bool=row.get("must_change_password");
     let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into()),Some(user_id.to_string())) {Ok(v)=>v,Err(e)=>return e.into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(student_id).execute(&s.db).await;

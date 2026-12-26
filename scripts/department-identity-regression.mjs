@@ -15,6 +15,7 @@ const portal = read('../src/pages/DepartmentHub.jsx')
 const auth = read('../src/contexts/AuthContext.tsx')
 const bottomNav = read('../src/components/layout/BottomNav.jsx')
 const docs = read('../department-api/README.md')
+const academicOptions = read('../src/data/academicOptions.js')
 
 for (const value of [
   'campus_plug_user_id',
@@ -76,5 +77,6 @@ assert.ok(workspace.includes('to="/timetable"'), 'Department workspace must link
 assert.ok(login.includes('Department Plug student or staff?'), 'Auth page must explain separate department login')
 assert.ok(login.includes('to="/department-login"'), 'Separate department login must be reachable')
 assert.ok(portal.includes('departmentCount'), 'Standalone portal must discover departments dynamically')
+for (const value of ['Architecture','Basic Clinical Sciences','Communication and Media Studies','Computing and Informatics','Creative Arts','Dental Sciences','Health Professions','Life Sciences','Physical and Earth Sciences','Cybersecurity and Software Engineering','Landscape Architecture and Urban Design']) assert.ok(academicOptions.includes(value), `Profile academic options missing ${value}`)
 assert.ok(docs.includes('Opting out sets `campus_plug_enabled=false`'), 'Department API docs must explain revocable opt-out')
 console.log('Department identity, opt-out and multi-department regression checks passed.')

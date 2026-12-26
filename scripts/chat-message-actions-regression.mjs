@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const [chat, debuggerWidget, notifications] = await Promise.all([
+const [chat, debuggerWidget, notifications, notificationNavigation] = await Promise.all([
   readFile(new URL('../src/components/chat/MarketplaceChat.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/RuntimeDebugger.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/lib/notificationNavigation.js', import.meta.url), 'utf8'),
 ])
 
 assert.ok(chat.includes('const EDIT_WINDOW_MS = 60_000'), 'Messages must retain the 60-second edit/delete window')
@@ -27,6 +28,6 @@ assert.ok(debuggerWidget.includes('if (!enabled) return null'), 'No debugger lau
 
 assert.ok(notifications.includes('refetchInterval: 30_000'), 'Notification inbox must recover from missed realtime events')
 assert.ok(notifications.includes('refetchOnWindowFocus: true'), 'Notification inbox must refresh when the user returns to the tab')
-assert.ok(notifications.includes('/workspace?other='), 'New-message notifications must open the matching direct conversation')
+assert.ok(notificationNavigation.includes('/workspace?other='), 'New-message notifications must open the matching direct conversation')
 
 console.log('Chat edit/delete/forward, private media forwarding, debugger visibility/drag and notification regressions passed.')

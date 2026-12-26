@@ -30,6 +30,10 @@ requireText(vite, "cacheName: 'static-network-first-v3'", 'versioned static asse
 requireText(home, "['student-today-classes', currentUniversity, todayRange.key]", 'university-scoped daily class query')
 requireText(home, 'Attendance required', 'attendance requirement visibility')
 requireText(home, 'safeExternalUrl(item.class_url)', 'safe external class resource links')
+requireText(home, "['student-upcoming-classes', currentUniversity, upcomingRange.key]", 'university-scoped seven-day timetable query')
+requireText(home, 'requiredAttendanceCount', 'upcoming attendance requirement count')
+requireText(home, 'Open attendance link for', 'direct attendance link access')
+requireText(home, 'Coming up this week', 'weekly academic command centre')
 requireText(home, 'to=\"/timetable\"', 'student timetable navigation')
 
 const recoveryGuard = entry.indexOf('if (!attemptedAt || Date.now() - attemptedAt > 30_000)')

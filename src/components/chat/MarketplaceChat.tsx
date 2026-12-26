@@ -373,7 +373,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
         .single()
       if (error) throw error
       setMessages(prev => prev.map(message => message.id === msgId ? { ...data, isOptimistic: false, scanStatus: 'safe' } : message))
-    } catch (e) { console.error('Failed to edit message:', e) }
+    } catch (e: any) { console.error('Failed to edit message:', e); setSecurityWarning({ show: true, message: e?.message || 'Failed to edit message.', severity: 'low' }) }
   }
   const handleDelete = async (msgId: string, originalContent: string) => {
     if (!window.confirm('Delete this message?')) return
@@ -387,7 +387,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
         .single()
       if (error) throw error
       setMessages(prev => prev.map(message => message.id === msgId ? { ...data, isOptimistic: false, scanStatus: 'safe' } : message))
-    } catch (e) { console.error('Failed to delete message:', e) }
+    } catch (e: any) { console.error('Failed to delete message:', e); setSecurityWarning({ show: true, message: e?.message || 'Failed to delete message.', severity: 'low' }) }
   }
   const handleForward = async () => {
     if (!forwardMessage || !forwardTargetId || forwarding) return

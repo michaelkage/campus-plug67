@@ -43,6 +43,7 @@ export default function RuntimeDebugger() {
     return subscribeDebugger(setEvents)
   }, [])
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('debug') === '1') setEnabled(true)
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'd') {
         event.preventDefault()

@@ -1,6 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 import { Bell, WalletCards, Settings, Shield, GraduationCap, ChevronDown, Briefcase, Search, Newspaper, ShieldCheck, CalendarDays } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import { useEffect, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,7 +15,7 @@ export default function TopNav(){
   const queryClient = useQueryClient()
   const [menuOpen,setMenuOpen]=useState(false)
   const [moreOpen,setMoreOpen]=useState(false)
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useCampusReducedMotion()
   const {data:unreadCount=0}=useQuery({
     queryKey:['unread-notifications',user?.id],
     queryFn:async()=>{

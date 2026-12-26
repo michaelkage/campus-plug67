@@ -1,12 +1,13 @@
 import { Outlet, useLocation } from 'react-router-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
+import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import TopNav from './TopNav'
 import BottomNav from './BottomNav'
 import NotificationBanner from '@/components/ui/NotificationBanner'
 
 export default function Layout() {
   const location = useLocation()
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useCampusReducedMotion()
 
   return (
     <div className="app-shell flex min-h-screen flex-col bg-surface text-on-surface">

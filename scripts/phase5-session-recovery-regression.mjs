@@ -27,8 +27,11 @@ requireText(entry, 'CHUNK_RECOVERY_KEY', 'one-reload loop guard')
 requireText(entry, 'window.location.reload()', 'stale-chunk recovery reload')
 requireText(vite, "cacheName: 'static-network-first-v3'", 'versioned static asset cache')
 
-if (/event\.preventDefault\(\)[\s\S]{0,180}sessionStorage\.removeItem\(CHUNK_RECOVERY_KEY\)/.test(entry)) {
-  throw new Error('Phase 5 regression: repeated chunk failures must remain visible to the React error boundary')
+const recoveryGuard = entry.indexOf('if (!attemptedAt || Date.now() - attemptedAt > 30_000)')
+const recoveryPrevent = entry.indexOf('event.preventDefault()')
+const recoveryReload = entry.indexOf('window.location.reload()')
+if (recoveryGuard < 0 || recoveryPrevent < recoveryGuard || recoveryReload < recoveryPrevent) {
+  throw new Error('Phase 5 regression: chunk reload must be guarded and only suppress the first failed import')
 }
 
 console.log('Phase 5 session persistence and stale-chunk recovery regression passed.')

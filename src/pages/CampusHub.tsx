@@ -94,7 +94,7 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
       ]);
     });
     const channel=supabase.channel(`academic-group:${selected.id}`)
-      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages',filter:`group_id=eq.${selected.id}`},payload=>{void qc.invalidateQueries({queryKey:['group-messages',selected.id]});if(payload.new?.sender_id!==userId)void (supabase as any).rpc('mark_group_chat_read',{p_group_id:selected.id});void qc.invalidateQueries({queryKey:['academic-group-unread',userId]})})
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages',filter:`group_id=eq.${selected.id}`},payload=>{void qc.invalidateQueries({queryKey:['group-messages',selected.id]});if(payload.new?.sender_id!==userId)void (supabase as any).rpc('mark_group_chat_read',{p_group_id:selected.id}).then(()=>qc.invalidateQueries({queryKey:['academic-group-unread',userId]}));void qc.invalidateQueries({queryKey:['academic-group-unread',userId]})})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_message_reads',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reads',selected.id]}))
       .subscribe();
     return()=>{void supabase.removeChannel(channel)};

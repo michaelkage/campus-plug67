@@ -140,7 +140,7 @@ async fn link_campus_plug(State(s):State<AppState>, Json(input):Json<CampusLink>
             let must:bool=row.get("must_change_password");
             let role:String=row.get("role");
             let token=match issue_department_token(&s, DepartmentTokenIdentity { student_id, matric:matric.clone(), role:role.clone(), must_change_password:must, auth_version:row.get("auth_version"), auth_source:Some("campus_plug".into()), campus_plug_user_id:Some(user_id.to_string()) }) {Ok(v)=>v,Err(e)=>return e.into_response()};
-            Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
+            Json(json!({"access_token":token,"token_type":"Bearer","expires_in":3600,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
         },
         Ok(_)=>response_error(StatusCode::CONFLICT,"This department account is already linked to another Campus Plug identity").into_response(),
         Err(e) if e.to_string().contains("unique")=>response_error(StatusCode::CONFLICT,"This Campus Plug account is already linked to another department account").into_response(),
@@ -158,7 +158,7 @@ async fn campus_plug_sso(State(s):State<AppState>, Json(input):Json<SupabaseToke
     let student_id:Uuid=row.get("id");let matric:String=row.get("matric_number");let role:String=row.get("role");let must:bool=row.get("must_change_password");
     let token=match issue_department_token(&s, DepartmentTokenIdentity { student_id, matric:matric.clone(), role:role.clone(), must_change_password:must, auth_version:row.get("auth_version"), auth_source:Some("campus_plug".into()), campus_plug_user_id:Some(user_id.to_string()) }) {Ok(v)=>v,Err(e)=>return e.into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(student_id).execute(&s.db).await;
-    Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
+    Json(json!({"access_token":token,"token_type":"Bearer","expires_in":3600,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
 }
 
 async fn set_campus_plug_integration(State(s):State<AppState>, Json(input):Json<IntegrationToggle>) -> impl IntoResponse {
@@ -193,7 +193,7 @@ async fn login(State(s):State<AppState>,Json(input):Json<Login>)->impl IntoRespo
     let claims=Claims{sub:id.to_string(),matric:matric.clone(),role:role.clone(),must_change_password:must,auth_version,auth_source:None,campus_plug_user_id:None,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};
     let token=match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())) {Ok(t)=>t,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to create session").into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(id).execute(&s.db).await;
-    (StatusCode::OK,Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":id,"matric_number":matric,"role":role}}))).into_response()
+    (StatusCode::OK,Json(json!({"access_token":token,"token_type":"Bearer","expires_in":3600,"must_change_password":must,"student":{"id":id,"matric_number":matric,"role":role}}))).into_response()
 }
 async fn me(State(s):State<AppState>,headers:HeaderMap)->impl IntoResponse {
     let c=match bearer(&headers,&s.jwt_secret,&s.db).await{Ok(c)=>c,Err(e)=>return e.into_response()};

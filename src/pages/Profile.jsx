@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
 import { supabase, formatNaira } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
-import { DEPARTMENTS, getProgrammesForDepartment } from '@/data/academicOptions'
 import { listPasskeys, removePasskey } from '@/lib/passkeys'
 import toast from 'react-hot-toast'
 import SellerInventoryPanel from '@/features/marketplace/SellerInventoryPanel'
@@ -264,6 +263,21 @@ export default function Profile() {
     enabled: !!targetId,
   })
 
+  const { data: academicDirectory = [] } = useQuery({
+    queryKey: ['academic-directory', profile?.university],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_my_academic_directory')
+      if (error) throw error
+      return data || []
+    },
+    enabled: Boolean(profile?.university),
+    staleTime: 5 * 60_000,
+  })
+  const facultyOptions = [...new Set(academicDirectory.map(item => item.faculty).filter(Boolean))]
+  const programmeOptions = academicDirectory
+    .filter(item => item.faculty === form.department)
+    .map(item => item.department)
+
   const { data: ratings } = useQuery({
     queryKey: ['profile-stats', targetId],
     queryFn: async () => {
@@ -361,13 +375,13 @@ export default function Profile() {
                   onChange={e => setForm(f => ({ ...f, department: e.target.value, course: '' }))}>
                   <option value="">Select faculty</option>
                   {form.department && !DEPARTMENTS.includes(form.department) && <option value={form.department}>{form.department} (current)</option>}
-                  {DEPARTMENTS.map(department => <option key={department} value={department}>{department}</option>)}
+                  {facultyOptions.map(department => <option key={department} value={department}>{department}</option>)}
                 </select>
                 <select aria-label="Department / Programme" className="input" value={form.course || ''}
                   onChange={e => setForm(f => ({ ...f, course: e.target.value }))}>
                   <option value="">Choose a faculty first</option>
-                  {form.course && !getProgrammesForDepartment(form.department).includes(form.course) && <option value={form.course}>{form.course} (current)</option>}
-                  {getProgrammesForDepartment(form.department).map(programme => <option key={programme} value={programme}>{programme}</option>)}
+                  {form.course && !programmeOptions.includes(form.course) && <option value={form.course}>{form.course} (current)</option>}
+                  {programmeOptions.map(programme => <option key={programme} value={programme}>{programme}</option>)}
                 </select>
                 <select className="input" value={form.level || ''} onChange={e => setForm(f => ({ ...f, level: e.target.value }))}>
                   <option value="">Level</option>

@@ -54,6 +54,22 @@ export default function TopNav(){
       .subscribe()
     return ()=>{ void supabase.removeChannel(channel) }
   },[queryClient,user?.id])
+  const {data:unreadGroupRows=[]}=useQuery({
+    queryKey:['unread-group-messages',user?.id],
+    queryFn:async()=>{const {data,error}=await supabase.rpc('get_my_group_unread_counts');if(error)throw error;return data||[]},
+    enabled:!!user?.id,
+    refetchInterval:30_000,
+  })
+  const unreadGroupMessages=unreadGroupRows.reduce((sum,row)=>sum+Number(row.unread_count||0),0)
+  const unreadMessagesTotal=unreadMessages+unreadGroupMessages
+  useEffect(()=>{
+    if(!user?.id) return
+    const channel=supabase.channel(`unread-academic-groups:${user.id}`)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages'},()=>void queryClient.invalidateQueries({queryKey:['unread-group-messages',user.id]}))
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_message_reads'},()=>void queryClient.invalidateQueries({queryKey:['unread-group-messages',user.id]}))
+      .subscribe()
+    return()=>{void supabase.removeChannel(channel)}
+  },[queryClient,user?.id])
   useEffect(()=>{
     if(!user?.id) return
     const channel=supabase.channel(`unread-message-count:${user.id}`)

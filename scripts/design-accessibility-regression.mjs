@@ -105,8 +105,6 @@ if (css.includes('#[0-9a-fA-F]{3,8}') || /#[0-9a-fA-F]{3,8}\b/.test(css)) {
   fail('Accessibility layer must consume semantic theme roles, not hard-coded colors')
 }
 
-console.log('Design system accessibility regression checks passed.')
-
 const motionPreference = read('src/hooks/useCampusReducedMotion.ts')
 if (!motionPreference.includes('useSyncExternalStore') || !motionPreference.includes('prefers-reduced-motion: reduce') || !motionPreference.includes("dataset.reducedMotion === 'true'")) {
   fail('Framer Motion must respect both operating-system and in-app reduced-motion preferences')
@@ -114,3 +112,19 @@ if (!motionPreference.includes('useSyncExternalStore') || !motionPreference.incl
 for (const file of ['src/components/layout/Layout.jsx','src/components/layout/TopNav.jsx','src/components/layout/BottomNav.jsx','src/pages/Home.jsx','src/pages/Auth.jsx','src/pages/Marketplace.jsx','src/pages/ListingDetail.jsx']) {
   if (!read(file).includes('useCampusReducedMotion')) fail(`${file} must use the shared reduced-motion preference`)
 }
+
+const bottomNav = read('src/components/layout/BottomNav.jsx')
+for (const required of ['event.key === \'Escape\'', 'event.key !== \'Tab\'', 'moreTriggerRef.current?.focus()', 'role="dialog"', 'aria-modal="true"', 'env(safe-area-inset-bottom)']) {
+  if (!bottomNav.includes(required)) fail(`Mobile navigation accessibility missing: ${required}`)
+}
+if (!index.includes('Phase 4 — Campus Plug motion') || !index.includes('cp-grid-drift') || !index.includes('cp-rise-in')) {
+  fail('Phase 4 visual layer must include the theme-aware ambient canvas and page entrance motion')
+}
+if (!index.includes('@media (prefers-reduced-motion: reduce)') || !index.includes('html[data-reduced-motion="true"]')) {
+  fail('Visual motion must be disabled for both system and in-app reduced-motion preferences')
+}
+const settingsPage = read('src/pages/Settings.jsx')
+for (const required of ["theme==='light'", "theme==='dark'", "theme==='amoled'", "setTheme('light')", "data-selected={theme==='light'}"]) {
+  if (!settingsPage.includes(required)) fail(`Appearance settings missing supported theme state: ${required}`)
+}
+console.log('Design system and Phase 4 interaction regression checks passed.')

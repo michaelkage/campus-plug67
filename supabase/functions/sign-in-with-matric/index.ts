@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
 
   // Keep the response identical for unknown, unlinked, inactive and wrong-password cases.
-  if (studentError || !student?.is_active || !student.campus_plug_user_id) {
+  if (studentError || !student || !student.is_active || !student.campus_plug_user_id) {
     return reply(req, { error: "Invalid matric number or password" }, 401);
   }
 

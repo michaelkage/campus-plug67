@@ -158,7 +158,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
   const [forwardTargetId, setForwardTargetId] = useState('')
   const [forwarding, setForwarding] = useState(false)
   const { data: forwardTargets = [] } = useQuery({
-    queryKey: ['chat-forward-targets', currentUserId],
+    queryKey: ['chat-forward-targets', currentUserId, otherUserId],
     enabled: !!currentUserId,
     staleTime: 30_000,
     queryFn: async () => {
@@ -398,7 +398,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
         const scan = await scanChatMessage(`forward-${forwardMessage.id}`, currentUserId, target.id, text, 'marketplace') as { flagged?: boolean; confidence?: number } | null
         if (scan?.flagged && (scan.confidence ?? 1) >= 0.8) throw new Error('Trust Guard blocked this forwarded message.')
       }
-      const payload: Record<string, any> = {
+      const payload: any = {
         sender_id: currentUserId,
         receiver_id: target.id,
         transaction_id: target.transactionId,

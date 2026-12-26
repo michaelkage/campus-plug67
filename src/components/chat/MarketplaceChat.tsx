@@ -5,7 +5,7 @@ import { supabase, scanChatMessage } from '@/lib/supabase'
 import { writeSecurityAudit } from '@/lib/audit'
 import { useAuth } from '@/contexts/AuthContext'
 import { scanLive } from '@/lib/chatScanner'
-import { Shield, AlertTriangle, Send, Lock, Info, X, Pencil, Check, Trash2, Loader } from 'lucide-react'
+import { Shield, AlertTriangle, Send, Lock, Info, X, Pencil, Check, Trash2, Loader, Paperclip } from 'lucide-react'
 import { Database } from '@/types/database'
 
 type Message = Database['public']['Tables']['messages']['Row']
@@ -22,6 +22,11 @@ interface OptimisticMessage extends Omit<Message, 'id' | 'created_at'> {
   created_at: string
   isOptimistic: boolean
   scanStatus: 'pending' | 'safe' | 'flagged' | 'error'
+  media_path?: string | null
+  media_mime_type?: string | null
+  media_file_name?: string | null
+  media_size_bytes?: number | null
+  mediaUrl?: string | null
 }
 
 interface ChatSecurityWarning {
@@ -113,7 +118,7 @@ function MessageBubble({ message, isOwn, onEdit, onDelete }: MessageBubbleProps)
             </div>
           </div>
         ) : (
-          <div className={`rounded-md px-4 py-2.5 text-sm leading-relaxed ${isOwn ? 'rounded-br-sm bg-primary font-medium text-on-primary' : 'rounded-bl-sm border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] text-[var(--md-on-surface)]'} ${isDeleted ? 'italic opacity-40' : ''}`}>{message.content}</div>
+          <div className={`rounded-md px-4 py-2.5 text-sm leading-relaxed ${isOwn ? 'rounded-br-sm bg-primary font-medium text-on-primary' : 'rounded-bl-sm border border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] text-[var(--md-on-surface)]'} ${isDeleted ? 'italic opacity-40' : ''}`}>{message.mediaUrl&&message.message_type==='image'&&<a href={message.mediaUrl} target="_blank" rel="noreferrer"><img src={message.mediaUrl} alt={message.media_file_name||'Shared image'} loading="lazy" className="mb-2 max-h-72 max-w-full rounded-lg object-contain"/></a>}{message.mediaUrl&&message.message_type==='video'&&<video src={message.mediaUrl} controls playsInline preload="metadata" className="mb-2 max-h-72 max-w-full rounded-lg"/>}{message.content&&message.content!=='Photo'&&message.content!=='Video'&&<span className="whitespace-pre-wrap break-words">{message.content}</span>}</div>
         )}
         <div className={`mt-0.5 flex items-center gap-2 ${isOwn ? 'justify-end' : 'justify-start'}`}>
           <div className="text-[10px] text-on-surface/35">{new Date(message.created_at).toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit' })}{isOwn && <span className="ml-1">{message.read ? '✓✓' : '✓'}</span>}</div>
@@ -142,12 +147,14 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
   const [otherUser, setOtherUser] = useState<Profile | null>(null)
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
+  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [loading, setLoading] = useState(true)
   const [scanResult, setScanResult] = useState<any>(null)
   const [warnDismissed, setWarnDismissed] = useState(false)
   const [securityWarning, setSecurityWarning] = useState<ChatSecurityWarning>({ show: false, message: '', severity: 'medium' })
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const mediaInputRef = useRef<HTMLInputElement>(null)
   const subscriptionRef = useRef<any>(null)
 
   useEffect(() => {
@@ -163,13 +170,18 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
   }, [currentUserId, otherUserId, transactionId])
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
+  const attachMediaUrl = async (message: any): Promise<OptimisticMessage> => {
+    if (!message?.media_path) return { ...message, isOptimistic: false, scanStatus: 'safe' }
+    const { data } = await supabase.storage.from('campus-direct-chat-media').createSignedUrl(message.media_path, 3600)
+    return { ...message, mediaUrl: data?.signedUrl || null, isOptimistic: false, scanStatus: 'safe' }
+  }
   const fetchMessages = async () => {
     try {
       setLoading(true)
       const conversationQuery = supabase.from('messages').select('*').or(`and(sender_id.eq.${currentUserId},receiver_id.eq.${otherUserId}),and(sender_id.eq.${otherUserId},receiver_id.eq.${currentUserId})`)
       const { data, error } = await (transactionId ? conversationQuery.eq('transaction_id', transactionId) : conversationQuery.is('transaction_id', null)).order('created_at', { ascending: true })
       if (error) throw error
-      setMessages((data || []).map(msg => ({ ...msg, isOptimistic: false, scanStatus: 'safe' as const })))
+      setMessages(await Promise.all((data || []).map((msg: any) => attachMediaUrl(msg))))
     } catch (err: any) { console.error('Error fetching messages:', err) } finally { setLoading(false) }
   }
   const fetchOtherUser = async () => {
@@ -183,7 +195,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
       const relevant = ((newMsg.sender_id === currentUserId && newMsg.receiver_id === otherUserId) || (newMsg.sender_id === otherUserId && newMsg.receiver_id === currentUserId)) && (newMsg.transaction_id ?? null) === (transactionId ?? null)
       if (!relevant) return
       if (payload.eventType === 'INSERT') {
-        setMessages(prev => [...prev.filter(m => m.id !== newMsg.id), { ...newMsg, isOptimistic: false, scanStatus: 'safe' as const }])
+        void attachMediaUrl(newMsg).then(resolved => setMessages(prev => [...prev.filter(m => m.id !== newMsg.id), resolved]))
         if (newMsg.sender_id === otherUserId && newMsg.receiver_id === currentUserId) {
           void supabase.from('messages')
             .update({ read: true })
@@ -269,6 +281,60 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
       console.error('Failed to dispatch message:', err); setMessages(prev => prev.map(m => m.id === tempId ? { ...m, scanStatus: 'error' } : m)); setSecurityWarning({ show: true, message: 'Network transmission error. Tap to retry.', severity: 'low' })
     } finally { setSending(false); inputRef.current?.focus() }
   }
+  const handleSendMedia = async (file?: File) => {
+    if (!file || sending || uploadingMedia) return
+    const isImage = file.type.startsWith('image/')
+    const isVideo = file.type.startsWith('video/')
+    const limit = isImage ? 8 * 1024 * 1024 : 16 * 1024 * 1024
+    if ((!isImage && !isVideo) || !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'].includes(file.type)) {
+      setSecurityWarning({ show: true, message: 'Choose a JPG, PNG, WebP, GIF, MP4, WebM or MOV file.', severity: 'low' })
+      return
+    }
+    if (file.size > limit) {
+      setSecurityWarning({ show: true, message: isImage ? 'Images must be 8 MB or smaller.' : 'Videos must be 16 MB or smaller.', severity: 'low' })
+      return
+    }
+    setSending(true)
+    setUploadingMedia(true)
+    const caption = input.trim()
+    let storagePath: string | null = null
+    try {
+      if (caption.length > 3) {
+        const scan = await scanChatMessage(`media-${Date.now()}`, currentUserId, otherUserId, caption, 'marketplace') as { flagged?: boolean; confidence?: number } | null
+        if (scan?.flagged && (scan.confidence ?? 1) >= 0.8) throw new Error('Caption blocked by Trust Guard. Remove payment/contact details and try again.')
+      }
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-100) || 'attachment'
+      storagePath = `${currentUserId}/${otherUserId}/${crypto.randomUUID()}-${safeName}`
+      const { error: uploadError } = await supabase.storage.from('campus-direct-chat-media').upload(storagePath, file, { contentType: file.type, upsert: false })
+      if (uploadError) throw uploadError
+      const { data, error } = await supabase.from('messages').insert({
+        sender_id: currentUserId,
+        receiver_id: otherUserId,
+        transaction_id: transactionId || null,
+        content: caption || (isImage ? 'Photo' : 'Video'),
+        message_type: isImage ? 'image' : 'video',
+        media_path: storagePath,
+        media_mime_type: file.type,
+        media_file_name: file.name,
+        media_size_bytes: file.size,
+      } as any).select('*').single()
+      if (error) throw error
+      setMessages(prev => [...prev, await attachMediaUrl(data as any)])
+      setInput('')
+      void Promise.all([
+        qc.invalidateQueries({ queryKey: ['chat-inbox', currentUserId] }),
+        qc.invalidateQueries({ queryKey: ['unread-messages', otherUserId] }),
+      ])
+    } catch (error: any) {
+      if (storagePath) await supabase.storage.from('campus-direct-chat-media').remove([storagePath])
+      setSecurityWarning({ show: true, message: error?.message || 'Media could not be sent. Please try again.', severity: 'low' })
+    } finally {
+      setSending(false)
+      setUploadingMedia(false)
+      if (mediaInputRef.current) mediaInputRef.current.value = ''
+      inputRef.current?.focus()
+    }
+  }
   const handleEdit = async (msgId: string, newContent: string, originalContent: string) => {
     try {
       await writeSecurityAudit('message', msgId, 'edit', { original_content: originalContent, new_content: newContent, transaction_id: transactionId || null })
@@ -313,7 +379,7 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
       {securityWarning.show && <div className={`flex items-start gap-2.5 border-b p-3 ${securityWarning.severity === 'high' || securityWarning.severity === 'critical' ? 'border-[var(--md-error)]\/40 bg-[var(--md-error-container)] text-error' : 'border-[var(--md-secondary)]\/40 bg-[var(--md-secondary-container)]\/30 text-tertiary'}`}>{securityWarning.severity === 'high' || securityWarning.severity === 'critical' ? <AlertTriangle size={14} className="mt-0.5 shrink-0" /> : <Shield size={14} className="mt-0.5 shrink-0" />}<div className="flex-1"><div className="text-xs font-bold uppercase">Trust Guard Alert</div><div className="mt-0.5 text-xs leading-relaxed text-on-surface/70">{securityWarning.message}</div></div><button onClick={() => setSecurityWarning({ show: false, message: '', severity: 'medium' })} className="text-[var(--md-on-surface-variant)] hover:text-on-surface/50"><X size={12} /></button></div>}
       <div className="flex-1 overflow-y-auto bg-[var(--md-surface)] py-3">{loading ? <div className="flex h-full flex-col items-center justify-center gap-2 text-[var(--md-on-surface-variant)]"><Loader size={20} className="animate-spin text-[var(--md-primary)]" /><span className="font-mono text-xs">LOADING MESSAGES...</span></div> : messages.length === 0 ? <div className="py-12 text-center text-[var(--md-on-surface-variant)]"><Shield size={28} className="mx-auto mb-3 text-[var(--md-primary)] opacity-30" /><p className="text-sm">Start the conversation</p><p className="mt-1 text-xs">Keep communication here to ensure transaction protection.</p></div> : Object.entries(grouped).map(([day, msgs]: [string, any]) => <div key={day}><DateSep date={msgs[0].created_at} />{msgs.map((msg: OptimisticMessage) => <MessageBubble key={msg.id} message={msg} isOwn={msg.sender_id === currentUserId} onEdit={handleEdit} onDelete={handleDelete} />)}</div>)}<div ref={bottomRef} /></div>
       <AnimatePresence>{scanResult && !scanResult.clean && !warnDismissed && <TrustGuardWarning result={scanResult} onDismiss={() => setWarnDismissed(true)} />}</AnimatePresence>
-      <div className="shrink-0 border-t border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-3"><div className="flex items-end gap-2"><textarea ref={inputRef} value={input} onChange={handleInput} onKeyDown={handleKeyDown} placeholder={scanResult?.blocked ? 'Remove payment/contact details to send...' : 'Type a message...'} rows={1} disabled={sending} className={`max-h-28 flex-1 resize-none rounded-md border bg-[var(--md-surface-container-high)] px-4 py-2.5 text-sm text-on-surface outline-none transition-colors placeholder:text-on-surface/30 ${scanResult?.blocked ? 'border-error/50 focus:border-error/70' : scanResult ? 'border-tertiary/40 focus:border-tertiary/60' : 'border-outline-variant focus:border-primary/50'}`} /><motion.button onClick={handleSendMessage} disabled={!input.trim() || sending || !!scanResult?.blocked} whileTap={{ scale: 0.92 }} className={`shrink-0 rounded-md p-2.5 transition-all ${input.trim() && !scanResult?.blocked ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] shadow-primary' : 'cursor-not-allowed bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'}`}><Send size={16} /></motion.button></div><div className="mt-1.5 text-center text-[10px] text-[var(--md-on-surface-variant)]">Enter to send · Editable for 60 seconds after sending</div></div>
+      <div className="shrink-0 border-t border-[var(--md-outline-variant)] bg-[var(--md-surface-container)] p-3"><input ref={mediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>void handleSendMedia(e.target.files?.[0])}/><div className="flex items-end gap-2"><button type="button" onClick={()=>mediaInputRef.current?.click()} disabled={sending} title="Attach a photo or short video" className="shrink-0 rounded-md border border-outline-variant p-2.5 text-on-surface-variant hover:bg-surface-container-high disabled:opacity-50"><Paperclip size={16}/></button><textarea ref={inputRef} value={input} onChange={handleInput} onKeyDown={handleKeyDown} placeholder={scanResult?.blocked ? 'Remove payment/contact details to send...' : uploadingMedia ? 'Uploading attachment…' : 'Type a message or add a caption...'} rows={1} disabled={sending} className={`max-h-28 flex-1 resize-none rounded-md border bg-[var(--md-surface-container-high)] px-4 py-2.5 text-sm text-on-surface outline-none transition-colors placeholder:text-on-surface/30 ${scanResult?.blocked ? 'border-error/50 focus:border-error/70' : scanResult ? 'border-tertiary/40 focus:border-tertiary/60' : 'border-outline-variant focus:border-primary/50'}`} /><motion.button onClick={handleSendMessage} disabled={!input.trim() || sending || !!scanResult?.blocked} whileTap={{ scale: 0.92 }} className={`shrink-0 rounded-md p-2.5 transition-all ${input.trim() && !scanResult?.blocked ? 'bg-[var(--md-primary)] text-[var(--md-on-primary)] shadow-primary' : 'cursor-not-allowed bg-[var(--md-surface-container-high)] text-[var(--md-on-surface-variant)]'}`}><Send size={16} /></motion.button></div><div className="mt-1.5 flex items-center justify-between text-[10px] text-[var(--md-on-surface-variant)]"><span>Enter to send · Editable for 60 seconds</span><span>{uploadingMedia?'Uploading…':'Photos ≤8 MB · Videos ≤16 MB'}</span></div></div>
     </div>
   )
 }

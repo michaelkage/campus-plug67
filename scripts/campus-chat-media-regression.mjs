@@ -8,7 +8,7 @@ const [directChat, groupChat, inbox, nav, directMigration, groupMigration, react
   readFile(new URL('../src/components/layout/TopNav.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261226131346_direct_chat_media_attachments.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261226130813_automatic_academic_groups_and_chat_reads.sql', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/20261226140000_group_chat_reactions.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261226134906_group_chat_reactions.sql', import.meta.url), 'utf8'),
 ])
 assert.ok(directChat.includes("from('campus-direct-chat-media')"), 'Direct chat media must use its private bucket')
 assert.ok(directChat.includes("message_type: isImage ? 'image' : 'video'"), 'Direct chat must persist media message types')

@@ -78,6 +78,31 @@ export default function Home() {
     staleTime: 30_000,
     refetchInterval: 60_000,
   })
+  const upcomingRange = useMemo(() => {
+    const now = new Date()
+    const end = new Date(now)
+    end.setDate(end.getDate() + 7)
+    return { start: now.toISOString(), end: end.toISOString(), key: now.toLocaleDateString('en-CA') }
+  }, [])
+  const { data: upcomingClasses = [], isLoading: upcomingLoading, isError: upcomingError, refetch: refetchUpcoming } = useQuery({
+    queryKey: ['student-upcoming-classes', currentUniversity, upcomingRange.key],
+    enabled: Boolean(currentUniversity),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('academic_class_sessions')
+        .select('id,university,course_code,title,starts_at,ends_at,venue,attendance_required,attendance_notes,attendance_url,class_url,drive_url,materials_url,verification_status,status')
+        .gte('starts_at', upcomingRange.start)
+        .lt('starts_at', upcomingRange.end)
+        .eq('status', 'scheduled')
+        .order('starts_at', { ascending: true })
+        .limit(30)
+      if (error) throw error
+      return (data || []).filter(item => item.university === currentUniversity)
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  })
+  const requiredAttendanceCount = upcomingClasses.filter(item => item.attendance_required).length
+
   const actions = useMemo(() => workspace && user?.id
     ? buildWorkspaceActions(user.id, workspace.activeTransactions, workspace.bookings, workspace.rentals)
     : [], [workspace, user?.id])
@@ -224,6 +249,29 @@ export default function Home() {
               {item.attendance_required && <p className="mt-1 text-[10px] font-semibold text-amber-300">Attendance required</p>}
             </div>
             {classUrl && <a href={classUrl} target="_blank" rel="noreferrer" aria-label={`Open class resources for ${item.course_code}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-sm border border-outline-variant text-primary hover:bg-primary/10"><ExternalLink size={15}/></a>}
+          </article>
+        })}</div>}
+    </section>}
+
+    {profile?.university && <section className="rounded-md border border-outline-variant bg-surface-container-high p-4 sm:p-5">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div><p className="section-label">Plan ahead</p><h2 className="mt-1 text-lg font-black">Coming up this week</h2><p className="mt-1 text-xs text-on-surface-variant">Your next seven days of classes, refreshed automatically.</p></div>
+        <div className="flex items-center gap-2">
+          {requiredAttendanceCount > 0 && <span className="rounded-sm bg-amber-400/10 px-2 py-1 text-[10px] font-bold text-amber-300">{requiredAttendanceCount} attendance {requiredAttendanceCount === 1 ? 'requirement' : 'requirements'}</span>}
+          <Link to="/timetable" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Timetable <ArrowRight size={12}/></Link>
+        </div>
+      </div>
+      {upcomingLoading ? <div className="space-y-2" aria-label="Loading upcoming classes"><div className="skeleton h-14 w-full"/><div className="skeleton h-14 w-full"/></div>
+        : upcomingError ? <div role="alert" className="rounded-md border border-error/20 bg-error/5 p-4 text-sm text-error">Your upcoming classes could not load. <button className="ml-1 underline" onClick={() => void refetchUpcoming()}>Try again</button></div>
+        : upcomingClasses.length === 0 ? <div className="rounded-md bg-surface-container p-4 text-sm text-on-surface-variant"><p className="font-semibold text-on-surface">Nothing scheduled in the next seven days.</p><p className="mt-1 text-xs">If your class group shares an updated timetable, add it to Campus Plug to keep this view current.</p></div>
+        : <div className="space-y-2">{upcomingClasses.slice(0, 8).map(item => {
+          const attendanceUrl = safeExternalUrl(item.attendance_url)
+          const resourceUrl = attendanceUrl || safeExternalUrl(item.class_url) || safeExternalUrl(item.drive_url) || safeExternalUrl(item.materials_url)
+          const starts = new Date(item.starts_at)
+          return <article key={item.id} className="flex min-w-0 items-center gap-3 rounded-md border border-outline-variant bg-surface-container p-3">
+            <div className="w-14 shrink-0 rounded-sm bg-primary/10 px-2 py-2 text-center"><span className="block text-[9px] font-bold uppercase text-primary">{starts.toLocaleDateString('en-NG', { weekday: 'short' })}</span><span className="block text-lg font-black leading-5">{starts.getDate()}</span><span className="block text-[9px] text-on-surface/50">{starts.toLocaleDateString('en-NG', { month: 'short' })}</span></div>
+            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] font-bold text-primary">{item.course_code}</span>{item.attendance_required && <span className="rounded-sm bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">Attendance required</span>}</div><h3 className="mt-1 truncate text-sm font-bold">{item.title}</h3><p className="mt-1 flex flex-wrap items-center gap-x-3 text-[11px] text-on-surface/50"><span className="inline-flex items-center gap-1"><Clock3 size={11}/>{starts.toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}</span>{item.venue && <span className="inline-flex items-center gap-1"><MapPin size={11}/>{item.venue}</span>}</p></div>
+            {resourceUrl && <a href={resourceUrl} target="_blank" rel="noreferrer" aria-label={attendanceUrl ? `Open attendance link for ${item.course_code}` : `Open resources for ${item.course_code}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-sm border border-outline-variant text-primary hover:bg-primary/10"><ExternalLink size={15}/></a>}
           </article>
         })}</div>}
     </section>}

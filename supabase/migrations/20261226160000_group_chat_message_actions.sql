@@ -5,6 +5,16 @@ ALTER TABLE public.group_chat_messages
   ADD COLUMN IF NOT EXISTS edited_at timestamptz,
   ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 
+-- The chat composer already stores photo/video messages as image/video.
+-- Allow those types at the database boundary so media sends and forwards work.
+ALTER TABLE public.group_chat_messages
+  DROP CONSTRAINT IF EXISTS group_chat_messages_message_type_check;
+ALTER TABLE public.group_chat_messages
+  ADD CONSTRAINT group_chat_messages_message_type_check
+  CHECK (message_type = ANY (ARRAY['text','poll','prompt','resource','announcement','image','video'])) NOT VALID;
+ALTER TABLE public.group_chat_messages
+  VALIDATE CONSTRAINT group_chat_messages_message_type_check;
+
 CREATE OR REPLACE FUNCTION public.guard_group_chat_message_update()
 RETURNS trigger
 LANGUAGE plpgsql

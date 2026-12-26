@@ -45,7 +45,11 @@ To connect an existing departmental account, they prove ownership once with thei
 number and current department password while already signed in to Campus Plug. The API
 validates the Campus Plug access token against Supabase Auth, links the two identities,
 and issues a short-lived department token. Campus Plug passwords are never sent to the
-Department API and are not copied into the department password store.
+Department API and are not copied into the department password store. After linking,
+students can sign in to Campus Plug with either their email or matric number using the
+same Campus Plug password; the rate-limited Edge Function resolves the matric alias to
+the linked Supabase Auth identity without revealing the account email. Students who
+prefer separate passwords can keep using the standalone `/department-login` portal.
 
 Students can opt out from the Department Plug workspace at any time. Opting out disables
 Campus Plug single sign-on for the linked departmental account and revokes its active

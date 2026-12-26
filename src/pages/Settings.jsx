@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase'
 import toast from 'react-hot-toast'
 import CampusVerificationPanel from '@/components/settings/CampusVerificationPanel'
 import SellerPayoutSettings from '@/components/wallet/SellerPayoutSettings'
-import { passkeysAvailableOnThisOrigin, removePasskey } from '@/lib/passkeys'
+import { passkeysAvailableOnThisOrigin } from '@/lib/passkeys'
 
 const defaults={reducedMotion:false,compactMode:false,transactionAlerts:true,chatAlerts:true,classAlerts:true}
 

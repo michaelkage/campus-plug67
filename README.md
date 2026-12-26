@@ -9,6 +9,7 @@
 
 | Layer | Feature | Implementation |
 |---|---|---|
+| **Security** | Canonical university identity | Directory-backed institution selection; database triggers normalize known aliases and reject unknown labels across university-scoped tables |
 | **Security** | EDU email domain gating | `allowed_domains` table + explicit institution configuration |
 | **Security** | Hardware fingerprinting | FingerprintJS → `user_security` table |
 | **Security** | Biometric passkey login | WebAuthn API + `@simplewebauthn/browser` |
@@ -52,7 +53,7 @@ same Campus Plug password; the rate-limited Edge Function resolves the matric al
 the linked Supabase Auth identity without revealing the account email. Students who
 prefer separate passwords can keep using the standalone `/department-login` portal.
 
-Students can opt out from the Department Plug workspace at any time. Opting out disables
+University identity is selected from the canonical institution directory, never typed into a profile or timetable workflow. Existing spelling variants are normalized in stored records, and database triggers reject unknown university labels on every public table that carries a university field. The timetable publishing workflow also uses a fixed institution choice rather than accepting a university string inside its JSON payload.\n\nStudents can opt out from the Department Plug workspace at any time. Opting out disables
 Campus Plug single sign-on for the linked departmental account and revokes its active
 integrated tokens; it does not delete either account or departmental records. The
 standalone `/department-login` route remains available for separate matric/password login. Once connected, departmental class sessions are also included in the main Campus Plug `/timetable` view alongside campus-wide class updates, with a Department Plug source label, attendance status and a direct link to the department attendance workspace. Students who have not linked an account continue to see their regular Campus Plug timetable without department data.

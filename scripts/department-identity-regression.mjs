@@ -27,7 +27,7 @@ for (const value of [
   'GRANT SELECT ON public.cp_departments TO cp_department_api',
 ]) assert.ok(migration.includes(value), `Identity migration missing invariant: ${value}`)
 
-assert.equal((officialCatalog.match(/\\('University of Lagos',/g) || []).length, 98, 'Official UNILAG catalogue must seed 98 departments')
+assert.equal((officialCatalog.split("('University of Lagos',").length - 1), 98, 'Official UNILAG catalogue must seed 98 departments')
 for (const value of ['Architecture','Basic Clinical Sciences','Communication and Media Studies','Computing and Informatics','Health Professions','Physical and Earth Sciences','Building Department']) assert.ok(officialCatalog.includes(value), `Official department catalogue missing ${value}`)
 
 for (const value of [

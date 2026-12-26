@@ -6,7 +6,7 @@ SET is_active = false
 WHERE university = 'University of Lagos'
   AND name <> 'Building Department';
 
-INSERT INTO public.cp_departments (university, faculty, name, slug, is_active)
+INSERT INTO public.cp_departments (university, faculty, name, slug)
 VALUES
 ('University of Lagos','Architecture','Architecture','architecture'),
 ('University of Lagos','Architecture','Landscape Architecture and Urban Design','landscape-architecture-and-urban-design'),

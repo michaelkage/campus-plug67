@@ -90,10 +90,8 @@ export function parseAcademicGroupMessage(source: string): AcademicMessageParse 
   if (date && (timeRange || singleTime)) {
     const startTime = parseTime(timeRange?.[1] || singleTime?.[1] || '')
     let endTime = timeRange ? parseTime(timeRange[2]) : null
-    if (startTime && timeRange && endTime && !/am|pm/i.test(timeRange[1]) && /pm/i.test(timeRange[2]) && startTime.hour < 12) {
-      startTime.hour += 12
-    }
     if (startTime && endTime) {
+      if (timeRange && !/am|pm/i.test(timeRange[1]) && /pm/i.test(timeRange[2]) && endTime.hour - startTime.hour > 6) startTime.hour += 12
       if (endTime.hour < startTime.hour && !/am|pm/i.test(timeRange?.[2] || '')) endTime.hour += 12
       fields.starts_at = localDateTime(date.year, date.month, date.day, startTime.hour, startTime.minute) || undefined
       fields.ends_at = localDateTime(date.year, date.month, date.day, endTime.hour, endTime.minute) || undefined

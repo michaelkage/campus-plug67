@@ -279,3 +279,10 @@ Phase 5 begins by fixing the two reliability problems that interrupt everyday st
 - **Regression coverage:** `scripts/phase5-session-recovery-regression.mjs` is part of `npm run test:platform-integrity`.
 
 Session persistence is not an indefinite login guarantee: Supabase access/refresh-token validity, server-side revocation, and account security policies still apply. Signing out removes the session from both browser storage locations.
+
+
+## Direct-message controls and notifications
+
+Direct marketplace conversations support sender-only message editing and soft deletion during the first 60 seconds. Deleted messages remain as a visible placeholder so conversation history stays understandable; transaction-linked messages retain their evidence record. Messages can be forwarded to another existing conversation, with text rechecked by Trust Guard and private media copied into the recipient-scoped storage path. Forwarding creates a new message and an audit event rather than changing the original.
+
+The notification inbox refreshes in real time and on a 30-second safety interval, reconciles unread counts after read operations, and routes new-message notifications directly into the matching conversation (including its transaction context). The runtime debugger is hidden by default. A developer can temporarily reveal its draggable launcher with **Ctrl/Cmd + Shift + D**; drag the bug icon to reposition it. The launcher position is saved locally, while visibility resets to off on a fresh page load.

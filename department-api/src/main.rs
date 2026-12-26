@@ -163,7 +163,7 @@ async fn campus_plug_sso(State(s):State<AppState>, Json(input):Json<SupabaseToke
 
 async fn set_campus_plug_integration(State(s):State<AppState>, Json(input):Json<IntegrationToggle>) -> impl IntoResponse {
     let (user_id,_email)=match verify_supabase_identity(&s,&input.access_token).await {Ok(v)=>v,Err(e)=>return e.into_response()};
-    match sqlx::query("UPDATE cp_students SET campus_plug_enabled=$1,updated_at=now() WHERE campus_plug_user_id=$2 AND is_active=true").bind(input.enabled).bind(user_id).execute(&s.db).await {
+    match sqlx::query("UPDATE cp_students SET campus_plug_enabled=$1,auth_version=auth_version+1,updated_at=now() WHERE campus_plug_user_id=$2 AND is_active=true").bind(input.enabled).bind(user_id).execute(&s.db).await {
         Ok(result) if result.rows_affected()==1=>Json(json!({"success":true,"enabled":input.enabled})).into_response(),
         Ok(_)=>response_error(StatusCode::NOT_FOUND,"No linked department account was found").into_response(),
         Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update department integration").into_response()

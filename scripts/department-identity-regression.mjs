@@ -10,6 +10,8 @@ const app = read('../src/App.tsx')
 const nav = read('../src/components/layout/TopNav.jsx')
 const login = read('../src/pages/Auth.jsx')
 const portal = read('../src/pages/DepartmentHub.jsx')
+const auth = read('../src/contexts/AuthContext.tsx')
+const bottomNav = read('../src/components/layout/BottomNav.jsx')
 const docs = read('../department-api/README.md')
 
 for (const value of [
@@ -58,6 +60,9 @@ for (const value of [
 assert.ok(app.includes('<Route path="/department-login" element={<DepartmentHub/>}/>'), 'Separate matric/password portal route must remain available')
 assert.ok(app.includes('<Route path="department" element={<DepartmentWorkspace/>}/>'), 'Department workspace must live inside the authenticated Campus Plug layout')
 assert.ok(nav.includes("['/department','Department Plug',GraduationCap]"), 'Main navigation must expose Department Plug')
+assert.ok(bottomNav.includes("label: 'Department Plug', note: 'Your classes, attendance and resources'"), 'Mobile navigation must expose Department Plug')
+assert.ok(auth.includes('clearDepartmentToken();await supabase.auth.signOut()'), 'Campus Plug sign-out must clear the integrated department session')
+assert.ok(workspace.includes('to="/timetable"'), 'Department workspace must link back to the Campus Plug timetable')
 assert.ok(login.includes('Department Plug student or staff?'), 'Auth page must explain separate department login')
 assert.ok(login.includes('to="/department-login"'), 'Separate department login must be reachable')
 assert.ok(portal.includes('departmentCount'), 'Standalone portal must discover departments dynamically')

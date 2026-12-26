@@ -5,6 +5,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261226114031_department_identity_and_registry.sql')
 const officialCatalog = read('../supabase/migrations/20261226114622_official_unilag_department_catalog.sql')
 const identityLedger = read('../supabase/migrations/20261226140000_department_identity_and_registry.sql')
+const matricGrant = read('../supabase/migrations/20261226115206_matric_signin_service_grant.sql')
 const api = read('../department-api/src/main.rs')
 const apiClient = read('../src/lib/departmentApi.ts')
 const workspace = read('../src/pages/DepartmentWorkspace.tsx')
@@ -31,6 +32,7 @@ for (const value of [
 ]) assert.ok(migration.includes(value), `Identity migration missing invariant: ${value}`)
 
 assert.ok(identityLedger.includes('full department identity schema is applied by'), 'Historical migration ledger entry must remain a no-op')
+assert.ok(matricGrant.includes('GRANT SELECT (matric_number, campus_plug_user_id, is_active)'), 'Matric sign-in must have only narrow service-role lookup grants')
 assert.equal((officialCatalog.split("('University of Lagos',").length - 1), 98, 'Official UNILAG catalogue must seed 98 departments')
 for (const value of ['Architecture','Basic Clinical Sciences','Communication and Media Studies','Computing and Informatics','Health Professions','Physical and Earth Sciences','Building Department']) assert.ok(officialCatalog.includes(value), `Official department catalogue missing ${value}`)
 

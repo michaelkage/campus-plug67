@@ -58,3 +58,14 @@ verify_jwt = true
 
 [functions.sign-in-with-matric]
 verify_jwt = false
+
+
+# Supabase Auth passkeys (WebAuthn). Local development uses localhost;
+# production RP settings must also be enabled in Dashboard > Authentication > Passkeys.
+[auth.passkey]
+enabled = true
+
+[auth.webauthn]
+rp_display_name = "Campus Plug"
+rp_id = "localhost"
+rp_origins = ["http://localhost:5173"]

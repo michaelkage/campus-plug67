@@ -5,6 +5,7 @@ import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldC
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
+import { parseAcademicGroupMessage } from '@/lib/academicMessageParser'
 
 type SessionStatus = 'scheduled' | 'cancelled' | 'completed'
 type VerificationStatus = 'provisional' | 'confirmed'
@@ -69,6 +70,7 @@ export default function Timetable() {
   const [form, setForm] = useState<SessionForm>(emptyForm)
   const [sourceMessage, setSourceMessage] = useState('')
   const [sourceGroup, setSourceGroup] = useState('')
+  const [parseWarnings, setParseWarnings] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
   const { data: sessions = [], isLoading, isError, refetch } = useQuery<SessionRow[]>({
@@ -115,6 +117,7 @@ export default function Timetable() {
     setForm({ ...emptyForm, department: profile?.department || '', programme: profile?.course || '' })
     setSourceMessage('')
     setSourceGroup('')
+    setParseWarnings([])
     setShowEditor(true)
   }
   const openEdit = (item: SessionRow) => {
@@ -140,10 +143,31 @@ export default function Timetable() {
     })
     setSourceMessage('')
     setSourceGroup('')
+    setParseWarnings([])
     setShowEditor(true)
   }
   const setField = <K extends keyof SessionForm>(key: K, value: SessionForm[K]) =>
     setForm(current => ({ ...current, [key]: value }))
+
+  const parseSourceAnnouncement = () => {
+    const parsed = parseAcademicGroupMessage(sourceMessage)
+    const fields = parsed.fields
+    if (fields.course_code) setField('course_code', fields.course_code)
+    if (fields.title) setField('title', fields.title)
+    if (fields.lecturer) setField('lecturer', fields.lecturer)
+    if (fields.venue) setField('venue', fields.venue)
+    if (fields.starts_at) setField('starts_at', fields.starts_at)
+    if (fields.ends_at) setField('ends_at', fields.ends_at)
+    if (fields.attendance_required !== undefined) setField('attendance_required', fields.attendance_required)
+    if (fields.attendance_notes) setField('attendance_notes', fields.attendance_notes)
+    if (fields.attendance_url) setField('attendance_url', fields.attendance_url)
+    if (fields.class_url) setField('class_url', fields.class_url)
+    if (fields.drive_url) setField('drive_url', fields.drive_url)
+    if (fields.materials_url) setField('materials_url', fields.materials_url)
+    if (fields.status) setField('status', fields.status)
+    setParseWarnings(parsed.warnings)
+    toast.success('Message scanned. Review every field before publishing.')
+  }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -285,12 +309,13 @@ export default function Timetable() {
                 <label className="text-xs font-semibold sm:col-span-2">Other materials link<input className="input mt-1" type="url" value={form.materials_url||''} onChange={e=>setField('materials_url',e.target.value)} placeholder="Slides, reading list, class resources…"/></label>
               </div>
               <div className="border-t border-outline-variant pt-4">
-                <p className="mb-2 text-sm font-bold">Original announcement (private)</p>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Original announcement (private)</p><button type="button" className="btn-secondary text-xs" onClick={parseSourceAnnouncement} disabled={!sourceMessage.trim()}>Scan message & fill fields</button></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold">Group/source name<input className="input mt-1" maxLength={120} value={sourceGroup} onChange={e=>setSourceGroup(e.target.value)} placeholder="CSC 300L class GC"/></label>
-                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>setSourceMessage(e.target.value)} placeholder="Paste the original announcement here. It is stored for admin audit only."/></label>
+                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([])}} placeholder="Paste the original announcement here. It is stored for admin audit only."/></label>
                 </div>
-                <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">The raw message is not visible to students. Avoid pasting personal phone numbers or unrelated private conversations.</p>
+                {parseWarnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-bold text-amber-500">Needs a quick human check</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-on-surface-variant">{parseWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
+                <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">The scanner only fills details it can recognise. It does not guess missing dates or times. Check the fields above before publishing; the raw message is not visible to students.</p>
               </div>
               <div className="flex flex-col-reverse gap-2 border-t border-outline-variant pt-4 sm:flex-row sm:justify-end">
                 <button type="button" className="btn-secondary" onClick={()=>setShowEditor(false)}>Cancel</button>

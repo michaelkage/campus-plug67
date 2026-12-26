@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 
 const links = [['/','Home'],['/marketplace','Market'],['/rentals','Rentals'],['/study-pools','Pools'],['/chat','Chat'],['/campus-hub','Campus']]
-const moreLinks = [['/gigs','Skills & Gigs',Briefcase],['/lost-found','Lost & Found',Search],['/department','Department',GraduationCap],['/timetable','Timetable',CalendarDays],['/news','Campus News',Newspaper],['/safe-swap','Safe Swap',ShieldCheck],['/wallet','Wallet',WalletCards]]
+const moreLinks = [['/gigs','Skills & Gigs',Briefcase],['/lost-found','Lost & Found',Search],['/department','Department Plug',GraduationCap],['/timetable','Timetable',CalendarDays],['/news','Campus News',Newspaper],['/safe-swap','Safe Swap',ShieldCheck],['/wallet','Wallet',WalletCards]]
 
 export default function TopNav(){
   const {user,profile,signOut}=useAuth()

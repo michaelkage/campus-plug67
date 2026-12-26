@@ -541,3 +541,16 @@ html[data-reduced-motion="true"] .stat-card,
 html[data-reduced-motion="true"] .btn-primary,
 html[data-reduced-motion="true"] .btn-secondary,
 html[data-reduced-motion="true"] .icon-button { transition: none !important; }
+
+.cp-menu-pop { animation: cp-menu-enter 160ms var(--cp-ease-out) both; transform-origin: top right; }
+@keyframes cp-menu-enter {
+  from { opacity: 0; transform: translate3d(0, 7px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+#mobile-more-menu .grid.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#mobile-more-menu a { transition: transform var(--cp-motion-fast) var(--cp-ease-out), border-color var(--cp-motion-fast) ease, background-color var(--cp-motion-fast) ease; }
+#mobile-more-menu a:active { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .cp-menu-pop { animation: none !important; }
+}
+html[data-reduced-motion="true"] .cp-menu-pop { animation: none !important; }

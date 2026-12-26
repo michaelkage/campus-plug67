@@ -286,3 +286,14 @@ Session persistence is not an indefinite login guarantee: Supabase access/refres
 Direct marketplace conversations support sender-only message editing and soft deletion during the first 60 seconds. Deleted messages remain as a visible placeholder so conversation history stays understandable; transaction-linked messages retain their evidence record. Messages can be forwarded to another existing conversation, with text rechecked by Trust Guard and private media copied into the recipient-scoped storage path. Forwarding creates a new message and an audit event rather than changing the original.
 
 The notification inbox refreshes in real time and on a 30-second safety interval, reconciles unread counts after read operations, and routes new-message notifications directly into the matching conversation (including its transaction context). The runtime debugger is hidden by default. A developer can temporarily reveal its draggable launcher with **Ctrl/Cmd + Shift + D** (or open the app with `?debug=1` on a device without a keyboard); drag the bug icon to reposition it. The launcher position is saved locally, while visibility resets to off on a fresh page load.
+
+
+## Passkeys and biometric sign-in
+
+Campus Plug uses Supabase Auth's native WebAuthn passkey APIs. A student must sign in and verify the email linked to their existing Campus Plug account before enrolling. Sign-in is discoverable and does not require typing an email: the browser or operating system presents the available passkeys. Depending on the device and browser, students can approve with Face ID, Touch ID, fingerprint, Windows Hello, a device PIN, a synced password manager, or a cross-device QR/hybrid flow. Campus Plug never receives biometric templates or private key material.
+
+**One-time production setup:** open [Supabase Authentication → Passkeys](https://supabase.com/dashboard/project/etwsfdovcgofhqseejjo/auth/passkeys), enable passkey authentication, set the relying-party display name to `Campus Plug`, relying-party ID to `michaelkage.github.io`, and allowed origin to `https://michaelkage.github.io`. Keep this RP ID stable after enrollment; changing it invalidates existing passkeys. Local Supabase uses `localhost` in `supabase/config.toml`.
+
+The native API is experimental in the current Supabase JS release. The previous custom passkey credential store is not imported into Supabase Auth; anyone who enrolled through the old custom flow must sign in with their password and register a fresh native passkey.
+
+Academic department/faculty chats also support sender-only edit and soft-delete during the first 60 seconds, plus forwarding to another room the student already belongs to. Forwarded text is re-scanned by Trust Guard; media is copied to a new member-scoped private-storage path. The database trigger and RLS policy enforce the edit/delete window independently of the UI.

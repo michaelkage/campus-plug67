@@ -23,6 +23,6 @@ assert.ok(settings.includes('user?.email_confirmed_at'), 'Passkey enrollment mus
 assert.ok(settings.includes('supabase.auth.registerPasskey()') && settings.includes('supabase.auth.passkey.list()') && settings.includes('supabase.auth.passkey.delete'), 'Settings must allow enrollment, listing and revocation')
 assert.ok(config.includes('[auth.passkey]') && config.includes('rp_id = "localhost"'), 'Local Supabase WebAuthn configuration must be present')
 assert.ok(deploy.includes('passkey_enabled') && deploy.includes('webauthn_rp_id') && deploy.includes('webauthn_rp_origins'), 'Production deployment must configure native passkeys through the Management API')
-assert.ok(deploy.includes('config | jq -e') || deploy.includes('config | jq -e'), 'Production deployment must verify the applied passkey RP configuration')
+assert.ok(deploy.includes('jq -e') && deploy.includes('webauthn_rp_display_name'), 'Production deployment must verify the applied passkey RP configuration')
 
 console.log('Native Supabase passkey enrollment, email-free discovery, verified-email gate and credential management regression checks passed.')

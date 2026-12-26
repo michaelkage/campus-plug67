@@ -16,13 +16,13 @@ async function request<T>(path:string,init:RequestInit={}):Promise<T>{
 }
 async function identityRequest<T>(path:string,body:unknown,method='POST'):Promise<T>{
  if(!API_BASE)throw new Error('Department service is not configured yet.')
- const response=await fetch(API_BASE+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+ const response=await fetch(API_BASE+path,{method,headers:{'Content-Type':'application/json'},...(method==='GET'?{}:{body:JSON.stringify(body)})})
  const payload=await response.json().catch(()=>({error:'Unexpected server response'}))
  if(!response.ok)throw new Error(payload.error||'Department request failed')
  return payload as T
 }
 export type DepartmentDirectoryItem={university:string;faculty:string|null;name:string;slug:string}
-export async function departmentDirectory(){return identityRequest<{departments:DepartmentDirectoryItem[]}>('/api/v1/departments',{})}
+export async function departmentDirectory(){return identityRequest<{departments:DepartmentDirectoryItem[]}>('/api/v1/departments',{},'GET')}
 export async function linkDepartmentIdentity(access_token:string,matric_number:string,department_password:string){
  const result=await identityRequest<{access_token:string;must_change_password:boolean;student:{id:string;matric_number:string;role:string}}>('/api/v1/auth/link-campus-plug',{access_token,matric_number,department_password})
  setDepartmentToken(result.access_token);return result

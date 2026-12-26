@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import { supabase, formatNaira } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
 import { useMarketplaceListing } from '@/features/marketplace/useMarketplaceListings'
@@ -43,7 +44,7 @@ function EscrowPanel({ tx, isSeller, onRefresh, otherUserId }) {
   const [showDispute, setShowDispute] = useState(false)
   const [disputeText, setDisputeText] = useState('')
   const [loading, setLoading] = useState(null)
-  const prefersReducedMotion = useReducedMotion()
+  const prefersReducedMotion = useCampusReducedMotion()
   const disputeTriggerRef = useRef(null)
   const disputeFieldRef = useRef(null)
   const disputeWasOpenRef = useRef(false)

@@ -1,7 +1,8 @@
 /* eslint-disable no-hardcoded-colors/no-hardcoded-colors */
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
+import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import { useAuth } from '@/contexts/AuthContext'
 import { ArrowRight, Eye, EyeOff, Fingerprint, LockKeyhole, Mail, ShieldCheck, Zap } from 'lucide-react'
 
@@ -13,7 +14,7 @@ const features = [
 
 export default function Auth() {
   const { isAuthenticated, signIn, signUp, signInWithPasskey, passkeySupported } = useAuth()
-  const prefersReducedMotion = useReducedMotion()
+  const prefersReducedMotion = useCampusReducedMotion()
   const [mode, setMode] = useState('signin')
   const [showPass, setShowPass] = useState(false)
   const [submitting, setSubmitting] = useState(false)

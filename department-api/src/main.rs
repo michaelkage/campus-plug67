@@ -12,6 +12,15 @@ use uuid::Uuid;
 
 #[derive(Clone)] struct AppState { db: PgPool, jwt_secret: Arc<String>, supabase_url: String, supabase_anon_key: String, http: reqwest::Client }
 #[derive(Debug, Serialize, Deserialize)] struct Claims { sub: String, matric: String, role: String, must_change_password: bool, #[serde(default)] auth_version: i32, #[serde(default)] auth_source: Option<String>, #[serde(default)] campus_plug_user_id: Option<String>, exp: usize, iat: usize }
+struct DepartmentTokenIdentity {
+    student_id: Uuid,
+    matric: String,
+    role: String,
+    must_change_password: bool,
+    auth_version: i32,
+    auth_source: Option<String>,
+    campus_plug_user_id: Option<String>,
+}
 #[derive(Deserialize)] struct Login { matric_number: String, password: String }
 #[derive(Deserialize)] struct CampusLink { access_token: String, matric_number: String, department_password: String }
 #[derive(Deserialize)] struct SupabaseToken { access_token: String }
@@ -92,11 +101,14 @@ async fn verify_supabase_identity(s: &AppState, access_token: &str) -> Result<(U
     Ok((id, email))
 }
 
-fn issue_department_token(s: &AppState, student_id: Uuid, matric: String, role: String, must_change_password: bool, auth_version: i32, auth_source: Option<String>, campus_plug_user_id: Option<String>) -> Result<String, (StatusCode, Json<Value>)> {
+fn issue_department_token(s: &AppState, identity: DepartmentTokenIdentity) -> Result<String, (StatusCode, Json<Value>)> {
+    let DepartmentTokenIdentity { student_id, matric, role, must_change_password, auth_version, auth_source, campus_plug_user_id } = identity;
     let now = Utc::now();
     let lifetime = if auth_source.as_deref() == Some("campus_plug") { Duration::hours(1) } else { Duration::hours(12) };
-    let claims = Claims { sub: student_id.to_string(), matric, role, must_change_password, auth_version, auth_source, campus_plug_user_id,
-        iat: now.timestamp() as usize, exp: (now + lifetime).timestamp() as usize };
+    let claims = Claims {
+        sub: student_id.to_string(), matric, role, must_change_password, auth_version, auth_source, campus_plug_user_id,
+        iat: now.timestamp() as usize, exp: (now + lifetime).timestamp() as usize,
+    };
     encode(&Header::default(), &claims, &EncodingKey::from_secret(s.jwt_secret.as_bytes()))
         .map_err(|_| response_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to create department session"))
 }
@@ -127,7 +139,7 @@ async fn link_campus_plug(State(s):State<AppState>, Json(input):Json<CampusLink>
         Ok(result) if result.rows_affected()==1 => {
             let must:bool=row.get("must_change_password");
             let role:String=row.get("role");
-            let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into()),Some(user_id.to_string())) {Ok(v)=>v,Err(e)=>return e.into_response()};
+            let token=match issue_department_token(&s, DepartmentTokenIdentity { student_id, matric:matric.clone(), role:role.clone(), must_change_password:must, auth_version:row.get("auth_version"), auth_source:Some("campus_plug".into()), campus_plug_user_id:Some(user_id.to_string()) }) {Ok(v)=>v,Err(e)=>return e.into_response()};
             Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
         },
         Ok(_)=>response_error(StatusCode::CONFLICT,"This department account is already linked to another Campus Plug identity").into_response(),
@@ -144,7 +156,7 @@ async fn campus_plug_sso(State(s):State<AppState>, Json(input):Json<SupabaseToke
     };
     if !row.get::<bool,_>("campus_plug_enabled") { return response_error(StatusCode::FORBIDDEN,"Department integration is turned off for this Campus Plug account").into_response(); }
     let student_id:Uuid=row.get("id");let matric:String=row.get("matric_number");let role:String=row.get("role");let must:bool=row.get("must_change_password");
-    let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into()),Some(user_id.to_string())) {Ok(v)=>v,Err(e)=>return e.into_response()};
+    let token=match issue_department_token(&s, DepartmentTokenIdentity { student_id, matric:matric.clone(), role:role.clone(), must_change_password:must, auth_version:row.get("auth_version"), auth_source:Some("campus_plug".into()), campus_plug_user_id:Some(user_id.to_string()) }) {Ok(v)=>v,Err(e)=>return e.into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(student_id).execute(&s.db).await;
     Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
 }

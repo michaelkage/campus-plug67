@@ -1,0 +1,122 @@
+-- Align UNILAG's directory with the university's official 19-faculty structure
+-- published on 1 August 2025. Preserve the legacy "Building Department" key
+-- because existing students are still assigned to it; hide it from discovery.
+UPDATE public.cp_departments
+SET is_active = false
+WHERE university = 'University of Lagos'
+  AND name <> 'Building Department';
+
+INSERT INTO public.cp_departments (university, faculty, name, slug)
+VALUES
+('University of Lagos','Architecture','Architecture','architecture'),
+('University of Lagos','Architecture','Landscape Architecture and Urban Design','landscape-architecture-and-urban-design'),
+('University of Lagos','Architecture','Interior Architecture and Design','interior-architecture-and-design'),
+('University of Lagos','Arts','English','english'),
+('University of Lagos','Arts','European Languages and Integration Studies','european-languages-and-integration-studies'),
+('University of Lagos','Arts','History and Strategic Studies','history-and-strategic-studies'),
+('University of Lagos','Arts','Linguistics, African and Asian Studies','linguistics-african-and-asian-studies'),
+('University of Lagos','Arts','Philosophy','philosophy'),
+('University of Lagos','Arts','Religious Studies','religious-studies'),
+('University of Lagos','Basic Clinical Sciences','Anatomic and Molecular Pathology','anatomic-and-molecular-pathology'),
+('University of Lagos','Basic Clinical Sciences','Haematology and Blood Transfusion','haematology-and-blood-transfusion'),
+('University of Lagos','Basic Clinical Sciences','Medical Microbiology and Parasitology','medical-microbiology-and-parasitology'),
+('University of Lagos','Basic Clinical Sciences','Clinical Pathology','clinical-pathology'),
+('University of Lagos','Basic Clinical Sciences','Clinical Pharmacology','clinical-pharmacology'),
+('University of Lagos','Basic Medical Sciences','Anatomy','anatomy'),
+('University of Lagos','Basic Medical Sciences','Physiology','physiology'),
+('University of Lagos','Basic Medical Sciences','Medical Biochemistry','medical-biochemistry'),
+('University of Lagos','Basic Medical Sciences','Pharmacology, Therapeutics and Toxicology','pharmacology-therapeutics-and-toxicology'),
+('University of Lagos','Clinical Sciences','Anaesthesia','anaesthesia'),
+('University of Lagos','Clinical Sciences','Community Health and Primary Care','community-health-and-primary-care'),
+('University of Lagos','Clinical Sciences','Medicine','medicine'),
+('University of Lagos','Clinical Sciences','Obstetrics and Gynaecology','obstetrics-and-gynaecology'),
+('University of Lagos','Clinical Sciences','Ophthalmology','ophthalmology'),
+('University of Lagos','Clinical Sciences','Paediatrics','paediatrics'),
+('University of Lagos','Clinical Sciences','Psychiatry','psychiatry'),
+('University of Lagos','Clinical Sciences','Radiation Biology, Radiotherapy and Radiodiagnosis','radiation-biology-radiotherapy-and-radiodiagnosis'),
+('University of Lagos','Clinical Sciences','Surgery','surgery'),
+('University of Lagos','Communication and Media Studies','Mass Communication','mass-communication'),
+('University of Lagos','Communication and Media Studies','Public Relations and Advertising','public-relations-and-advertising'),
+('University of Lagos','Communication and Media Studies','Journalism, Broadcasting and Media Studies','journalism-broadcasting-and-media-studies'),
+('University of Lagos','Computing and Informatics','Computer Science','computer-science'),
+('University of Lagos','Computing and Informatics','Intelligent Systems and Robotics','intelligent-systems-and-robotics'),
+('University of Lagos','Computing and Informatics','Cybersecurity and Software Engineering','cybersecurity-and-software-engineering'),
+('University of Lagos','Creative Arts','Music and Sound Production','music-and-sound-production'),
+('University of Lagos','Creative Arts','Theatre Arts and Film Studies','theatre-arts-and-film-studies'),
+('University of Lagos','Creative Arts','Fine and Applied Arts','fine-and-applied-arts'),
+('University of Lagos','Dental Sciences','Child Dental Health','child-dental-health'),
+('University of Lagos','Dental Sciences','Oral and Maxillofacial Pathology/Biology','oral-and-maxillofacial-pathology-biology'),
+('University of Lagos','Dental Sciences','Oral and Maxillofacial Surgery','oral-and-maxillofacial-surgery'),
+('University of Lagos','Dental Sciences','Preventive Dentistry','preventive-dentistry'),
+('University of Lagos','Dental Sciences','Restorative Dentistry','restorative-dentistry'),
+('University of Lagos','Education','Adult Education','adult-education'),
+('University of Lagos','Education','Arts Education','arts-education'),
+('University of Lagos','Education','Educational Foundations','educational-foundations'),
+('University of Lagos','Education','Educational Management','educational-management'),
+('University of Lagos','Education','Human Kinetics and Health Education','human-kinetics-and-health-education'),
+('University of Lagos','Education','Science Education','science-education'),
+('University of Lagos','Education','Social Sciences Education','social-sciences-education'),
+('University of Lagos','Education','Technology and Vocational Education','technology-and-vocational-education'),
+('University of Lagos','Engineering','Biomedical Engineering','biomedical-engineering'),
+('University of Lagos','Engineering','Chemical Engineering','chemical-engineering'),
+('University of Lagos','Engineering','Petroleum and Gas Engineering','petroleum-and-gas-engineering'),
+('University of Lagos','Engineering','Civil and Environmental Engineering','civil-and-environmental-engineering'),
+('University of Lagos','Engineering','Electrical and Electronics Engineering','electrical-and-electronics-engineering'),
+('University of Lagos','Engineering','Mechanical Engineering','mechanical-engineering'),
+('University of Lagos','Engineering','Metallurgical and Materials Engineering','metallurgical-and-materials-engineering'),
+('University of Lagos','Engineering','Surveying and Geoinformatics','surveying-and-geoinformatics'),
+('University of Lagos','Environmental Sciences','Building','building'),
+('University of Lagos','Environmental Sciences','Estate Management','estate-management'),
+('University of Lagos','Environmental Sciences','Quantity Surveying','quantity-surveying'),
+('University of Lagos','Environmental Sciences','Urban and Regional Planning','urban-and-regional-planning'),
+('University of Lagos','Health Professions','Medical Laboratory Science','medical-laboratory-science'),
+('University of Lagos','Health Professions','Nursing Science','nursing-science'),
+('University of Lagos','Health Professions','Physiotherapy','physiotherapy'),
+('University of Lagos','Health Professions','Radiography','radiography'),
+('University of Lagos','Law','Commercial and Industrial Law','commercial-and-industrial-law'),
+('University of Lagos','Law','Jurisprudence and International Law','jurisprudence-and-international-law'),
+('University of Lagos','Law','Private and Property Law','private-and-property-law'),
+('University of Lagos','Law','Public Law','public-law'),
+('University of Lagos','Life Sciences','Biochemistry','biochemistry'),
+('University of Lagos','Life Sciences','Botany','botany'),
+('University of Lagos','Life Sciences','Cell Biology and Genetics','cell-biology-and-genetics'),
+('University of Lagos','Life Sciences','Marine Science','marine-science'),
+('University of Lagos','Life Sciences','Microbiology','microbiology'),
+('University of Lagos','Life Sciences','Zoology','zoology'),
+('University of Lagos','Life Sciences','Fisheries and Aquaculture','fisheries-and-aquaculture'),
+('University of Lagos','Management Sciences','Accounting','accounting'),
+('University of Lagos','Management Sciences','Actuarial Science and Insurance','actuarial-science-and-insurance'),
+('University of Lagos','Management Sciences','Business Administration','business-administration'),
+('University of Lagos','Management Sciences','Employment Relations and Human Resource Management','employment-relations-and-human-resource-management'),
+('University of Lagos','Management Sciences','Finance','finance'),
+('University of Lagos','Pharmacy','Clinical Pharmacy and Biopharmacy','clinical-pharmacy-and-biopharmacy'),
+('University of Lagos','Pharmacy','Pharmaceutical Chemistry','pharmaceutical-chemistry'),
+('University of Lagos','Pharmacy','Pharmaceutical Microbiology and Biotechnology','pharmaceutical-microbiology-and-biotechnology'),
+('University of Lagos','Pharmacy','Pharmaceutics and Pharmaceutical Technology','pharmaceutics-and-pharmaceutical-technology'),
+('University of Lagos','Pharmacy','Pharmacognosy','pharmacognosy'),
+('University of Lagos','Physical and Earth Sciences','Chemistry','chemistry'),
+('University of Lagos','Physical and Earth Sciences','Geosciences','geosciences'),
+('University of Lagos','Physical and Earth Sciences','Mathematics','mathematics'),
+('University of Lagos','Physical and Earth Sciences','Physics','physics'),
+('University of Lagos','Physical and Earth Sciences','Statistics','statistics'),
+('University of Lagos','Social Sciences','Economics','economics'),
+('University of Lagos','Social Sciences','Geography','geography'),
+('University of Lagos','Social Sciences','Library and Information Science','library-and-information-science'),
+('University of Lagos','Social Sciences','Political Science','political-science'),
+('University of Lagos','Social Sciences','Psychology','psychology'),
+('University of Lagos','Social Sciences','Social Work','social-work'),
+('University of Lagos','Social Sciences','Sociology','sociology')
+ON CONFLICT (university, name) DO UPDATE
+SET faculty = EXCLUDED.faculty,
+    slug = EXCLUDED.slug,
+    is_active = true;
+
+-- Keep the legacy label available for existing linked records but not in
+-- the selectable directory. "Building" is the official current department.
+UPDATE public.cp_departments
+SET is_active = false
+WHERE university = 'University of Lagos'
+  AND name = 'Building Department';
+
+COMMENT ON TABLE public.cp_departments IS
+  'University-scoped department registry. UNILAG catalogue follows the official 19-faculty structure announced 1 August 2025; historical department labels may remain inactive for existing student records.';

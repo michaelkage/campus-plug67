@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const [page, topNav, realtime, migration] = await Promise.all([
+const [page, topNav, realtime, migration, banner, navigation] = await Promise.all([
   readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/components/layout/TopNav.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/hooks/useRealtime.js', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/migrations/20261123180000_notification_read_state_indexes.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../src/components/ui/NotificationBanner.jsx', import.meta.url), 'utf8'),
+  readFile(new URL('../src/lib/notificationNavigation.js', import.meta.url), 'utf8'),
 ])
 
 assert.ok(page.includes("queryKey: ['unread-notifications', user?.id]"), 'Notification page must use a shared unread query key')
@@ -26,4 +28,10 @@ assert.ok(migration.includes('ALTER COLUMN read SET NOT NULL'), 'Notification re
 assert.ok(migration.includes('notifications_unread_user_idx'), 'Unread notification count must use a partial index')
 assert.ok(migration.includes('notifications_user_created_idx'), 'Notification inbox must use a recipient timeline index')
 
-console.log('Notification exact-count, realtime and persisted-read regression checks passed.')
+assert.ok(banner.includes('Array.isArray(incoming)'), 'Notification toasts must handle batched realtime inserts')
+assert.ok(banner.includes('seenRef.current.has(item.id)'), 'Realtime reconnects must not duplicate the same toast')
+assert.ok(banner.includes('Tap to open') && banner.includes('getNotificationPath(notif)'), 'Foreground notification toasts must be actionable')
+assert.ok(navigation.includes('/workspace?other='), 'Message notifications must deep-link to their conversation')
+assert.ok(navigation.includes('&tx='), 'Message notification deep links must preserve transaction context')
+
+console.log('Notification exact-count, batched realtime, actionable toast and persisted-read regression checks passed.')

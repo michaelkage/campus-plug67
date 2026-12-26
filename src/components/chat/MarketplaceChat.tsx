@@ -319,7 +319,8 @@ export default function MarketplaceChat({ currentUserId, otherUserId, transactio
         media_size_bytes: file.size,
       } as any).select('*').single()
       if (error) throw error
-      setMessages(prev => [...prev, await attachMediaUrl(data as any)])
+      const resolvedMessage = await attachMediaUrl(data as any)
+      setMessages(prev => [...prev, resolvedMessage])
       setInput('')
       void Promise.all([
         qc.invalidateQueries({ queryKey: ['chat-inbox', currentUserId] }),

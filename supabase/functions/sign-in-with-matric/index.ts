@@ -80,7 +80,7 @@ Deno.serve(async (req: Request) => {
 
   // Keep the response identical for unknown, unlinked, inactive and wrong-password cases.
   if (studentError || !student?.is_active || !student.campus_plug_user_id) {
-    return reply(req, { error: "Invalid matric number or password. Connect your department account first if you have not linked it yet." }, 401);
+    return reply(req, { error: "Invalid matric number or password. If this is your first matric sign-in, use email and connect your department account first." }, 401);
   }
 
   const { data: account, error: accountError } = await admin.auth.admin.getUserById(student.campus_plug_user_id);

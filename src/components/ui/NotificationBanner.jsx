@@ -68,7 +68,7 @@ export default function NotificationBanner() {
             {notif.body && <span className="mt-1 block text-xs leading-relaxed text-[var(--md-on-surface-variant)]">{notif.body}</span>}
             <span className="mt-2 block text-[10px] font-semibold text-[var(--md-primary)]">Tap to open</span>
           </span>
-          <button type="button" aria-label="Dismiss notification" className="cp-focus-ring -mr-2 -mt-2 inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-full text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-highest)]" onClick={event => { event.stopPropagation(); toast.dismiss(t.id) }}><X size={18} aria-hidden="true" /></button>
+          <button type="button" aria-label={`Dismiss notification: ${notif.title || 'Campus Plug update'}`} className="cp-focus-ring -mr-2 -mt-2 inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-full text-[var(--md-on-surface-variant)] hover:bg-[var(--md-surface-container-highest)]" onClick={event => { event.stopPropagation(); toast.dismiss(t.id) }}><X size={18} aria-hidden="true" /></button>
         </div>
       ), { duration: 7000 })
     }

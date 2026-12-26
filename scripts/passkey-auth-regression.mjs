@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
-const [client, helper, authContext, authPage, settings, config] = await Promise.all([
+const [client, helper, authContext, authPage, settings, config, deploy] = await Promise.all([
   readFile(new URL('../src/lib/supabase/client.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/lib/passkeys.ts', import.meta.url), 'utf8'),
   readFile(new URL('../src/contexts/AuthContext.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Auth.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Settings.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/config.toml', import.meta.url), 'utf8'),
+  readFile(new URL('../.github/workflows/deploy-supabase.yml', import.meta.url), 'utf8'),
 ])
 
 assert.ok(client.includes('experimental:{passkey:true}'), 'Supabase Auth client must opt into native passkeys')
@@ -21,5 +22,7 @@ assert.ok(authPage.includes('passkeyLoading ||') === false, 'Passkey button must
 assert.ok(settings.includes('user?.email_confirmed_at'), 'Passkey enrollment must require a verified linked email')
 assert.ok(settings.includes('supabase.auth.registerPasskey()') && settings.includes('supabase.auth.passkey.list()') && settings.includes('supabase.auth.passkey.delete'), 'Settings must allow enrollment, listing and revocation')
 assert.ok(config.includes('[auth.passkey]') && config.includes('rp_id = "localhost"'), 'Local Supabase WebAuthn configuration must be present')
+assert.ok(deploy.includes('passkey_enabled') && deploy.includes('webauthn_rp_id') && deploy.includes('webauthn_rp_origins'), 'Production deployment must configure native passkeys through the Management API')
+assert.ok(deploy.includes('config | jq -e') || deploy.includes('config | jq -e'), 'Production deployment must verify the applied passkey RP configuration')
 
 console.log('Native Supabase passkey enrollment, email-free discovery, verified-email gate and credential management regression checks passed.')

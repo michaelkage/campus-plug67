@@ -43,6 +43,7 @@ for (const value of [
   'link_campus_plug',
   'campus_plug_sso',
   'set_campus_plug_integration',
+  'auth_version=auth_version+1',
   'campus_plug_user_id',
   'campus_plug_enabled',
   'auth_source.as_deref() == Some("campus_plug")',

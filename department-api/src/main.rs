@@ -102,7 +102,7 @@ fn issue_department_token(s: &AppState, student_id: Uuid, matric: String, role: 
 }
 
 async fn list_departments(State(s):State<AppState>) -> impl IntoResponse {
-    match sqlx::query("SELECT university,faculty,name,slug FROM cp_departments WHERE is_active=true ORDER BY university,faculty NULLS LAST,name").fetch_all(&s.db).await {
+    match sqlx::query("SELECT d.university,d.faculty,d.name,d.slug FROM cp_departments d WHERE d.is_active=true AND NOT (d.name='Building Department' AND EXISTS (SELECT 1 FROM cp_departments canonical WHERE canonical.university=d.university AND canonical.name='Building')) ORDER BY d.university,d.faculty NULLS LAST,d.name").fetch_all(&s.db).await {
         Ok(rows) => Json(json!({"departments": rows.iter().map(|r| json!({"university":r.get::<String,_>("university"),"faculty":r.get::<Option<String>,_>("faculty"),"name":r.get::<String,_>("name"),"slug":r.get::<String,_>("slug")})).collect::<Vec<_>>()})).into_response(),
         Err(_) => response_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to load department directory").into_response()
     }

@@ -91,7 +91,7 @@ export default function TopNav(){
         {(profile?.badges?.includes('Plug Dev') || profile?.badges?.includes('Community Hero'))&&<><div className="mx-3 border-t border-[var(--md-outline-variant)]"/><Link role="menuitem" to="/admin" className="mx-2 my-1 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-[var(--md-primary)] hover:bg-[var(--md-primary)]/10"><Shield size={16}/> Admin Console</Link></>}
         <div className="mx-3 border-t border-[var(--md-outline-variant)]"/>
         <button role="menuitem" onClick={signOut} className="mx-2 my-1 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[var(--md-error)] hover:bg-[var(--md-error)]/10"><LogOut size={16}/> Sign Out</button>
-      </div>}}</div></div>
+      </div>}</div></div>
     </div>
   </nav>
 }

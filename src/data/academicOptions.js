@@ -20,11 +20,6 @@ export const DEPARTMENTS = [
   'Pharmacy',
   'Physical and Earth Sciences',
   'Social Sciences',
-  'Sciences',
-  'Medicine & Health Sciences',
-  'Arts & Humanities',
-  'Agriculture & Food Sciences',
-  'Other',
 ]
 
 export const PROGRAMMES_BY_DEPARTMENT = {

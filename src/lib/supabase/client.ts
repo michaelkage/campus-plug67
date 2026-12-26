@@ -29,7 +29,55 @@ export interface RpcDefinitions {
 }
 type RpcName=keyof RpcDefinitions
 type RpcResult<Name extends RpcName>={data:RpcDefinitions[Name]['Returns']|null;error:{message:string}|null}
-const rawSupabase=createClient<Database>(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'cp_auth',flowType:'pkce'},realtime:{params:{eventsPerSecond:12}},global:{headers:{'x-app-version':'3.1.0'},fetch:debugFetch}})
+const AUTH_STORAGE_KEY = 'cp_auth'
+const AUTH_PERSISTENCE_KEY = 'cp_auth_remember'
+
+function preferredAuthStorage(): Storage | null {
+  if (typeof window === 'undefined') return null
+  return window.localStorage.getItem(AUTH_PERSISTENCE_KEY) === 'false'
+    ? window.sessionStorage
+    : window.localStorage
+}
+
+/**
+ * Supabase normally persists every session in localStorage. This adapter
+ * keeps the same storage key while allowing the sign-in screen to choose
+ * persistent local storage or tab-scoped session storage.
+ */
+const authStorage = {
+  getItem(key: string) {
+    const storage = preferredAuthStorage()
+    return storage?.getItem(key) ?? null
+  },
+  setItem(key: string, value: string) {
+    const storage = preferredAuthStorage()
+    if (!storage) return
+    const other = storage === window.localStorage ? window.sessionStorage : window.localStorage
+    other.removeItem(key)
+    storage.setItem(key, value)
+  },
+  removeItem(key: string) {
+    if (typeof window === 'undefined') return
+    window.localStorage.removeItem(key)
+    window.sessionStorage.removeItem(key)
+  },
+}
+
+/** Choose whether this device keeps the Supabase refresh session after closing the tab. */
+export function setAuthPersistence(rememberMe: boolean) {
+  if (typeof window === 'undefined') return
+  const current = window.localStorage.getItem(AUTH_STORAGE_KEY)
+    ?? window.sessionStorage.getItem(AUTH_STORAGE_KEY)
+  window.localStorage.setItem(AUTH_PERSISTENCE_KEY, rememberMe ? 'true' : 'false')
+  if (current) {
+    const destination = rememberMe ? window.localStorage : window.sessionStorage
+    const other = rememberMe ? window.sessionStorage : window.localStorage
+    destination.setItem(AUTH_STORAGE_KEY, current)
+    other.removeItem(AUTH_STORAGE_KEY)
+  }
+}
+
+const rawSupabase=createClient<Database>(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:AUTH_STORAGE_KEY,storage:authStorage,flowType:'pkce'},realtime:{params:{eventsPerSecond:12}},global:{headers:{'x-app-version':'3.1.0'},fetch:debugFetch}})
 type TypedRpcClient=Omit<typeof rawSupabase,'rpc'>&{rpc<Name extends RpcName>(name:Name,args:RpcDefinitions[Name]['Args']):Promise<RpcResult<Name>>;rpc(name:string,args?:Record<string,unknown>):Promise<{data:unknown;error:{message:string}|null}>}
 export const supabase:TypedRpcClient=rawSupabase as unknown as TypedRpcClient
 export { SUPABASE_URL, SUPABASE_ANON_KEY }

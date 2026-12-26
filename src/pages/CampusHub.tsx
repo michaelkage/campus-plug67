@@ -68,6 +68,7 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     queryKey:['group-message-reactions',selected?.id,messageIds.length],
     enabled:!!selected?.id&&messageIds.length>0,
     queryFn:async()=>{const {data,error}=await (supabase as any).from('group_chat_message_reactions').select('id,message_id,user_id,emoji').eq('group_id',selected.id).in('message_id',messageIds);if(error)throw error;return data||[]},
+    refetchInterval:30000,
   });
   const reactionsByMessage=new Map<string,any[]>();
   (reactions as any[]).forEach(reaction=>{const rows=reactionsByMessage.get(reaction.message_id)||[];rows.push(reaction);reactionsByMessage.set(reaction.message_id,rows)});
@@ -91,7 +92,7 @@ function Community({course,userId,initialGroupId}:{course:string;userId:string;i
     const channel=supabase.channel(`academic-group:${selected.id}`,{config:{presence:{key:userId}}})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages',filter:`group_id=eq.${selected.id}`},payload=>{void qc.invalidateQueries({queryKey:['group-messages',selected.id]});if(payload.new?.sender_id!==userId)void (supabase as any).rpc('mark_group_chat_read',{p_group_id:selected.id}).then(()=>qc.invalidateQueries({queryKey:['academic-group-unread',userId]}));void qc.invalidateQueries({queryKey:['academic-group-unread',userId]})})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_message_reads',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reads',selected.id]}))
-      .on('postgres_changes',{event:'*',schema:'public',table:'group_chat_message_reactions',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reactions',selected.id]}))
+       .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_message_reactions',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reactions',selected.id]}))
       .on('presence',{event:'sync'},()=>{
         const state=channel.presenceState() as Record<string,any[]>;
         const names=Object.values(state).flat().filter(p=>p.user_id!==userId&&p.typing).map(p=>p.full_name||'Someone');

@@ -363,7 +363,9 @@ html[data-compact="true"] .surface, html[data-compact="true"] .stat-card { paddi
   pointer-events: none;
 }
 .app-ambient::before {
+  inset: -48px;
   opacity: .22;
+  will-change: transform;
   background-image:
     linear-gradient(color-mix(in srgb, var(--md-outline-variant) 25%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in srgb, var(--md-outline-variant) 25%, transparent) 1px, transparent 1px);
@@ -379,8 +381,8 @@ html[data-compact="true"] .surface, html[data-compact="true"] .stat-card { paddi
 }
 
 @keyframes cp-grid-drift {
-  from { background-position: 0 0, 0 0; }
-  to { background-position: 48px 48px, 48px 48px; }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(48px, 48px, 0); }
 }
 @keyframes cp-ambient-breathe {
   from { transform: translate3d(-1%, -1%, 0) scale(.98); opacity: .1; }

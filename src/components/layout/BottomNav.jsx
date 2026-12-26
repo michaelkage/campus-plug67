@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
+import { useAuth } from '@/contexts/AuthContext'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { supabase } from '@/lib/supabase'
 import {
   Home, ShoppingBag, MessageCircle, WalletCards, Compass, X,
   CalendarDays, Users, Briefcase, Search, GraduationCap,
@@ -32,11 +35,36 @@ const moreLinks = [
 
 export default function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false)
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  const { data: directUnread = 0 } = useQuery({
+    queryKey: ['mobile-unread-direct', user?.id],
+    enabled: !!user?.id,
+    queryFn: async () => { const { count, error } = await supabase.from('messages').select('id', { count: 'exact', head: true }).eq('receiver_id', user.id).eq('read', false); if (error) throw error; return count || 0 },
+    refetchInterval: 30_000,
+  })
+  const { data: groupUnreadRows = [] } = useQuery({
+    queryKey: ['mobile-unread-groups', user?.id],
+    enabled: !!user?.id,
+    queryFn: async () => { const { data, error } = await supabase.rpc('get_my_group_unread_counts'); if (error) throw error; return data || [] },
+    refetchInterval: 30_000,
+  })
+  const unreadTotal = directUnread + groupUnreadRows.reduce((sum, row) => sum + Number(row.unread_count || 0), 0)
   const moreTriggerRef = useRef(null)
   const moreMenuRef = useRef(null)
   const reduceMotion = useCampusReducedMotion()
   const location = useLocation()
   const moreActive = moreLinks.some(item => location.pathname === item.to || location.pathname.startsWith(item.to + '/'))
+
+  useEffect(() => {
+    if (!user?.id) return
+    const channel = supabase.channel(`mobile-chat-unread:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => void queryClient.invalidateQueries({ queryKey: ['mobile-unread-direct', user.id] }))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_chat_messages' }, () => void queryClient.invalidateQueries({ queryKey: ['mobile-unread-groups', user.id] }))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'group_chat_message_reads' }, () => void queryClient.invalidateQueries({ queryKey: ['mobile-unread-groups', user.id] }))
+      .subscribe()
+    return () => { void supabase.removeChannel(channel) }
+  }, [queryClient, user?.id])
 
   useEffect(() => { setMoreOpen(false) }, [location.pathname])
 
@@ -79,6 +107,7 @@ export default function BottomNav() {
                 <motion.div className="relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-md px-1 py-1" whileTap={reduceMotion ? undefined : { scale: 0.92 }}>
                   <motion.div className={`relative rounded-md p-2 transition-colors ${isActive ? 'bg-primary/15' : 'bg-transparent'}`} animate={reduceMotion ? undefined : { y: isActive ? -2 : 0 }} transition={{ type: 'spring', stiffness: 420, damping: 24 }}>
                     <Icon size={19} strokeWidth={isActive ? 2.5 : 1.7} className={isActive ? 'text-primary' : 'text-on-surface-variant'} />
+                    {label === 'Chat' && unreadTotal > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-error px-1 text-[9px] font-black text-on-error">{unreadTotal > 9 ? '9+' : unreadTotal}</span>}
                     {isActive && <motion.div layoutId="nav-dot" className="absolute -bottom-0.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-primary" />}
                   </motion.div>
                   <span className={`text-[10px] font-semibold tracking-wide transition-colors ${isActive ? 'text-primary' : 'text-on-surface-variant'}`}>{label}</span>

@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import { useCampusReducedMotion } from '@/hooks/useCampusReducedMotion'
 import {
   ArrowDownToLine, ArrowRight, Bell, CalendarDays, CheckCircle2,
-  ClipboardList, Flame, GraduationCap, MessageCircle, Package, Plus,
+  ClipboardList, Flame, GraduationCap, MessageCircle, Package, Plus, MapPin, Clock3, ExternalLink,
   ShieldCheck, ShoppingBag, Sparkles, TrendingUp, WalletCards, Zap,
 } from 'lucide-react'
 import { supabase, formatNaira, timeAgo } from '@/lib/supabase'
@@ -17,6 +17,16 @@ import { TierBadge } from '@/components/ui/TierSystem'
 import { StreakWidget } from '@/components/ui/StreakWidget'
 import { useStudentWorkspace } from '@/features/workspace/useStudentWorkspace'
 import { buildWorkspaceActions } from '@/features/workspace/workspaceModel'
+
+function safeExternalUrl(value) {
+  if (!value || typeof value !== 'string') return null
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) ? url.toString() : null
+  } catch {
+    return null
+  }
+}
 
 function SectionHeading({ title, to, label = 'View all' }) {
   return <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-sm font-bold">{title}</h2>{to && <Link to={to} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">{label}<ArrowRight size={12}/></Link>}</div>
@@ -44,6 +54,30 @@ export default function Home() {
   const currentUniversity = profile?.university ?? null
   const workspaceQuery = useStudentWorkspace(user?.id)
   const workspace = workspaceQuery.data
+  const todayRange = useMemo(() => {
+    const start = new Date()
+    start.setHours(0, 0, 0, 0)
+    const end = new Date(start)
+    end.setDate(end.getDate() + 1)
+    return { start: start.toISOString(), end: end.toISOString(), key: start.toLocaleDateString('en-CA') }
+  }, [])
+  const { data: todayClasses = [], isLoading: classesLoading, isError: classesError, refetch: refetchClasses } = useQuery({
+    queryKey: ['student-today-classes', currentUniversity, todayRange.key],
+    enabled: Boolean(currentUniversity),
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from('academic_class_sessions')
+        .select('id,university,course_code,title,starts_at,ends_at,venue,attendance_required,attendance_notes,attendance_url,class_url,drive_url,materials_url,verification_status,status')
+        .gte('starts_at', todayRange.start)
+        .lt('starts_at', todayRange.end)
+        .eq('status', 'scheduled')
+        .order('starts_at', { ascending: true })
+        .limit(20)
+      if (error) throw error
+      return (data || []).filter(item => item.university === currentUniversity)
+    },
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  })
   const actions = useMemo(() => workspace && user?.id
     ? buildWorkspaceActions(user.id, workspace.activeTransactions, workspace.bookings, workspace.rentals)
     : [], [workspace, user?.id])
@@ -166,9 +200,33 @@ export default function Home() {
           <Link to="/marketplace?action=create" className="btn-secondary inline-flex items-center gap-2 text-sm"><Plus size={14}/>List an item</Link>
           <Link to="/gigs" className="btn-secondary inline-flex items-center gap-2 text-sm"><Zap size={14}/>Offer a service</Link>
           <Link to="/wallet" className="btn-secondary inline-flex items-center gap-2 text-sm"><ArrowDownToLine size={14}/>Fund wallet</Link>
+          <Link to="/timetable" className="btn-secondary inline-flex items-center gap-2 text-sm"><CalendarDays size={14}/>Class timetable</Link>
         </div>
       </div>
     </motion.section>
+
+    {profile?.university && <section className="rounded-md border border-outline-variant bg-surface-container-high p-4 sm:p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div><p className="section-label">Your day</p><h2 className="mt-1 text-lg font-black">Today's classes</h2><p className="mt-1 text-xs text-on-surface-variant">{new Date().toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long' })}</p></div>
+        <Link to="/timetable" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">Full timetable <ArrowRight size={12}/></Link>
+      </div>
+      {classesLoading ? <div className="space-y-2" aria-label="Loading today's classes"><div className="skeleton h-16 w-full"/><div className="skeleton h-16 w-full"/></div>
+        : classesError ? <div role="alert" className="rounded-md border border-error/20 bg-error/5 p-4 text-sm text-error">Today's classes could not load. <button className="ml-1 underline" onClick={() => void refetchClasses()}>Try again</button></div>
+        : todayClasses.length === 0 ? <div className="rounded-md bg-surface-container p-4 text-sm text-on-surface-variant"><p className="font-semibold text-on-surface">No classes scheduled today.</p><p className="mt-1 text-xs">Enjoy the breathing room. Check your timetable for upcoming sessions.</p></div>
+        : <div className="grid gap-2 md:grid-cols-2">{todayClasses.slice(0, 6).map(item => {
+          const classUrl = safeExternalUrl(item.class_url) || safeExternalUrl(item.attendance_url) || safeExternalUrl(item.drive_url) || safeExternalUrl(item.materials_url)
+          return <article key={item.id} className="flex min-w-0 items-start gap-3 rounded-md border border-outline-variant bg-surface-container p-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-sm bg-primary/10 text-primary"><CalendarDays size={17}/></div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] font-bold text-primary">{item.course_code}</span><span className={`rounded-sm px-1.5 py-0.5 text-[9px] font-bold uppercase ${item.verification_status === 'confirmed' ? 'bg-primary/10 text-primary' : 'bg-amber-400/10 text-amber-300'}`}>{item.verification_status || 'provisional'}</span></div>
+              <h3 className="mt-1 truncate text-sm font-bold">{item.title}</h3>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-on-surface/55"><span className="inline-flex items-center gap-1"><Clock3 size={12}/>{new Date(item.starts_at).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}{item.ends_at ? ` – ${new Date(item.ends_at).toLocaleTimeString('en-NG', { hour: 'numeric', minute: '2-digit' })}` : ''}</span>{item.venue && <span className="inline-flex items-center gap-1"><MapPin size={12}/>{item.venue}</span>}</p>
+              {item.attendance_required && <p className="mt-1 text-[10px] font-semibold text-amber-300">Attendance required</p>}
+            </div>
+            {classUrl && <a href={classUrl} target="_blank" rel="noreferrer" aria-label={`Open class resources for ${item.course_code}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-sm border border-outline-variant text-primary hover:bg-primary/10"><ExternalLink size={15}/></a>}
+          </article>
+        })}</div>}
+    </section>}
 
     {!profile?.primary_institution_id && <section className="flex flex-col gap-3 rounded-md border border-amber-400/25 bg-amber-400/5 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><GraduationCap size={18} className="mt-0.5 text-amber-300"/><div><p className="text-sm font-bold">Verify your campus identity</p><p className="mt-1 text-xs text-on-surface/55">Verify your university email to unlock the right campus context and membership features.</p></div></div><Link to="/settings" className="btn-secondary shrink-0 text-xs">Verify campus <ArrowRight size={12}/></Link></section>}
 

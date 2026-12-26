@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Bell, BookOpen, FileText, GraduationCap, MapPin, MessageCircle, Plus, Send, Sparkles, Users, X, Zap } from 'lucide-react'
+import { Bell, BookOpen, FileText, GraduationCap, MapPin, MessageCircle, Paperclip, Send, Sparkles, Users, Zap } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
@@ -28,8 +28,156 @@ const LEGACY_DEPARTMENT_TO_FACULTY = Object.fromEntries(
 const canonicalAcademicDepartment = (department: string) =>
   LEGACY_DEPARTMENT_TO_FACULTY[department?.trim()] || department?.trim() || 'General'
 function externalMapsUrl(name:string,university:string){return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${university}`)}`}
-export default function CampusHub(){const {profile,user}=useAuth();const [tab,setTab]=useState<(typeof TABS)[number][0]>('community');return <div className="content-width page-gutter py-6 sm:py-8"><div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="section-label">Campus Plug OS</p><h1 className="text-3xl font-black tracking-tight" style={{ textShadow: '0 0 20px color-mix(in srgb, var(--md-primary) 50%, transparent)' }}>Campus Hub</h1><p className="mt-1 max-w-2xl text-sm text-[var(--md-on-surface)]/50">Classes, people, notes, campus places, skills and rewards — in one student layer.</p></div><div className="flex items-center gap-2"><ThemeToggle/><Link to="/chat" className="btn-primary"><MessageCircle size={15}/> Messages</Link></div></div><div className="mb-6 flex gap-2 overflow-x-auto pb-1">{TABS.map(([id,label,Icon])=><button key={id} onClick={()=>setTab(id)} className={`touch-target flex min-h-10 shrink-0 items-center gap-2 rounded-md border px-3 text-xs font-bold transition-all backdrop-blur ${tab===id?'border-[var(--md-primary)] bg-[var(--md-primary)]/10 text-[var(--md-primary)] shadow-[0_0_20px_rgba(0,242,255,0.15)]':'border-[var(--md-outline-variant)] bg-[var(--md-surface-container)]/50 text-[var(--md-on-surface)]/70 hover:border-[var(--md-primary)]/30'}`}><Icon size={14}/>{label}</button>)}</div><AnimatePresence mode="wait"><motion.div key={tab} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.18}}>{tab==='community'&&<Community university={profile?.university||''} department={profile?.department||''} userId={user?.id||''}/>} {tab==='classes'&&<Classes university={profile?.university||''} userId={user?.id||''}/>} {tab==='notes'&&<Notes university={profile?.university||''} userId={user?.id||''}/>} {tab==='places'&&<Places university={profile?.university||''} userId={user?.id||''}/>} {tab==='skills'&&<Skills/>}{tab==='rewards'&&<ReferralCard profile={profile}/>}</motion.div></AnimatePresence></div>}
-function Community({university,department,userId}:{university:string;department:string;userId:string}){const qc=useQueryClient();const [selected,setSelected]=useState<any>(null);const [text,setText]=useState('');const [showCreate,setShowCreate]=useState(false);const [name,setName]=useState('');const [course,setCourse]=useState('');const {data:groups=[]}=useQuery({queryKey:['groups',university,canonicalAcademicDepartment(department)],enabled:!!university&&!!department,queryFn:async()=>{const {data,error}=await supabase.from('group_chats').select('*').eq('university',university).eq('department',canonicalAcademicDepartment(department)).eq('is_archived',false).order('last_activity_at',{ascending:false});if(error)throw error;return data||[]}});const {data:members=[]}=useQuery({queryKey:['group-members',selected?.id],enabled:!!selected?.id,queryFn:async()=>{const {data,error}=await supabase.from('group_chat_members').select('user_id').eq('group_id',selected.id);if(error)throw error;return data||[]}});const {data:messages=[]}=useQuery({queryKey:['group-messages',selected?.id],enabled:!!selected?.id,queryFn:async()=>{const {data,error}=await supabase.from('group_chat_messages').select('*, profiles:sender_id(full_name)').eq('group_id',selected.id).order('created_at',{ascending:true}).limit(100);if(error)throw error;return data||[]}});useEffect(()=>{if(!selected?.id)return;const c=supabase.channel(`group:${selected.id}`).on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages',filter:`group_id=eq.${selected.id}`},()=>qc.invalidateQueries({queryKey:['group-messages',selected.id]})).subscribe();return()=>{supabase.removeChannel(c)}},[selected?.id,qc]);const join=async(g:any)=>{const {data:{user:authUser}}=await supabase.auth.getUser();const authUserId=authUser?.id;if(!authUserId){toast.error('You must be signed in to join a group');return}if(authUserId!==userId){toast.error('Session changed — please retry');return}const {data:membership,error:membershipError}=await supabase.from('group_chat_members').select('group_id').eq('group_id',g.id).eq('user_id',authUserId).maybeSingle();if(membershipError){toast.error(membershipError.message);return}if(!membership){const {error}=await supabase.from('group_chat_members').insert({group_id:g.id,user_id:authUserId});if(error&&error.code!=='23505'){toast.error(error.message);return}}setSelected(g);toast.success(membership?'Opened your study group':'Joined the study group')};const send=async(body=text,type='text',metadata={})=>{if(!body.trim()||!selected)return;const {error}=await supabase.from('group_chat_messages').insert({group_id:selected.id,sender_id:userId,body:body.trim(),message_type:type,metadata});if(error)toast.error(error.message);else{setText('');qc.invalidateQueries({queryKey:['group-messages',selected.id]})}};const create=async()=>{if(!name.trim()||!university||!department)return toast.error('Set your department in your profile before creating a group');const {data,error}=await supabase.rpc('create_department_group_with_owner',{p_name:name.trim(),p_course_code:course.trim()||null});const createdGroup = data as { id?: string; [key: string]: any } | null;if(error)toast.error(error.message);else if(!createdGroup?.id)toast.error('Group creation returned no group record');else{setName('');setCourse('');setShowCreate(false);setSelected(createdGroup);qc.invalidateQueries({queryKey:['groups',university,department]});toast.success('Group created')}};return <div className="grid gap-4 lg:grid-cols-[320px_1fr]"><div className="surface p-4"><div className="mb-3 flex items-center justify-between"><div><h2 className="font-bold">Study groups</h2><p className="text-xs text-on-surface/50">{department ? `Only ${department} students can see these groups.` : 'Set your department to access study groups.'}</p></div><button className="icon-button" onClick={()=>setShowCreate(true)}><Plus size={16}/></button></div><div className="space-y-2">{groups.map((g:any)=><button key={g.id} onClick={()=>join(g)} className={`w-full rounded-md border p-3 text-left transition ${selected?.id===g.id?'border-primary/30 bg-primary/5':'border-outline-variant bg-surface-container-high hover:border-[var(--md-outline-variant)]'}`}><div className="font-semibold text-sm">{g.name}</div><div className="mt-1 text-xs text-on-surface/50">{g.course_code||'General'} · {g.department||'General'} · {new Date(g.last_activity_at).toLocaleDateString()}</div></button>)}{groups.length===0&&<div className="py-8 text-center text-sm text-[var(--md-on-surface)]/30">No groups yet. Start one.</div>}</div></div><div className="surface min-h-[520px] p-4">{selected?<><div className="mb-4 flex items-center justify-between border-b border-outline-variant pb-3"><div><h2 className="font-bold">{selected.name}</h2><p className="text-xs text-on-surface/50">{members.length} members · prompts, polls and resources keep things moving</p></div><div className="flex gap-1"><button className="tag tag-purple" onClick={()=>send('What are you studying right now?','prompt')}>Prompt</button><button className="tag tag-green" onClick={()=>send('🔥 10-minute challenge: explain one concept without notes.','announcement')}>Challenge</button></div></div><div className="mb-4 h-[360px] space-y-2 overflow-y-auto pr-1">{messages.map((m:any)=><div key={m.id} className={`max-w-[82%] rounded-md border px-3 py-2 ${m.sender_id===userId?'ml-auto border-primary/20 bg-primary/10':'border-outline-variant bg-surface-container-high'}`}><div className="mb-1 text-[10px] font-bold text-on-surface/50">{m.profiles?.full_name||'Student'} · {m.message_type}</div><div className="text-sm text-[var(--md-on-surface)]/80">{m.body}</div></div>)}{messages.length===0&&<div className="flex h-full items-center justify-center text-sm text-on-surface/35">Say something useful. Or chaotic. Preferably useful.</div>}</div><div className="flex gap-2"><input className="input" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')send()}} placeholder="Message the group…"/><button className="btn-primary" onClick={()=>send()}><Send size={15}/></button></div></>:<div className="flex h-full min-h-[480px] items-center justify-center text-center"><div><Users className="mx-auto mb-3 text-primary"/><h2 className="font-bold">Pick a group</h2><p className="mt-1 text-sm text-on-surface/50">Join a course room and turn dead group chats into useful ones.</p></div></div>}</div>{showCreate&&<div className="modal-backdrop"><div className="absolute inset-0" onClick={()=>setShowCreate(false)}/><div className="modal-panel"><div className="modal-header"><h2 className="font-bold">Create study group</h2><button className="icon-button" onClick={()=>setShowCreate(false)}><X size={16}/></button></div><div className="space-y-4 p-5"><input className="input" placeholder="Group name" value={name} onChange={e=>setName(e.target.value)}/><input className="input" placeholder="Course code (optional)" value={course} onChange={e=>setCourse(e.target.value)}/><p className="text-xs text-[var(--md-on-surface)]/40">This group will be visible only to students in <strong>{department||'your selected department'}</strong> at your university.</p><button className="btn-primary w-full" onClick={create} disabled={!department}>Create group</button></div></div></div>}</div>}
+export default function CampusHub(){const {profile,user}=useAuth();const [tab,setTab]=useState<(typeof TABS)[number][0]>('community');return <div className="content-width page-gutter py-6 sm:py-8"><div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><p className="section-label">Campus Plug OS</p><h1 className="text-3xl font-black tracking-tight" style={{ textShadow: '0 0 20px color-mix(in srgb, var(--md-primary) 50%, transparent)' }}>Campus Hub</h1><p className="mt-1 max-w-2xl text-sm text-[var(--md-on-surface)]/50">Classes, people, notes, campus places, skills and rewards — in one student layer.</p></div><div className="flex items-center gap-2"><ThemeToggle/><Link to="/chat" className="btn-primary"><MessageCircle size={15}/> Messages</Link></div></div><div className="mb-6 flex gap-2 overflow-x-auto pb-1">{TABS.map(([id,label,Icon])=><button key={id} onClick={()=>setTab(id)} className={`touch-target flex min-h-10 shrink-0 items-center gap-2 rounded-md border px-3 text-xs font-bold transition-all backdrop-blur ${tab===id?'border-[var(--md-primary)] bg-[var(--md-primary)]/10 text-[var(--md-primary)] shadow-[0_0_20px_rgba(0,242,255,0.15)]':'border-[var(--md-outline-variant)] bg-[var(--md-surface-container)]/50 text-[var(--md-on-surface)]/70 hover:border-[var(--md-primary)]/30'}`}><Icon size={14}/>{label}</button>)}</div><AnimatePresence mode="wait"><motion.div key={tab} initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.18}}>{tab==='community'&&<Community university={profile?.university||''} course={profile?.course||''} userId={user?.id||''}/>} {tab==='classes'&&<Classes university={profile?.university||''} userId={user?.id||''}/>} {tab==='notes'&&<Notes university={profile?.university||''} userId={user?.id||''}/>} {tab==='places'&&<Places university={profile?.university||''} userId={user?.id||''}/>} {tab==='skills'&&<Skills/>}{tab==='rewards'&&<ReferralCard profile={profile}/>}</motion.div></AnimatePresence></div>}
+function Community({university,course,userId}:{university:string;course:string;userId:string}){
+  const qc=useQueryClient();
+  const [selected,setSelected]=useState<any>(null);
+  const [text,setText]=useState('');
+  const [caption,setCaption]=useState('');
+  const [uploading,setUploading]=useState(false);
+  const fileRef=useRef<HTMLInputElement>(null);
+
+  const {data:groups=[]}=useQuery({
+    queryKey:['academic-groups',userId],
+    enabled:!!userId,
+    queryFn:async()=>{
+      const {data:members,error:memberError}=await supabase.from('group_chat_members').select('group_id').eq('user_id',userId);
+      if(memberError)throw memberError;
+      const ids=(members||[]).map((row:any)=>row.group_id);
+      if(!ids.length)return [];
+      const {data,error}=await supabase.from('group_chats').select('*').in('id',ids).in('group_scope',['department','faculty']).eq('is_archived',false).order('group_scope').order('name');
+      if(error)throw error;
+      return data||[];
+    },
+    refetchInterval:60000,
+  });
+  const {data:unreadRows=[]}=useQuery({
+    queryKey:['academic-group-unread',userId],
+    enabled:!!userId,
+    queryFn:async()=>{const {data,error}=await supabase.rpc('get_my_group_unread_counts');if(error)throw error;return data||[]},
+    refetchInterval:30000,
+  });
+  const unreadByGroup=new Map((unreadRows as any[]).map(row=>[row.group_id,Number(row.unread_count||0)]));
+
+  const {data:messages=[]}=useQuery({
+    queryKey:['group-messages',selected?.id],
+    enabled:!!selected?.id,
+    queryFn:async()=>{
+      const {data,error}=await supabase.from('group_chat_messages').select('*, profiles:sender_id(full_name)').eq('group_id',selected.id).order('created_at',{ascending:true}).limit(100);
+      if(error)throw error;
+      const rows=data||[];
+      return Promise.all(rows.map(async(row:any)=>{
+        const path=row.metadata?.storage_path;
+        if(!path)return row;
+        const {data:signed}=await supabase.storage.from('campus-chat-media').createSignedUrl(path,3600);
+        return {...row,mediaUrl:signed?.signedUrl||null};
+      }));
+    },
+  });
+  const messageIds=(messages as any[]).map(m=>m.id);
+  const {data:receipts=[]}=useQuery({
+    queryKey:['group-message-reads',selected?.id,messageIds.length],
+    enabled:!!selected?.id&&messageIds.length>0,
+    queryFn:async()=>{const {data,error}=await supabase.from('group_chat_message_reads').select('message_id,user_id').eq('group_id',selected.id).in('message_id',messageIds);if(error)throw error;return data||[]},
+  });
+  const seenByMessage=new Map<string,number>();
+  (receipts as any[]).forEach(r=>{if(r.user_id!==userId)seenByMessage.set(r.message_id,(seenByMessage.get(r.message_id)||0)+1)});
+
+  useEffect(()=>{
+    if(!selected?.id)return;
+    void supabase.rpc('mark_group_chat_read',{p_group_id:selected.id}).then(({error})=>{
+      if(error)toast.error('Could not update read receipts');
+      else void Promise.all([
+        qc.invalidateQueries({queryKey:['academic-group-unread',userId]}),
+        qc.invalidateQueries({queryKey:['group-message-reads',selected.id]}),
+      ]);
+    });
+    const channel=supabase.channel(`academic-group:${selected.id}`)
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_messages',filter:`group_id=eq.${selected.id}`},()=>{void qc.invalidateQueries({queryKey:['group-messages',selected.id]});void qc.invalidateQueries({queryKey:['academic-group-unread',userId]})})
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'group_chat_message_reads',filter:`group_id=eq.${selected.id}`},()=>void qc.invalidateQueries({queryKey:['group-message-reads',selected.id]}))
+      .subscribe();
+    return()=>{void supabase.removeChannel(channel)};
+  },[selected?.id,qc,userId]);
+
+  const sendText=async()=>{
+    const body=text.trim();
+    if(!body||!selected)return;
+    const {error}=await supabase.from('group_chat_messages').insert({group_id:selected.id,sender_id:userId,body,message_type:'text',metadata:{}});
+    if(error)toast.error(error.message);
+    else{setText('');void qc.invalidateQueries({queryKey:['group-messages',selected.id]});}
+  };
+  const sendMedia=async(file?:File)=>{
+    if(!file||!selected||uploading)return;
+    const isImage=file.type.startsWith('image/');
+    const isVideo=file.type.startsWith('video/');
+    const limit=isImage?8*1024*1024:16*1024*1024;
+    if((!isImage&&!isVideo)||!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'].includes(file.type)){
+      toast.error('Choose a JPG, PNG, WebP, GIF, MP4, WebM or MOV file');return;
+    }
+    if(file.size>limit){toast.error(isImage?'Images must be 8 MB or smaller':'Videos must be 16 MB or smaller');return;}
+    setUploading(true);
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_').slice(-100)||'attachment';
+    const path=`${selected.id}/${userId}/${crypto.randomUUID()}-${safeName}`;
+    try{
+      const {error:uploadError}=await supabase.storage.from('campus-chat-media').upload(path,file,{contentType:file.type,upsert:false});
+      if(uploadError)throw uploadError;
+      const body=caption.trim()||(isImage?'Photo':'Video');
+      const {error:messageError}=await supabase.from('group_chat_messages').insert({
+        group_id:selected.id,sender_id:userId,body,message_type:isImage?'image':'video',
+        metadata:{storage_path:path,file_name:file.name,mime_type:file.type,size_bytes:file.size}
+      });
+      if(messageError){await supabase.storage.from('campus-chat-media').remove([path]);throw messageError;}
+      setCaption('');
+      void qc.invalidateQueries({queryKey:['group-messages',selected.id]});
+      toast.success(isImage?'Photo sent':'Video sent');
+    }catch(error:any){toast.error(error?.message||'Media upload failed');}
+    finally{setUploading(false);if(fileRef.current)fileRef.current.value='';}
+  };
+
+  const departmentGroups=(groups as any[]).filter(g=>g.group_scope==='department');
+  const facultyGroups=(groups as any[]).filter(g=>g.group_scope==='faculty');
+  const totalUnread=(unreadRows as any[]).reduce((sum,row)=>sum+Number(row.unread_count||0),0);
+
+  return <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+    <aside className="surface p-4">
+      <div className="mb-4"><h2 className="font-bold">Your academic chats</h2><p className="mt-1 text-xs text-on-surface/50">You're automatically added to the rooms for your programme and faculty. Other departments' rooms stay private.</p></div>
+      <div className="mb-4 rounded-md border border-primary/15 bg-primary/5 p-3"><div className="flex items-center justify-between"><span className="text-xs font-bold text-primary">Unread messages</span><span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black text-on-primary">{totalUnread}</span></div></div>
+      <div className="mb-2 text-[10px] font-black uppercase tracking-widest text-on-surface/40">Department</div>
+      <div className="space-y-2">
+        {departmentGroups.map((g:any)=><button key={g.id} onClick={()=>setSelected(g)} className={`w-full rounded-md border p-3 text-left transition ${selected?.id===g.id?'border-primary/40 bg-primary/10':'border-outline-variant bg-surface-container-high hover:border-primary/30'}`}>
+          <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold">{g.department}</span>{Number(unreadByGroup.get(g.id)||0)>0&&<span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black text-on-primary">{unreadByGroup.get(g.id)}</span>}</div>
+          <div className="mt-1 text-[10px] text-on-surface/45">Department group</div>
+        </button>)}
+        {!departmentGroups.length&&<p className="rounded-md bg-surface-container-high p-3 text-xs text-on-surface/45">{course?'Your department room is being prepared.':'Choose your programme in your profile to unlock your department room.'}</p>}
+      </div>
+      <div className="mb-2 mt-5 text-[10px] font-black uppercase tracking-widest text-on-surface/40">Faculty</div>
+      <div className="space-y-2">
+        {facultyGroups.map((g:any)=><button key={g.id} onClick={()=>setSelected(g)} className={`w-full rounded-md border p-3 text-left transition ${selected?.id===g.id?'border-primary/40 bg-primary/10':'border-outline-variant bg-surface-container-high hover:border-primary/30'}`}>
+          <div className="flex items-center justify-between gap-2"><span className="truncate text-sm font-bold">{g.faculty}</span>{Number(unreadByGroup.get(g.id)||0)>0&&<span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-black text-on-primary">{unreadByGroup.get(g.id)}</span>}</div>
+          <div className="mt-1 text-[10px] text-on-surface/45">Faculty group</div>
+        </button>)}
+        {!facultyGroups.length&&<p className="rounded-md bg-surface-container-high p-3 text-xs text-on-surface/45">Your faculty room appears when your programme is matched to the academic directory.</p>}
+      </div>
+    </aside>
+    <section className="surface flex min-h-[560px] flex-col overflow-hidden">
+      {selected?<><header className="flex items-center justify-between border-b border-outline-variant px-4 py-3"><div><h2 className="font-bold">{selected.name}</h2><p className="text-[10px] text-on-surface/45">{selected.group_scope==='faculty'?'Faculty-wide conversation':'Programme / department conversation'} · {selected.university}</p></div><span className="rounded-full border border-primary/20 px-2 py-1 text-[9px] font-bold text-primary">MEMBERS ONLY</span></header>
+        <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+          {(messages as any[]).map(m=>{const own=m.sender_id===userId;const seen=seenByMessage.get(m.id)||0;return <div key={m.id} className={`flex ${own?'justify-end':'justify-start'}`}><div className={`max-w-[85%] rounded-xl border px-3 py-2 ${own?'border-primary/20 bg-primary/10':'border-outline-variant bg-surface-container-high'}`}><div className="mb-1 text-[10px] font-bold text-on-surface/45">{own?'You':m.profiles?.full_name||'Student'}</div>
+            {m.message_type==='image'&&m.mediaUrl&&<a href={m.mediaUrl} target="_blank" rel="noreferrer"><img src={m.mediaUrl} alt={m.metadata?.file_name||'Shared image'} loading="lazy" className="mb-2 max-h-64 max-w-full rounded-lg object-contain"/></a>}
+            {m.message_type==='video'&&m.mediaUrl&&<video src={m.mediaUrl} controls playsInline preload="metadata" className="mb-2 max-h-64 max-w-full rounded-lg"/>}
+            {m.body&&m.body!=='Photo'&&m.body!=='Video'&&<p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>}
+            <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-on-surface/40">{new Date(m.created_at).toLocaleTimeString('en-NG',{hour:'2-digit',minute:'2-digit'})}{own&&<span className={seen?'text-primary':'text-on-surface/40'}>{seen?'✓✓ Seen':'✓ Sent'}</span>}</div>
+          </div></div>})}
+          {!messages.length&&<div className="flex min-h-64 items-center justify-center text-center text-sm text-on-surface/40">This room is fresh. Start the conversation.</div>}
+        </div>
+        <footer className="border-t border-outline-variant p-3">
+          <div className="mb-2 flex items-center gap-2"><button type="button" className="icon-button" onClick={()=>fileRef.current?.click()} disabled={uploading} title="Attach photo or video"><Paperclip size={17}/></button><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" className="hidden" onChange={e=>void sendMedia(e.target.files?.[0])}/><input className="input min-w-0 flex-1" placeholder="Write a message…" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendText()}}}/><button className="btn-primary" onClick={()=>void sendText()} disabled={!text.trim()}><Send size={15}/></button></div>
+          <div className="flex items-center justify-between gap-2"><input className="input min-w-0 flex-1 text-xs" placeholder="Caption for next photo/video (optional)" value={caption} onChange={e=>setCaption(e.target.value)}/><span className="shrink-0 text-[9px] text-on-surface/40">{uploading?'Uploading…':'Images ≤8 MB · Videos ≤16 MB'}</span></div>
+        </footer>
+      </>:<div className="flex flex-1 items-center justify-center p-8 text-center"><div><MessageCircle className="mx-auto mb-3 text-primary" size={28}/><h2 className="font-bold">Your campus conversations</h2><p className="mt-1 max-w-sm text-sm text-on-surface/45">Pick your department or faculty room. Your memberships are managed automatically from your academic profile.</p></div></div>}
+    </section>
+  </div>
+}
 function Classes({university,userId}:{university:string;userId:string}){const qc=useQueryClient();const [show,setShow]=useState(false);const [course,setCourse]=useState('');const [title,setTitle]=useState('');const [details,setDetails]=useState('');const [materials,setMaterials]=useState('');const [alertTime,setAlertTime]=useState('');const {data:alerts=[]}=useQuery({queryKey:['class-alerts',university],enabled:!!university,queryFn:async()=>{const {data,error}=await supabase.from('class_alerts').select('*').eq('university',university).order('alert_time',{ascending:true}).limit(50);if(error)throw error;return data||[]}});const create=async()=>{const when=alertTime?new Date(alertTime).toISOString():new Date(Date.now()+3600000).toISOString();const {error}=await supabase.from('class_alerts').insert({course_code:course,title:title||`${course} class`,description:details,materials_needed:materials.split(',').map(x=>x.trim()).filter(Boolean),alert_time:when,created_by:userId,university});if(error)toast.error(error.message);else{setShow(false);setCourse('');setTitle('');setDetails('');setMaterials('');setAlertTime('');qc.invalidateQueries({queryKey:['class-alerts',university]});toast.success('Class alert sent')}};return <div className="space-y-4"><div className="surface flex items-center justify-between p-5"><div><h2 className="font-bold">Class & program alerts</h2><p className="text-sm text-[var(--md-on-surface)]/40">Send time, venue, details and what students need to bring.</p></div><button className="btn-primary" onClick={()=>setShow(true)}><Bell size={15}/> Send alert</button></div><div className="grid gap-3">{alerts.map((a:any)=><div key={a.id} className="surface p-4"><div className="flex items-start justify-between gap-3"><div><span className="tag tag-purple">{a.course_code}</span><h3 className="mt-2 font-bold">{a.title}</h3><p className="mt-1 text-sm text-[var(--md-on-surface)]/45">{a.description}</p></div><Bell size={16} className="text-primary"/></div>{Array.isArray(a.materials_needed)&&a.materials_needed.length>0&&<div className="mt-3 flex flex-wrap gap-2">{a.materials_needed.map((m:string)=><Link key={m} to={`/marketplace?search=${encodeURIComponent(m)}`} className="tag tag-green hover:brightness-125">Buy/rent {m}</Link>)}</div>}<div className="mt-3 text-xs text-[var(--md-on-surface)]/30">{new Date(a.alert_time).toLocaleString()}</div></div>)}</div>{show&&<div className="modal-backdrop"><div className="absolute inset-0" onClick={()=>setShow(false)}/><div className="modal-panel"><div className="modal-header"><h2 className="font-bold">Send class alert</h2><button className="icon-button" onClick={()=>setShow(false)}><X size={16}/></button></div><div className="space-y-4 p-5"><input className="input" placeholder="Course code" value={course} onChange={e=>setCourse(e.target.value)}/><input className="input" placeholder="Alert title" value={title} onChange={e=>setTitle(e.target.value)}/><input className="input" type="datetime-local" value={alertTime} onChange={e=>setAlertTime(e.target.value)}/><textarea className="input" rows={3} placeholder="Details, venue, lecturer, timing…" value={details} onChange={e=>setDetails(e.target.value)}/><input className="input" placeholder="Materials, comma separated" value={materials} onChange={e=>setMaterials(e.target.value)}/><button className="btn-primary w-full" onClick={create}>Broadcast alert</button></div></div></div>}</div>}
 function Notes({university,userId}:{university:string;userId:string}){const qc=useQueryClient();const [course,setCourse]=useState('');const [title,setTitle]=useState('');const [url,setUrl]=useState('');const {data:notes=[]}=useQuery({queryKey:['notes',university],enabled:!!university,queryFn:async()=>{const {data,error}=await supabase.from('study_notes').select('*, profiles:uploader_id(full_name)').eq('university',university).eq('is_public',true).order('created_at',{ascending:false});if(error)throw error;return data||[]}});const add=async()=>{const {error}=await supabase.from('study_notes').insert({uploader_id:userId,university,course_code:course,title,file_url:url||null,is_public:true});if(error)toast.error(error.message);else{setCourse('');setTitle('');setUrl('');qc.invalidateQueries({queryKey:['notes',university]});toast.success('Note shared')}};return <div className="grid gap-4 lg:grid-cols-[360px_1fr]"><div className="surface p-5"><h2 className="font-bold">Share notes</h2><p className="mt-1 text-xs text-on-surface/50">Share links to PDFs, documents or useful resources.</p><div className="mt-4 space-y-3"><input className="input" placeholder="Course code" value={course} onChange={e=>setCourse(e.target.value)}/><input className="input" placeholder="Note title" value={title} onChange={e=>setTitle(e.target.value)}/><input className="input" placeholder="File URL" value={url} onChange={e=>setUrl(e.target.value)}/><button className="btn-primary w-full" onClick={add}><BookOpen size={15}/> Share note</button></div></div><div className="space-y-3">{notes.map((n:any)=><a key={n.id} href={n.file_url||'#'} target="_blank" rel="noreferrer" className="surface surface-interactive block p-4"><div className="flex items-center justify-between"><span className="tag tag-purple">{n.course_code}</span><FileText size={16} className="text-primary"/></div><h3 className="mt-3 font-bold">{n.title}</h3><p className="mt-1 text-xs text-on-surface/50">Shared by {n.profiles?.full_name||'student'} · {new Date(n.created_at).toLocaleDateString()}</p></a>)}{notes.length===0&&<div className="surface p-10 text-center text-[var(--md-on-surface)]/30">No shared notes yet.</div>}</div></div>}
 function Places({university,userId}:{university:string;userId:string}){const qc=useQueryClient();const [name,setName]=useState('');const [type,setType]=useState('department');const [coords,setCoords]=useState('');const {data:places=[]}=useQuery({queryKey:['campus-places',university],enabled:!!university,queryFn:async()=>{const {data,error}=await supabase.from('campus_locations').select('*').eq('university',university).order('name');if(error)throw error;return data||[]}});const add=async()=>{const [lat,lng]=coords.split(',').map(Number);if(!name||!Number.isFinite(lat)||!Number.isFinite(lng))return toast.error('Add name and coordinates as lat,lng');const {error}=await supabase.from('campus_locations').insert({name,university,location_type:type,coordinates:{lat,lng},created_by:userId});if(error)toast.error(error.message);else{setName('');setCoords('');qc.invalidateQueries({queryKey:['campus-places',university]});toast.success('Place suggestion added')}};return <div className="space-y-4"><div className="surface p-5"><h2 className="font-bold">Campus navigation layer</h2><p className="mt-1 text-sm text-[var(--md-on-surface)]/40">Departments, offices, lecture halls and useful places can become shared navigation points.</p><div className="mt-4 grid gap-2 sm:grid-cols-[1fr_160px_180px_auto]"><input className="input" placeholder="Place name" value={name} onChange={e=>setName(e.target.value)}/><select className="input" value={type} onChange={e=>setType(e.target.value)}><option>department</option><option>office</option><option>lecture_hall</option><option>library</option><option>other</option></select><input className="input" placeholder="lat, lng" value={coords} onChange={e=>setCoords(e.target.value)}/><button className="btn-primary" onClick={add}>Suggest</button></div></div><div className="grid gap-3 sm:grid-cols-2">{places.map((p:any)=>{const c=p.coordinates||{};return <div key={p.id} className="surface p-4"><div className="flex items-start justify-between"><div><span className="tag tag-purple">{p.location_type}</span><h3 className="mt-2 font-bold">{p.name}</h3><p className="mt-1 text-xs text-on-surface/50">{p.description||'Campus location'}</p></div><MapPin className="text-primary" size={17}/></div><div className="mt-4"><a className="btn-secondary flex w-full justify-center" target="_blank" rel="noreferrer" href={externalMapsUrl(p.name,university)}>Open in Google Maps</a></div><div className="mt-2 text-[10px] text-[var(--md-on-surface)]/20">{c.lat},{c.lng}</div></div>})}</div></div>}

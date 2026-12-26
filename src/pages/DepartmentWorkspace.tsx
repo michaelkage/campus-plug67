@@ -46,9 +46,9 @@ export default function DepartmentWorkspace() {
     setStudent(me.student);setSessions(classes.sessions);setPosts(feed.posts);setResources(library.resources)
   },[])
 
-  const connect=useCallback(async()=>{
+  const connect=useCallback(async(silent=false)=>{
     if(!accessToken){setError('Your Campus Plug session has expired. Sign in again.');setLoading(false);return}
-    setLoading(true);setError('');setLinkRequired(false);setDisabled(false)
+    if(!silent)setLoading(true);setError('');setLinkRequired(false);setDisabled(false)
     try{
       const auth=await departmentCampusPlugSignIn(accessToken)
       setMustChange(auth.must_change_password)
@@ -59,13 +59,13 @@ export default function DepartmentWorkspace() {
       if(message.includes('No active department link'))setLinkRequired(true)
       else if(message.includes('turned off'))setDisabled(true)
       else setError(message)
-    }finally{setLoading(false)}
+    }finally{if(!silent)setLoading(false)}
   },[accessToken,loadData])
 
   useEffect(()=>{void connect()},[connect])
   useEffect(()=>{
     if(!accessToken)return
-    const timer=window.setInterval(()=>{void connect()},45*60*1000)
+    const timer=window.setInterval(()=>{void connect(true)},45*60*1000)
     return()=>window.clearInterval(timer)
   },[accessToken,connect])
 

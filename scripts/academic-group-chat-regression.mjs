@@ -13,7 +13,7 @@ assert.ok(hub.includes("rpc('mark_group_chat_read'"), 'Opening a group must pers
 assert.ok(hub.includes("rpc('get_my_group_unread_counts'"), 'Group unread badges must use server-side counts')
 assert.ok(hub.includes("campus-chat-media"), 'Group media must use the private chat bucket')
 assert.ok(hub.includes('file.size>limit'), 'Group media must enforce small upload limits')
-assert.ok(hub.includes("message_type:'image'") && hub.includes("message_type:'video'"), 'Images and videos must be sent as typed media')
+assert.ok(hub.includes("message_type:isImage?'image':'video'"), 'Images and videos must be sent as typed media')
 assert.ok(hub.includes('Seen'), 'Outgoing messages must show group read receipts')
 assert.ok(migration.includes('profiles_sync_academic_groups_insert') && migration.includes('profiles_sync_academic_groups_update'), 'New profiles and academic changes must sync group memberships')
 assert.ok(migration.includes('Members see only joined groups'), 'Group chat visibility must be membership-only')

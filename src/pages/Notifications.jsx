@@ -6,6 +6,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useNotifications } from '@/hooks/useRealtime'
 import toast from 'react-hot-toast'
 import { Bell, CheckCheck } from 'lucide-react'
+import { getNotificationPath } from '@/lib/notificationNavigation'
 
 const TYPE_ICON = {
   transaction_complete: '✅',
@@ -141,40 +142,7 @@ export default function Notifications() {
   const openNotification = async (notif) => {
     const marked = notif.read || await markRead(notif.id)
     if (!marked) return
-    const data = notif.data && typeof notif.data === 'object' ? notif.data : {}
-    const internalPath = data.path || data.url || data.route
-    if (typeof internalPath === 'string' && internalPath.startsWith('/') && !internalPath.startsWith('//')) {
-      navigate(internalPath)
-      return
-    }
-    const listingId = data.listing_id || data.item_id
-    const transactionId = data.transaction_id || data.tx_id
-    const otherUserId = data.sender_id || data.other_user_id || data.user_id
-    switch (notif.type) {
-      case 'lostfound_match':
-      case 'lost_found_match':
-        navigate(listingId ? `/lost-found?item=${encodeURIComponent(listingId)}` : '/lost-found')
-        return
-      case 'new_message':
-        navigate(otherUserId ? `/workspace?other=${encodeURIComponent(otherUserId)}${transactionId ? `&tx=${encodeURIComponent(transactionId)}` : ''}` : '/chat')
-        return
-      case 'transaction_complete':
-      case 'funds_released':
-      case 'payment_locked':
-      case 'purchase_started':
-      case 'purchase_request':
-      case 'order_processing':
-        navigate(transactionId ? `/safe-swap?tx=${encodeURIComponent(transactionId)}` : '/safe-swap')
-        return
-      case 'credit_topup':
-        navigate('/wallet')
-        return
-      case 'badge_earned':
-        navigate('/profile')
-        return
-      default:
-        navigate(listingId ? `/marketplace/${encodeURIComponent(listingId)}` : transactionId ? `/safe-swap?tx=${encodeURIComponent(transactionId)}` : '/notifications')
-    }
+    navigate(getNotificationPath(notif))
   }
 
   const unread = unreadCount

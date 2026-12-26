@@ -72,7 +72,7 @@ export default function Auth() {
   const handlePasskey = async () => {
     if (!form.email) {
       setFormError(true)
-      setFormMessage('Enter your email address before using a passkey.')
+      setFormMessage('Enter your email address before using a passkey. Matric sign-in uses your Campus Plug password.')
       return
     }
     setFormMessage('')
@@ -222,10 +222,10 @@ export default function Auth() {
                 </AnimatePresence>
 
                 <div>
-                  <label className="label" htmlFor="university-email">Email address</label>
+                  <label className="label" htmlFor="university-email">{mode === 'signin' ? 'Email or matric number' : 'Email address'}</label>
                   <div className="relative">
                     <Mail size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant/25" />
-                    <input id="university-email" className="input pl-10" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} required />
+                    <input id="university-email" className="input pl-10" type={mode === 'signup' ? 'email' : 'text'} inputMode={mode === 'signup' ? 'email' : 'text'} autoComplete={mode === 'signup' ? 'email' : 'username'} placeholder={mode === 'signin' ? 'you@example.com or 220000000' : 'you@example.com'} value={form.email} onChange={set('email')} required />
                   </div>
                   {mode === 'signup' && (
                     <p className="mt-2 text-[11px] leading-4 text-on-surface/30">
@@ -288,7 +288,7 @@ export default function Auth() {
                   <motion.button
                     type="button"
                     onClick={handlePasskey}
-                    disabled={passkeyLoading || !form.email}
+                    disabled={passkeyLoading || !form.email.includes('@')}
                     whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
                     className="mt-4 flex min-h-12 w-full items-center justify-center gap-2.5 rounded-md border border-outline-variant bg-surface-container text-sm font-bold text-on-surface/70 transition-colors hover:border-primary/25 hover:bg-primary/[0.04] hover:text-primary disabled:cursor-not-allowed disabled:opacity-35"
                   >

@@ -36,6 +36,9 @@ for (const value of [
   'campus_plug_enabled',
   'auth_source.as_deref() == Some("campus_plug")',
   'claims.campus_plug_user_id',
+  'struct DepartmentTokenIdentity',
+  'Duration::hours(1)',
+  'expires_in\\\":3600',
 ]) assert.ok(api.includes(value), `Department API missing identity invariant: ${value}`)
 
 for (const value of [

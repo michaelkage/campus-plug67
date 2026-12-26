@@ -17,6 +17,7 @@ export default function Auth() {
   const prefersReducedMotion = useCampusReducedMotion()
   const [mode, setMode] = useState('signin')
   const [showPass, setShowPass] = useState(false)
+  const [rememberMe, setRememberMe] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [passkeyLoading, setPasskeyLoading] = useState(false)
   const [formMessage, setFormMessage] = useState('')
@@ -42,7 +43,7 @@ export default function Auth() {
 
     try {
       const result = mode === 'signin'
-        ? await signIn({ email: form.email, password: form.password })
+        ? await signIn({ email: form.email, password: form.password, rememberMe })
         : await signUp({
           email: form.email,
           password: form.password,
@@ -79,7 +80,7 @@ export default function Auth() {
 
     setPasskeyLoading(true)
     try {
-      const result = await signInWithPasskey(form.email)
+      const result = await signInWithPasskey(form.email, rememberMe)
       if (result?.error) {
         setFormError(true)
         setFormMessage(typeof result.error === 'string' ? result.error : 'Passkey sign-in failed. Try your password instead.')
@@ -249,6 +250,22 @@ export default function Auth() {
                     </button>
                   </div>
                 </div>
+
+                {mode === 'signin' && (
+                  <label htmlFor="remember-me" className="flex cursor-pointer items-start gap-3 rounded-md border border-outline-variant bg-surface-container-high px-3.5 py-3">
+                    <input
+                      id="remember-me"
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={event => setRememberMe(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-[var(--md-primary)]"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-on-surface">Remember me</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-on-surface-variant/55">Stay signed in on this device. Turn this off on shared devices.</span>
+                    </span>
+                  </label>
+                )}
 
                 <button
                   type="submit"

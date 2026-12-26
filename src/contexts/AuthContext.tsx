@@ -34,7 +34,37 @@ export function AuthProvider({children}:{children:ReactNode}){
    }
   }
   setProfile(resolved as Profile);t.end('profile.fetch success',{userId,hasUniversity:Boolean(resolved.university),university:resolved.university,hasPrimaryInstitution:Boolean(resolved.primary_institution_id)});return resolved as Profile}if(error){t.fail(error,{userId});debugError('auth','Profile hydration query failed',{userId,error});return null}const{data:{user}}=await supabase.auth.getUser();if(!user||user.id!==userId){debugWarn('auth','Profile bootstrap skipped: authenticated user unavailable',{userId});return null}const fullName=typeof user.user_metadata?.full_name==='string'&&user.user_metadata.full_name.trim()?user.user_metadata.full_name.trim():((user.email||'').split('@')[0]);const{data:created,error:createError}=await supabase.from('profiles').insert({id:user.id,email:user.email||'',full_name:fullName,is_verified:false}).select().single();if(createError){t.fail(createError,{userId});debugError('auth','Profile bootstrap failed',{userId,createError});return null}setProfile(created as Profile);t.end('profile.bootstrap success',{userId,hasUniversity:Boolean(created.university),university:created.university});return created as Profile},[])
- const hydrateSession=useCallback(async(nextSession:Session|null)=>{debugInfo('auth','Session hydration started',{hasSession:Boolean(nextSession),userId:nextSession?.user?.id});setSession(nextSession);if(!nextSession?.user){clearDepartmentToken();setProfile(null);debugInfo('auth','Session cleared');return}await fetchProfile(nextSession.user.id);try{await registerDevice(nextSession.user.id);debugSuccess('auth','Device registration completed',{userId:nextSession.user.id})}catch(error:unknown){debugError('auth','Device registration failed',{userId:nextSession.user.id,error});if(errorMessage(error,'').startsWith('DEVICE_BANNED')){await supabase.auth.signOut();setSession(null);setProfile(null);toast.error('🚫 This device has been flagged for policy violations.')}}},[fetchProfile])
+ const hydrateSession=useCallback(async(nextSession:Session|null)=>{
+  debugInfo('auth','Session hydration started',{hasSession:Boolean(nextSession),userId:nextSession?.user?.id})
+  setSession(nextSession)
+  if(!nextSession?.user){
+   clearDepartmentToken()
+   setProfile(null)
+   debugInfo('auth','Session cleared')
+   return
+  }
+  const userId=nextSession.user.id
+  // Never hold the whole application behind profile enrichment or device
+  // registration. Auth is established as soon as Supabase returns the session;
+  // secondary checks continue safely in the background.
+  void (async()=>{
+   try{
+    await fetchProfile(userId)
+    const{data:{session:currentSession}}=await supabase.auth.getSession()
+    if(currentSession?.user?.id!==userId)return
+    await registerDevice(userId)
+    debugSuccess('auth','Device registration completed',{userId})
+   }catch(error:unknown){
+    debugError('auth','Background profile/device hydration failed',{userId,error})
+    if(errorMessage(error,'').startsWith('DEVICE_BANNED')){
+     await supabase.auth.signOut()
+     setSession(null)
+     setProfile(null)
+     toast.error('🚫 This device has been flagged for policy violations.')
+    }
+   }
+  })()
+ },[fetchProfile])
  useEffect(()=>{
   let disposed=false
   let authEventVersion=0

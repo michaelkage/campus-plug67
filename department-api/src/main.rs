@@ -11,7 +11,7 @@ use tower_http::{cors::CorsLayer, limit::RequestBodyLimitLayer, trace::TraceLaye
 use uuid::Uuid;
 
 #[derive(Clone)] struct AppState { db: PgPool, jwt_secret: Arc<String>, supabase_url: String, supabase_anon_key: String, http: reqwest::Client }
-#[derive(Debug, Serialize, Deserialize)] struct Claims { sub: String, matric: String, role: String, must_change_password: bool, #[serde(default)] auth_version: i32, #[serde(default)] auth_source: Option<String>, exp: usize, iat: usize }
+#[derive(Debug, Serialize, Deserialize)] struct Claims { sub: String, matric: String, role: String, must_change_password: bool, #[serde(default)] auth_version: i32, #[serde(default)] auth_source: Option<String>, #[serde(default)] campus_plug_user_id: Option<String>, exp: usize, iat: usize }
 #[derive(Deserialize)] struct Login { matric_number: String, password: String }
 #[derive(Deserialize)] struct CampusLink { access_token: String, matric_number: String, department_password: String }
 #[derive(Deserialize)] struct SupabaseToken { access_token: String }
@@ -60,7 +60,7 @@ async fn bearer(headers: &HeaderMap, secret: &str, db: &PgPool) -> Result<Claims
     if claims.auth_source.as_deref() == Some("campus_plug") {
         let linked_user: Option<Uuid> = account.get("campus_plug_user_id");
         let enabled: bool = account.get("campus_plug_enabled");
-        if !enabled || linked_user.is_none() {
+        if !enabled || linked_user.map(|id| id.to_string()) != claims.campus_plug_user_id {
             return Err(response_error(StatusCode::UNAUTHORIZED, "Department integration is disabled; reconnect Campus Plug"));
         }
     }
@@ -87,13 +87,14 @@ async fn verify_supabase_identity(s: &AppState, access_token: &str) -> Result<(U
     let id = user.get("id").and_then(Value::as_str).and_then(|v| Uuid::parse_str(v).ok())
         .ok_or_else(|| response_error(StatusCode::UNAUTHORIZED, "Campus Plug identity is missing"))?;
     let email = user.get("email").and_then(Value::as_str).unwrap_or("").trim().to_lowercase();
-    if email.is_empty() { return Err(response_error(StatusCode::FORBIDDEN, "A verified email is required to link department services")); }
+    let email_confirmed = user.get("email_confirmed_at").and_then(Value::as_str).is_some();
+    if email.is_empty() || !email_confirmed { return Err(response_error(StatusCode::FORBIDDEN, "A confirmed email is required to link department services")); }
     Ok((id, email))
 }
 
-fn issue_department_token(s: &AppState, student_id: Uuid, matric: String, role: String, must_change_password: bool, auth_version: i32, auth_source: Option<String>) -> Result<String, (StatusCode, Json<Value>)> {
+fn issue_department_token(s: &AppState, student_id: Uuid, matric: String, role: String, must_change_password: bool, auth_version: i32, auth_source: Option<String>, campus_plug_user_id: Option<String>) -> Result<String, (StatusCode, Json<Value>)> {
     let now = Utc::now();
-    let claims = Claims { sub: student_id.to_string(), matric, role, must_change_password, auth_version, auth_source,
+    let claims = Claims { sub: student_id.to_string(), matric, role, must_change_password, auth_version, auth_source, campus_plug_user_id,
         iat: now.timestamp() as usize, exp: (now + Duration::hours(12)).timestamp() as usize };
     encode(&Header::default(), &claims, &EncodingKey::from_secret(s.jwt_secret.as_bytes()))
         .map_err(|_| response_error(StatusCode::INTERNAL_SERVER_ERROR, "Unable to create department session"))
@@ -127,7 +128,7 @@ async fn link_campus_plug(State(s):State<AppState>, Json(input):Json<CampusLink>
         Ok(result) if result.rows_affected()==1 => {
             let must:bool=row.get("must_change_password");
             let role:String=row.get("role");
-            let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into())) {Ok(v)=>v,Err(e)=>return e.into_response()};
+            let token=match issue_department_token(&s,student_id,matric.clone(),role.clone(),must,row.get("auth_version"),Some("campus_plug".into()),Some(user_id.to_string())) {Ok(v)=>v,Err(e)=>return e.into_response()};
             Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":student_id,"matric_number":matric,"role":role},"linked":true})).into_response()
         },
         Ok(_)=>response_error(StatusCode::CONFLICT,"This department account is already linked to another Campus Plug identity").into_response(),
@@ -177,7 +178,7 @@ async fn login(State(s):State<AppState>,Json(input):Json<Login>)->impl IntoRespo
     let id:Uuid=row.get("id"); let role:String=row.get("role"); let must:bool=row.get("must_change_password");
     let now=Utc::now();
     let auth_version: i32 = row.get("auth_version");
-    let claims=Claims{sub:id.to_string(),matric:matric.clone(),role:role.clone(),must_change_password:must,auth_version,auth_source:None,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};
+    let claims=Claims{sub:id.to_string(),matric:matric.clone(),role:role.clone(),must_change_password:must,auth_version,auth_source:None,campus_plug_user_id:None,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};
     let token=match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())) {Ok(t)=>t,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to create session").into_response()};
     let _=sqlx::query("UPDATE cp_students SET last_login_at=now() WHERE id=$1").bind(id).execute(&s.db).await;
     (StatusCode::OK,Json(json!({"access_token":token,"token_type":"Bearer","expires_in":43200,"must_change_password":must,"student":{"id":id,"matric_number":matric,"role":role}}))).into_response()
@@ -198,7 +199,7 @@ async fn change_password(State(s):State<AppState>,headers:HeaderMap,Json(input):
     if !verify_password(&input.current_password,&row.get::<String,_>("password_hash")) {return response_error(StatusCode::UNAUTHORIZED,"Current password is incorrect").into_response()}
     let hash=match hash_password(&input.new_password){Ok(h)=>h,Err(_)=>return response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()};
     match sqlx::query("UPDATE cp_students SET password_hash=$1,must_change_password=false,auth_version=auth_version+1,password_changed_at=now(),updated_at=now() WHERE id=$2 RETURNING auth_version").bind(hash).bind(id).fetch_one(&s.db).await {
-        Ok(row)=>{let now=Utc::now();let claims=Claims{sub:c.sub,matric:c.matric,role:c.role,must_change_password:false,auth_version:row.get("auth_version"),auth_source:c.auth_source,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())){Ok(token)=>Json(json!({"success":true,"access_token":token})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Password updated; sign in again").into_response()}},Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()
+        Ok(row)=>{let now=Utc::now();let claims=Claims{sub:c.sub,matric:c.matric,role:c.role,must_change_password:false,auth_version:row.get("auth_version"),auth_source:c.auth_source,campus_plug_user_id:c.campus_plug_user_id,iat:now.timestamp() as usize,exp:(now+Duration::hours(12)).timestamp() as usize};match encode(&Header::default(),&claims,&EncodingKey::from_secret(s.jwt_secret.as_bytes())){Ok(token)=>Json(json!({"success":true,"access_token":token})).into_response(),Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Password updated; sign in again").into_response()}},Err(_)=>response_error(StatusCode::INTERNAL_SERVER_ERROR,"Unable to update password").into_response()
     }
 }
 fn require_role(c:&Claims, allowed:&[&str])->Result<(),(StatusCode,Json<Value>)>{if c.must_change_password{return Err(response_error(StatusCode::FORBIDDEN,"Change your temporary password before continuing"))}

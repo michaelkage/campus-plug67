@@ -97,7 +97,7 @@ export default function Timetable() {
   const { data: academicDirectory = [] } = useQuery<Array<{ faculty: string; department: string }>>({
     queryKey: ['academic-directory', profile?.university],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('get_my_academic_directory')
+      const { data, error } = await (supabase as any).rpc('get_my_academic_directory')
       if (error) throw error
       return data || []
     },

@@ -23,16 +23,18 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Repository: `michaelkage/campus-plug67`
 - Default branch: `main`
 - Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
-- Source baseline reviewed for this ledger: `81038a6badcb5eb25ddbfdd28b1572b025dbde77`
+- Source baseline reviewed for this ledger: `3bbab01e237670c43bdabafef75871b66620a46e`
 - Review date: 2026-12-27
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
 ## Live security-advisor review — 2026-12-27
 
-The current Supabase advisor completed all three check categories. Findings were inspected against the live catalog rather than treated as automatic migration instructions. After the payout-function revocation, the advisor no longer lists that function; the anonymous SECURITY DEFINER warning count fell from four to three and the authenticated warning count from 58 to 57.
+The current Supabase advisor completed all three check categories. Findings were inspected against the live catalog rather than treated as automatic migration instructions. After both trigger-function revocations, the advisor no longer lists either function; the anonymous SECURITY DEFINER warning count fell from four to three and the authenticated warning count from 58 to 56.
 
-- **Payout trigger exposure (actionable):** `public.credit_seller_earnings_after_external_payout()` is a `SECURITY DEFINER` trigger function, but its default ACL allowed `PUBLIC` execution. The source migration `20261227134459_restrict_trigger_only_payout_function.sql` was applied live (hosted migration version `20261227134459`). Live catalog verification confirms `anon` and `authenticated` both have `EXECUTE=false`, the ACL is owner-only (`postgres`), and `trg_credit_seller_earnings_after_external_payout` remains enabled. The matching pgTAP test and escrow static regression are committed; CI on the updated source is queued (run set 52117750207, 52117750277, 52117750310, 52117750306, 52117750268, 52117750363).
+- **Payout trigger exposure (actionable):** `public.credit_seller_earnings_after_external_payout()` is a `SECURITY DEFINER` trigger function, but its default ACL allowed `PUBLIC` execution. The source migration `20261227134459_restrict_trigger_only_payout_function.sql` was applied live (hosted version `20261227134459`). Live catalog checks confirm `anon` and `authenticated` cannot execute it, the ACL is owner-only (`postgres`), and its transaction trigger remains enabled.
+- A second trigger-only SECURITY DEFINER function, `public.guard_listing_lifecycle()`, was found with an unnecessary `authenticated` and `service_role` grant. Migration `20261227134749_restrict_listing_guard_trigger_function.sql` removes all API-role execution. Live checks confirm `anon`, `authenticated`, and `service_role` all have `EXECUTE=false`, its listing trigger remains enabled, and only `postgres` retains execution.
+- The matching pgTAP coverage now checks both trigger functions and their enabled triggers. Static regression coverage is committed. The latest source commit's CI is queued (run set 52117987387, 52117987295, 52117987305, 52117987478, 52117987378, 52117987375).
 - **Public profile view (intentional design, re-reviewed):** `public.public_profiles` is a security-barrier view over a deliberately narrow public-safe profile projection. Changing it to invoker semantics would remove the intended public lookup behavior; keep this as a documented, reviewed advisor finding rather than blindly changing it.
 - **PostGIS reference table:** `public.spatial_ref_sys` is a PostGIS reference table with SELECT but no INSERT for anon; this is reference metadata, not user data. No blanket RLS change was applied.
 - **Password protection:** Supabase reports leaked-password protection disabled. This is a dashboard Auth setting and cannot be safely enabled through the database migration; it remains an operational security follow-up.

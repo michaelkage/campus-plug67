@@ -55,6 +55,9 @@ for (const value of [
   'copyWorkflowPayload',
   'navigator.clipboard.writeText',
   'Copy workflow JSON',
+  'save_academic_class_sessions_batch',
+  'Review batch',
+  'Publish all',
 ]) assert.ok(page.includes(value), `Timetable UI missing invariant: ${value}`)
 
 assert.ok(app.includes("path=\"timetable\" element={<Timetable/>}"), 'Timetable must be mounted under the authenticated application layout')
@@ -74,10 +77,6 @@ for (const value of [
 
 for (const value of ['save_academic_class_sessions_batch', 'security invoker', 'jsonb_array_length', 'between 1 and 30', 'save_academic_class_session']) assert.ok(batchMigration.toLowerCase().includes(value.toLowerCase()), `Atomic timetable batch migration missing invariant: ${value}`)
 for (const value of ['parseAcademicGroupMessageBatch', 'starts', 'attendance_url', 'drive_url']) assert.ok(parser.includes(value), `Multi-class parser missing invariant: ${value}`)
-assert.ok(parserTests.includes('splits a forwarded multi-course message'), 'Parser regression must cover multiple courses and scoped links')
-
-for (const value of ['save_academic_class_sessions_batch', 'security invoker', 'jsonb_array_length', 'between 1 and 30']) assert.ok(batchMigration.toLowerCase().includes(value.toLowerCase()), `Atomic timetable batch migration missing invariant: ${value}`)
-for (const value of ['parseAcademicGroupMessageBatch', 'attendance_url', 'drive_url']) assert.ok(parser.includes(value), `Multi-class parser missing invariant: ${value}`)
 assert.ok(parserTests.includes('splits a forwarded multi-course message'), 'Parser regression must cover multiple courses and scoped links')
 
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY:\s*['"]?eyJ/.test(workflow), 'Service-role credentials must never be hardcoded in workflow source')

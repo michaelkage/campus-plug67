@@ -79,6 +79,7 @@ export default function Timetable() {
   const [batchWarnings, setBatchWarnings] = useState<string[]>([])
   const [updateSuggestions, setUpdateSuggestions] = useState<Array<{ index: number; existing: SessionRow }>>([])
   const [singleUpdateSuggestion, setSingleUpdateSuggestion] = useState<SessionRow | null>(null)
+  const [parseSummary, setParseSummary] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
   const { data: campusSessions = [], isLoading, isError, refetch } = useQuery<SessionRow[]>({
@@ -189,6 +190,7 @@ export default function Timetable() {
     setBatchWarnings([])
     setUpdateSuggestions([])
     setSingleUpdateSuggestion(null)
+    setParseSummary([])
     setShowEditor(true)
   }
   const openEdit = (item: SessionRow) => {
@@ -247,6 +249,10 @@ export default function Timetable() {
       setBatchForms(next)
       setUpdateSuggestions(next.flatMap((item, index) => { const match = findPossibleClassUpdate(item, campusSessions); return match ? [{ index, existing: match as SessionRow }] : [] }))
       setSingleUpdateSuggestion(null)
+      setParseSummary(batch.sessions.map(({ fields }) => {
+        const when = fields.starts_at ? displayDate(fields.starts_at) + (fields.ends_at ? ' – ' + new Date(fields.ends_at).toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'}) : '') : 'date/time needs confirmation'
+        return (fields.course_code || 'Class') + ': ' + when + (fields.venue ? ' at ' + fields.venue : '') + (fields.attendance_required ? '. Attendance required' : '') + '. Add this to the timetable?'
+      }))
       setBatchWarnings([...batch.warnings, ...batch.sessions.flatMap((session, index) => session.warnings.map(warning => `Class ${index + 1}: ${warning}`))])
       setParseWarnings([])
       toast.success(`${next.length} class updates extracted. Review each one below.`)
@@ -257,6 +263,8 @@ export default function Timetable() {
     const parsed = batch.sessions[0] || parseAcademicGroupMessage(sourceMessage)
     const fields = parsed.fields
     setSingleUpdateSuggestion(findPossibleClassUpdate(fields, campusSessions) as SessionRow | null)
+    const when = fields.starts_at ? displayDate(fields.starts_at) + (fields.ends_at ? ' – ' + new Date(fields.ends_at).toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'}) : '') : 'date/time needs confirmation'
+    setParseSummary([(fields.course_code || 'Class') + ': ' + when + (fields.venue ? ' at ' + fields.venue : '') + (fields.attendance_required ? '. Attendance required' : '') + '. Add this to the timetable?'])
     if (fields.course_code) setField('course_code', fields.course_code)
     if (fields.title) setField('title', fields.title)
     if (fields.lecturer) setField('lecturer', fields.lecturer)
@@ -592,8 +600,9 @@ export default function Timetable() {
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Original announcement (private)</p><button type="button" className="btn-secondary text-xs" onClick={parseSourceAnnouncement} disabled={!sourceMessage.trim()}>Scan message & fill fields</button></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold">Group/source name<input className="input mt-1" maxLength={120} value={sourceGroup} onChange={e=>setSourceGroup(e.target.value)} placeholder="CSC 300L class GC"/></label>
-                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([]);setBatchForms([]);setBatchWarnings([])}} placeholder="Paste or forward the class announcement here. Extracted details are shown for review before anything is saved."/></label>
+                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([]);setBatchForms([]);setBatchWarnings([]);setParseSummary([]);setUpdateSuggestions([]);setSingleUpdateSuggestion(null)}} placeholder="Paste or forward the class announcement here. Extracted details are shown for review before anything is saved."/></label>
                 </div>
+                {parseSummary.length > 0 && <div className="mt-3 rounded-md border border-primary/30 bg-primary/5 p-3"><p className="text-xs font-bold text-primary">Draft confirmation</p><ul className="mt-1 list-disc space-y-1 pl-4 text-sm">{parseSummary.map((summary,index)=><li key={index}>{summary}</li>)}</ul><p className="mt-2 text-[11px] text-on-surface-variant">This is a draft only. Review the fields above and approve the save yourself.</p></div>}
                 {parseWarnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-bold text-amber-500">Needs a quick human check</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-on-surface-variant">{parseWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
                 <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">Paste an announcement to get a plain-language class summary and editable fields. Possible time changes are matched to an existing class by course and date; choose whether to update it. Nothing is published until you approve.</p>
               </div>

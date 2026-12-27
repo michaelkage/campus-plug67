@@ -262,7 +262,7 @@ export default function Timetable() {
     if (fields.drive_url) setField('drive_url', fields.drive_url)
     if (fields.materials_url) setField('materials_url', fields.materials_url)
     if (fields.status) setField('status', fields.status)
-    setParseWarnings(parsed.warnings)
+    setParseWarnings([...batch.warnings, ...parsed.warnings])
     toast.success('Message scanned. Review every field before publishing.')
   }
 

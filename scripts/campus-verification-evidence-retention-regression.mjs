@@ -53,7 +53,7 @@ assert.ok(worker.includes('orphan_discovered'))
 assert.ok(worker.includes('orphan_deleted'))
 assert.ok(worker.includes('failed === 0 ? 200 : 207'))
 assert.ok(validationWorkflow.includes('branches: [main]'), 'Evidence-retention follow-ups must run full Supabase migration, pgTAP and Edge validation on main')
-assert.ok(/supabase(?:@[^\\s]+)?\\s+test db/.test(validationWorkflow), 'Full Supabase validation must execute pgTAP behavior tests')
+assert.ok(/supabase(?:@[^\s]+)?\s+test db/.test(validationWorkflow), 'Full Supabase validation must execute pgTAP behavior tests')
 
 for (const invariant of [
   'campus_verification_evidence_orphan_jobs',

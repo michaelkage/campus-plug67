@@ -45,9 +45,11 @@ do not expose the Supabase service-role key to the browser.
 
 ## Student onboarding
 
-The import endpoint creates an account with the student's surname as the temporary
+The import endpoint creates an account with the student's surname (lowercase) as the temporary
 password, stored only as an Argon2id hash, and sets `must_change_password=true`.
-The student must change it to a password of at least 12 characters. Imports are
+Students sign in at `/department-login` with their matric number and this department-only
+password, then choose a new password of at least 12 characters. This does not create or
+enable a Campus Plug account; students may optionally link the identities themselves later. Imports are
 restricted to the `department_admin` role.
 
 The first department administrator must be provisioned out-of-band by a trusted

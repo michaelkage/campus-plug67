@@ -1,6 +1,23 @@
 BEGIN;
 
-SELECT plan(8);
+SELECT plan(12);
+
+SELECT ok(
+  NOT has_table_privilege('authenticated','public.messages','UPDATE'),
+  'Authenticated users do not have broad message UPDATE privilege'
+);
+SELECT ok(
+  has_column_privilege('authenticated','public.messages','content','UPDATE'),
+  'Authenticated users can update message content'
+);
+SELECT ok(
+  has_column_privilege('authenticated','public.messages','media_path','UPDATE'),
+  'Authenticated users can update the media path only for guarded deletion'
+);
+SELECT ok(
+  NOT has_column_privilege('authenticated','public.messages','deleted_at','UPDATE'),
+  'Authenticated users cannot directly set deletion timestamps'
+);
 
 INSERT INTO auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,

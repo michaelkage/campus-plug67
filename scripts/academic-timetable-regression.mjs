@@ -3,7 +3,7 @@ import fs from 'node:fs'
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261225130000_academic_timetable_ingestion.sql')
-const batchMigration = read('../supabase/migrations/20261227121000_academic_timetable_atomic_batch_publishing.sql')
+const batchMigration = read('../supabase/migrations/20261227110922_academic_timetable_atomic_batch_publishing.sql')
 const parser = read('../src/lib/academicMessageParser.ts')
 const parserTests = read('../src/lib/academicMessageParser.test.ts')
 const page = read('../src/pages/Timetable.tsx')

@@ -524,6 +524,7 @@ export default function Timetable() {
                         <label className="text-xs font-semibold sm:col-span-2">Attendance instructions<textarea className="input mt-1 min-h-16" value={item.attendance_notes||''} onChange={e=>updateBatchField(index,'attendance_notes',e.target.value)}/></label>
                         <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={item.attendance_required} onChange={e=>updateBatchField(index,'attendance_required',e.target.checked)}/> Attendance required</label>
                         <label className="text-xs font-semibold">Confidence<select className="input mt-1" value={item.verification_status} onChange={e=>updateBatchField(index,'verification_status',e.target.value as VerificationStatus)}><option value="provisional">Provisional</option><option value="confirmed">Confirmed</option></select></label>
+                        <label className="text-xs font-semibold">Status<select className="input mt-1" value={item.status} onChange={e=>updateBatchField(index,'status',e.target.value as SessionStatus)}><option value="scheduled">Scheduled</option><option value="cancelled">Cancelled</option><option value="completed">Completed</option></select></label>
                       </div>
                     </article>
                   ))}
@@ -544,6 +545,7 @@ export default function Timetable() {
                 <label className="text-xs font-semibold">Information confidence<select className="input mt-1" value={form.verification_status} onChange={e=>setField('verification_status',e.target.value as VerificationStatus)}><option value="provisional">Provisional · unconfirmed</option><option value="confirmed">Confirmed</option></select></label>
               </div>
               )}
+              {batchForms.length <= 1 && <>
               <label className="flex items-start gap-3 rounded-md border border-outline-variant p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={form.attendance_required} onChange={e=>setField('attendance_required',e.target.checked)}/><span><strong>Attendance is required</strong><span className="mt-0.5 block text-xs text-on-surface-variant">Show a clear attendance warning on the student timetable.</span></span></label>
               <label className="block text-xs font-semibold">Attendance instructions<textarea className="input mt-1 min-h-20" maxLength={1000} value={form.attendance_notes||''} onChange={e=>setField('attendance_notes',e.target.value)} placeholder="Bring your student ID; sign the attendance sheet at the door…"/></label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -552,11 +554,12 @@ export default function Timetable() {
                 <label className="text-xs font-semibold">Google Drive link<input className="input mt-1" type="url" value={form.drive_url||''} onChange={e=>setField('drive_url',e.target.value)} placeholder="https://drive.google.com/…"/></label>
                 <label className="text-xs font-semibold sm:col-span-2">Other materials link<input className="input mt-1" type="url" value={form.materials_url||''} onChange={e=>setField('materials_url',e.target.value)} placeholder="Slides, reading list, class resources…"/></label>
               </div>
+              </>}
               <div className="border-t border-outline-variant pt-4">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Original announcement (private)</p><button type="button" className="btn-secondary text-xs" onClick={parseSourceAnnouncement} disabled={!sourceMessage.trim()}>Scan message & fill fields</button></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold">Group/source name<input className="input mt-1" maxLength={120} value={sourceGroup} onChange={e=>setSourceGroup(e.target.value)} placeholder="CSC 300L class GC"/></label>
-                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([])}} placeholder="Paste the original announcement here. It is stored for admin audit only."/></label>
+                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([]);setBatchForms([]);setBatchWarnings([])}} placeholder="Paste the original announcement here. It is stored for admin audit only."/></label>
                 </div>
                 {parseWarnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-bold text-amber-500">Needs a quick human check</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-on-surface-variant">{parseWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
                 <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">The scanner only fills details it can recognise. It does not guess missing dates or times. Check the fields above before publishing; the raw message is not visible to students.</p>

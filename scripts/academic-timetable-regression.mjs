@@ -76,6 +76,10 @@ for (const value of ['save_academic_class_sessions_batch', 'security invoker', '
 for (const value of ['parseAcademicGroupMessageBatch', 'starts', 'attendance_url', 'drive_url']) assert.ok(parser.includes(value), `Multi-class parser missing invariant: ${value}`)
 assert.ok(parserTests.includes('splits a forwarded multi-course message'), 'Parser regression must cover multiple courses and scoped links')
 
+for (const value of ['save_academic_class_sessions_batch', 'security invoker', 'jsonb_array_length', 'between 1 and 30']) assert.ok(batchMigration.toLowerCase().includes(value.toLowerCase()), `Atomic timetable batch migration missing invariant: ${value}`)
+for (const value of ['parseAcademicGroupMessageBatch', 'attendance_url', 'drive_url']) assert.ok(parser.includes(value), `Multi-class parser missing invariant: ${value}`)
+assert.ok(parserTests.includes('splits a forwarded multi-course message'), 'Parser regression must cover multiple courses and scoped links')
+
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY:\s*['"]?eyJ/.test(workflow), 'Service-role credentials must never be hardcoded in workflow source')
 assert.ok(readme.includes('Class timetable'), 'README must document the timetable feature')
 assert.ok(readme.includes('one atomic database transaction'), 'README must document atomic batch publishing')

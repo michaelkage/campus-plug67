@@ -97,6 +97,11 @@ jobs:
       - name: Create isolated local student account
         run: node scripts/create-e2e-user.mjs
 
+      - name: Capture local Auth diagnostics after provisioning failure
+        if: failure()
+        shell: bash
+        run: |
+          docker logs --since 5m supabase_auth_etwsfdovcgofhqseejjo 2>&1 | tail -n 120
       - name: Install Playwright test runner
         run: npm install --no-save --no-package-lock --prefer-offline @playwright/test@1.55.0
 

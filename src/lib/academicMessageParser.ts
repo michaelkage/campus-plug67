@@ -332,3 +332,16 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
   if (ignoredMessages) batchWarnings.push(\`\${ignoredMessages} unrelated, reminder or general-chat message(s) were ignored rather than published.\`)
   return { sessions, warnings: batchWarnings, ignoredMessages }
 }
+
+
+export type ExistingAcademicSession = { id: string; course_code: string; starts_at: string; ends_at?: string | null; status?: string }
+
+/** Suggest a change only for one unambiguous same-course, same-day session with a materially different start time. Never writes. */
+export function findPossibleClassUpdate(incoming: Pick<AcademicMessageFields, 'course_code' | 'starts_at'>, existing: ExistingAcademicSession[]): ExistingAcademicSession | null {
+  if (!incoming.course_code || !incoming.starts_at) return null
+  const normalize = (value: string) => value.replace(/[^a-z0-9]/gi, '').toUpperCase()
+  const dayKey = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : [date.getFullYear(), date.getMonth(), date.getDate()].join('-') }
+  const incomingTime = new Date(incoming.starts_at).getTime()
+  const matches = existing.filter(item => item.id && item.status !== 'cancelled' && normalize(item.course_code) === normalize(incoming.course_code || '') && dayKey(item.starts_at) === dayKey(incoming.starts_at || '') && Math.abs(new Date(item.starts_at).getTime() - incomingTime) >= 15 * 60_000)
+  return matches.length === 1 ? matches[0] : null
+}

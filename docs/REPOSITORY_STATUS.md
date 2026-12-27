@@ -28,17 +28,31 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
-## Browser E2E infrastructure diagnosis and fix — `47d1e3f879f38c5db17ecdf56ff082c79f3f797e`
+## Browser E2E infrastructure diagnosis and verified fix — `47d1e3f879f38c5db17ecdf56ff082c79f3f797e`
 
-The Browser E2E run [52162583100](https://github.com/michaelkage/campus-plug67/actions/runs/52162583100) failed during isolated student account creation. Auth's own logs identify the underlying failure as PostgreSQL refusing connections with `SQLSTATE 57P03` (`the database system is not accepting connections`), not an email uniqueness, profile trigger, password, or user metadata defect.
+The Browser E2E run [52162583100](https://github.com/michaelkage/campus-plug67/actions/runs/52162583100) failed during isolated student account creation. Auth logs identified PostgreSQL refusing connections with `SQLSTATE 57P03` (`the database system is not accepting connections`), not an email uniqueness, profile trigger, password, or user metadata defect.
 
-Root cause in `.github/workflows/e2e.yml`: the job ran `supabase start` and then immediately ran `supabase db reset --local`. The startup logs show the local database initialized and applied the full migration set during `supabase start`; the explicit second reset replayed the migration set again while the Auth service was already running. Auth requests during that second database reset hit PostgreSQL's recovery/unavailable window. The escrow lifecycle integration completed successfully immediately before account provisioning, which is consistent with a test-stack lifecycle race rather than escrow logic failure.
+Root cause in `.github/workflows/e2e.yml`: the job ran `supabase start` and then immediately ran `supabase db reset --local`. Startup had already initialized the local database and applied the migrations; the explicit second reset replayed them while Auth was running. Auth requests during that reset hit PostgreSQL's recovery/unavailable window. The escrow lifecycle integration passed immediately before account provisioning.
 
-**Fix committed:** `47d1e3f` removes the redundant `supabase db reset --local` and names the step `Start disposable Supabase stack and apply migrations`. Supabase CLI startup is now the single initialization/migration path for the disposable stack. This retains the real Auth admin account-creation step and does not weaken test coverage.
+**Fix committed:** `47d1e3f` removes the redundant `supabase db reset --local`. Supabase CLI startup is the single initialization/migration path for the disposable stack. The real Auth account-creation step and test coverage are retained.
 
-**Verification pending:** the new Browser E2E and full CI workflows must pass on `47d1e3f` before this fix is considered verified. Previous exact-commit result on `4d317b7`: Campus Plug CI and Production Validation passed; Browser E2E failed only at E2E user provisioning due the database availability race. The escrow database integration passed immediately before that failure. Branch list still contains only `main`.
+**Verification: passed on current `main` HEAD `7b2887860be89e39b48b4622a13cb7fd958045e4` (2026-12-27).** The exact-HEAD workflow set completed successfully:
 
-## Latest automated release evidence — `dec9d32ef8cc9fb1f0bd0b9be65991d10060b550`
+| Check | Run | Result | What the result establishes |
+|---|---:|---|---|
+| Campus Plug CI | [52167384524](https://github.com/michaelkage/campus-plug67/actions/runs/52167384524) | **Passed** | Standard CI and production build. |
+| Browser E2E | [52167384571](https://github.com/michaelkage/campus-plug67/actions/runs/52167384571) | **Passed** | Disposable Supabase startup/migrations, escrow lifecycle integration, isolated student account creation, production bundle build and all five Playwright tests. |
+| Production Validation | [52167384513](https://github.com/michaelkage/campus-plug67/actions/runs/52167384513) | **Passed** | Frontend lint/typecheck/unit/regression/build checks, clean local database migrations and behavior tests, Edge Function compilation, live production path smoke and secret-pattern scan. |
+| GitHub Pages deployment | [52167384552](https://github.com/michaelkage/campus-plug67/actions/runs/52167384552) | **Passed** | Build, publish and post-deploy smoke. |
+| njsscan | [52167384539](https://github.com/michaelkage/campus-plug67/actions/runs/52167384539) | **Passed** | Static security scan completed successfully. |
+| AI Environment Runner | [52167384606](https://github.com/michaelkage/campus-plug67/actions/runs/52167384606) | **Passed** | Typecheck and security validation completed successfully. |
+| CodeQL (Actions, JavaScript/TypeScript, Rust) | [52167383761](https://github.com/michaelkage/campus-plug67/actions/runs/52167383761) | **Passed** | All configured analyses completed successfully. |
+
+The Browser E2E job confirms every stage completed, including `Start disposable Supabase stack and apply migrations`, `Verify disposable buyer/seller escrow lifecycle`, `Create isolated local student account`, and `Run browser smoke and authenticated journey tests`. Production Validation's four jobs all passed, including Edge Function compilation.
+
+**Release interpretation:** the automated release gate is green on `7b28878`; the GitHub branch list contains only `main`. These are automated checks and a production path smoke, not a real Paystack buyer charge or seller bank payout. The local escrow integration does not execute a provider charge or transfer funds. Payment-provider settlement, independently authenticated staging authorization, backup restoration and cross-device passkey journeys remain separate runtime gates.
+
+## Historical automated release evidence — `dec9d32ef8cc9fb1f0bd0b9be65991d10060b550`
 
 All seven push-triggered workflows completed successfully against the exact same `main` commit on 2026-12-27. The GitHub branch list contains only `main`.
 

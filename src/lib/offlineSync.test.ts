@@ -35,6 +35,7 @@ describe('offline outbox replay policy', () => {
   beforeEach(() => {
     rows.splice(0)
     vi.clearAllMocks()
+    list.mockImplementation(async (ownerId: string) => rows.filter(row => row.ownerId === ownerId && row.status !== 'synced'))
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
   })
 

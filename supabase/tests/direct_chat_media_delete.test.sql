@@ -11,23 +11,20 @@ INSERT INTO auth.users (
 
 INSERT INTO public.messages (
   id, sender_id, receiver_id, body, content, message_type, read,
-  media_path, media_mime_type, media_file_name, media_size_bytes
+  media_path, media_mime_type, media_file_name, media_size_bytes, created_at
 ) VALUES
   ('f5100000-0000-4000-8000-000000000001',
    'f4100000-0000-4000-8000-000000000001',
    'f4100000-0000-4000-8000-000000000002',
    'Original body', 'Original body', 'image', false,
    'f4100000-0000-4000-8000-000000000001/f4100000-0000-4000-8000-000000000002/photo.jpg',
-   'image/jpeg', 'photo.jpg', 1234),
+   'image/jpeg', 'photo.jpg', 1234, now()),
   ('f5100000-0000-4000-8000-000000000002',
    'f4100000-0000-4000-8000-000000000001',
    'f4100000-0000-4000-8000-000000000002',
    'Expired body', 'Expired body', 'text', false,
-   NULL, NULL, NULL, NULL);
+   NULL, NULL, NULL, NULL, now() - interval '61 seconds');
 
-UPDATE public.messages
-   SET created_at = now() - interval '61 seconds'
- WHERE id = 'f5100000-0000-4000-8000-000000000002';
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', 'f4100000-0000-4000-8000-000000000001', true);

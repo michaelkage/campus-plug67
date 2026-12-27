@@ -55,9 +55,13 @@ boundaries:
   `reconcile_student_escrow` is not attached to a production trigger and is
   not exposed to API roles.
 - SECURITY DEFINER trigger-return functions have direct client EXECUTE
-  revoked. Existing triggers remain installed; PostgreSQL requires EXECUTE
-  when creating a trigger, while the trigger itself executes as part of the
-  triggering statement.
+  revoked. This includes `public.credit_seller_earnings_after_external_payout()`;
+  production migration `20261227134459_restrict_trigger_only_payout_function.sql`
+  removed its inherited `PUBLIC` EXECUTE grant and explicit `anon` /
+  `authenticated` access. Live catalog checks confirm only the `postgres` owner
+  retains EXECUTE and the transaction payout trigger remains enabled. Existing
+  triggers remain installed; PostgreSQL requires EXECUTE when creating a trigger,
+  while the trigger itself executes as part of the triggering statement.
 
 Production verification shows the three PostGIS `ST_EstimatedExtent` overloads
 still retain PUBLIC EXECUTE. They are owned by `supabase_admin`; the application

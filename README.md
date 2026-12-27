@@ -235,7 +235,7 @@ Example:
 }
 ```
 
-The workflow validates the payload and calls the restricted `save_academic_class_sessions_batch` database function once. The database publishes all 1–30 sessions in a single transaction: if any item fails validation or authorization, the entire batch rolls back. The original source message and group name are attached privately to each saved session for audit. Its service-role credential is read only from GitHub Actions secrets. The workflow never prints the raw group-chat message. Do not mark an announcement confirmed unless the source clearly confirms it.
+The workflow validates the payload and calls the restricted `save_academic_class_sessions_batch` database function once. The database publishes all 1–30 sessions in one atomic database transaction: if any item fails validation or authorization, the entire batch rolls back. The original source message and group name are attached privately to each saved session for audit. Its service-role credential is read only from GitHub Actions secrets. The workflow never prints the raw group-chat message. Do not mark an announcement confirmed unless the source clearly confirms it.
 
 ## Security Policy
 

@@ -140,24 +140,173 @@ export function parseAcademicGroupMessage(source: string): AcademicMessageParse 
 export type AcademicMessageBatchParse = {
   sessions: AcademicMessageParse[]
   warnings: string[]
+  ignoredMessages: number
 }
 
-/** Split a forwarded message into course sections with links scoped to each section. */
-export function parseAcademicGroupMessageBatch(source: string): AcademicMessageBatchParse {
-  const lines = source.split(/\r?\n/)
-  const heading = /^\s*(?:[-*•]\s*)?([A-Z]{2,5})\s*[- ]?\s*(\d{2,4}[A-Z]?)\s*(?:[-:|–—]\s*.*)?\s*$/i
-  const starts = lines.flatMap((line, index) => heading.test(line) ? [index] : [])
-  if (starts.length <= 1) return { sessions: [parseAcademicGroupMessage(source)], warnings: [] }
+/** WhatsApp export headers are message timestamps, never class dates. */
+function splitForwardedMessages(source: string) {
+  const header = /^\\[(\\d{1,2}\\/\\d{1,2}),\\s*(\\d{1,2}:\\d{2}\\s*(?:am|pm))\\]\\s*([^:]+):\\s*(.*)$/i
+  const messages: Array<{ body: string; sentAt?: string }> = []
+  let current: { body: string; sentAt?: string } | null = null
+  for (const line of source.split(/\\r?\\n/)) {
+    const match = line.match(header)
+    if (match) {
+      if (current) messages.push(current)
+      current = { body: match[4], sentAt: match[1] }
+    } else if (current) {
+      current.body += \`\\n\${line}\`
+    } else if (line.trim()) {
+      current = { body: line, sentAt: undefined }
+    }
+  }
+  if (current) messages.push(current)
+  return messages
+}
 
-  const preamble = lines.slice(0, starts[0]).filter(line =>
-    /^\s*(?:date|day|time|schedule)\s*[:=-]/i.test(line) && !/https?:\/\//i.test(line),
-  )
-  const sessions = starts.map((start, index) => {
-    const end = starts[index + 1] ?? lines.length
-    return parseAcademicGroupMessage([...preamble, ...lines.slice(start, end)].join('\n'))
-  })
-  const warnings: string[] = []
-  if (preamble.length) warnings.push('Date/time details before the first course heading were applied to every class. Confirm that they really are shared.')
-  if (lines.slice(0, starts[0]).some(line => /https?:\/\//i.test(line))) warnings.push('Links before the first course heading were not assigned. Move each link into its class section.')
-  return { sessions, warnings }
+const coursePattern = /\\b([A-Z]{2,5})\\s*[- ]?\\s*(\\d{2,4}[A-Z]?)\\b/i
+const courseCodeFrom = (text: string) => {
+  const match = text.match(coursePattern)
+  return match ? \`\${match[1].toUpperCase()} \${match[2].toUpperCase()}\` : ''
+}
+const hasClassIntent = (text: string) =>
+  /\\b(class|lecture|timetable|online class|zoom meeting|scheduled zoom|attendance|possible class|time (?:has been )?(?:shifted|changed)|will be held|class is still)\\b/i.test(text)
+
+function extractClockTimes(text: string) {
+  const values: string[] = []
+  const range = /\\b(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\s*(?:-|–|—|to|until)\\s*(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b/gi
+  for (const match of text.matchAll(range)) values.push(\`\${match[1].replace(/\\s+/g, '').toLowerCase()}–\${match[2].replace(/\\s+/g, '').toLowerCase()}\`)
+  const zoom = text.match(/\\bTime:\\s*(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+\\d{1,2},?\\s+20\\d{2}\\s+(\\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b/i)
+  if (zoom) values.push(\`\${zoom[1].replace(/\\s+/g, '').toLowerCase()} (Zoom invite)\`)
+  return [...new Set(values)]
+}
+
+function parseWeeklyRows(source: string) {
+  const rows: Array<{ day: string; body: string; code: string; title: string; venue: string; time: string }> = []
+  const row = /^\\s*(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\s+(\\d{1,2}:\\d{2}\\s*[ap]m\\s*(?:-|–|—|to)\\s*\\d{1,2}:\\d{2}\\s*[ap]m)\\s*:\\s*(.+)$/i
+  for (const line of source.split(/\\r?\\n/)) {
+    const match = line.match(row)
+    if (!match) continue
+    const code = courseCodeFrom(match[3])
+    if (!code) continue
+    const title = match[3].replace(coursePattern, '').replace(/^\\s*[-:|–—]\\s*/, '').split(/\\s*\\(/)[0].trim()
+    const venue = match[3].match(/\\(([^)]+)\\)/)?.[1] || ''
+    rows.push({ day: match[1], body: match[3], code, title, venue, time: match[2] })
+  }
+  return rows
+}
+
+/**
+ * Understands WhatsApp exports, separate Zoom invitations, and weekly
+ * calendar summaries. Message timestamps are not class dates. Recurring
+ * weekday rows remain undated drafts because the database stores occurrences.
+ */
+export function parseAcademicGroupMessageBatch(source: string): AcademicMessageBatchParse {
+  const weeklyRows = parseWeeklyRows(source)
+  if (weeklyRows.length) {
+    return {
+      sessions: weeklyRows.map(row => ({
+        fields: { course_code: row.code, title: row.title || undefined, venue: row.venue || undefined },
+        warnings: [\`Recurring weekly block: \${row.day}, \${row.time}. Choose a specific date before publishing this occurrence.\`],
+      })),
+      warnings: ['This looks like a baseline weekly timetable, not a dated class announcement. Recurring schedules are kept as review drafts; no dates have been invented.'],
+      ignoredMessages: 0,
+    }
+  }
+
+  const messages = splitForwardedMessages(source)
+  // Keep the original heading-based path for compact multi-class announcements.
+  const heading = /^\\s*(?:[-*•]\\s*)?([A-Z]{2,5})\\s*[- ]?\\s*(\\d{2,4}[A-Z]?)\\s*(?:[-:|–—]\\s*.*)?\\s*$/i
+  const lines = source.split(/\\r?\\n/)
+  const starts = lines.flatMap((line, index) => heading.test(line) ? [index] : [])
+  if (starts.length > 1 && messages.length <= 1) {
+    const preamble = lines.slice(0, starts[0]).filter(line =>
+      /^\\s*(?:date|day|time|schedule)\\s*[:=-]/i.test(line) && !/https?:\\/\\//i.test(line),
+    )
+    const sessions = starts.map((start, index) => {
+      const end = starts[index + 1] ?? lines.length
+      return parseAcademicGroupMessage([...preamble, ...lines.slice(start, end)].join('\\n'))
+    })
+    const warnings: string[] = []
+    if (preamble.length) warnings.push('Date/time details before the first course heading were applied to every class. Confirm that they really are shared.')
+    if (lines.slice(0, starts[0]).some(line => /https?:\\/\\//i.test(line))) warnings.push('Links before the first course heading were not assigned. Move each link into its class section.')
+    return { sessions, warnings, ignoredMessages: 0 }
+  }
+
+  const grouped = new Map<string, string[]>()
+  let currentCode = ''
+  let ignoredMessages = 0
+  for (const message of messages) {
+    const body = message.body.trim()
+    const foundCode = courseCodeFrom(body)
+    if (foundCode && hasClassIntent(body)) {
+      currentCode = foundCode
+      grouped.set(currentCode, [...(grouped.get(currentCode) || []), body])
+    } else if (foundCode && /(topic:|join zoom meeting|meeting id:)/i.test(body)) {
+      currentCode = foundCode
+      grouped.set(currentCode, [...(grouped.get(currentCode) || []), body])
+    } else if (currentCode && /attendance|don't go offline|do not go offline|presence will be taken|zoom link|connection issues|class is still/i.test(body)) {
+      grouped.set(currentCode, [...(grouped.get(currentCode) || []), body])
+    } else {
+      ignoredMessages++
+    }
+  }
+
+  if (!grouped.size) {
+    const single = parseAcademicGroupMessage(source)
+    const warnings = [...single.warnings]
+    if (ignoredMessages) warnings.unshift(\`\${ignoredMessages} message(s) looked like reminders or general chat and were not turned into class entries.\`)
+    return { sessions: [single], warnings, ignoredMessages }
+  }
+
+  const sessions: AcademicMessageParse[] = []
+  const batchWarnings: string[] = []
+  for (const [code, parts] of grouped) {
+    const combined = parts.join('\\n')
+    const parsedParts = parts.map(part => parseAcademicGroupMessage(part))
+    const fields: AcademicMessageFields = { course_code: code }
+    for (const parsed of parsedParts) {
+      const f = parsed.fields
+      if (f.title && !fields.title && !f.title.toLowerCase().includes('online class')) fields.title = f.title
+      if (f.lecturer) fields.lecturer = f.lecturer
+      if (f.venue) fields.venue = f.venue
+      if (f.attendance_required !== undefined) fields.attendance_required = f.attendance_required
+      if (f.attendance_notes) fields.attendance_notes = [fields.attendance_notes, f.attendance_notes].filter(Boolean).join(' ').slice(0, 1000)
+      if (f.status) fields.status = f.status
+    }
+
+    const urls = [...combined.matchAll(/https?:\\/\\/[^\\s<>()]+/gi)].map(match => match[0].replace(/[),.;]+$/, ''))
+    const joinLink = urls.find(url => /zoom\\.us\\/j\\/|meet\\.google\\.com|teams\\.microsoft\\.com/i.test(url))
+    if (joinLink) fields.class_url = joinLink
+    const driveLink = urls.find(url => /drive\\.google\\.com|docs\\.google\\.com/i.test(url))
+    if (driveLink) fields.drive_url = driveLink
+    const attendanceLink = urls.find(url => /forms\\.gle|forms\\.google\\.com/i.test(url))
+    if (attendanceLink) fields.attendance_url = attendanceLink
+
+    const ranges = [...new Set(parts.flatMap(extractClockTimes))]
+    const datedParts = parsedParts.filter(part => part.fields.starts_at)
+    const uniqueStarts = [...new Set(datedParts.map(part => part.fields.starts_at))]
+    if (ranges.length > 1) {
+      batchWarnings.push(\`\${code}: conflicting class times detected (\${ranges.join(' vs ')}). The date/time was left blank for review.\`)
+    } else if (uniqueStarts.length === 1 && ranges.length <= 1) {
+      const sourceWithDate = parsedParts.find(part => part.fields.starts_at)?.fields
+      fields.starts_at = sourceWithDate?.starts_at
+      fields.ends_at = sourceWithDate?.ends_at
+    } else if (ranges.length === 1) {
+      batchWarnings.push(\`\${code}: time \${ranges[0]} was detected, but no reliable class date was found. Choose the date before publishing.\`)
+    } else {
+      batchWarnings.push(\`\${code}: no reliable class date and time were found. Review before publishing.\`)
+    }
+
+    if (/attendance|don't go offline|do not go offline|presence will be taken/i.test(combined)) {
+      fields.attendance_required = true
+      fields.attendance_notes = [fields.attendance_notes, 'Attendance will be taken; stay available for the class.'].filter(Boolean).join(' ').slice(0, 1000)
+    }
+    const missing: string[] = []
+    if (!fields.title) missing.push('Course title needs confirmation.')
+    if (!fields.class_url && /zoom|online class/i.test(combined)) missing.push('No usable join link was found; calendar/ICS links are not treated as join links.')
+    sessions.push({ fields, warnings: missing })
+  }
+
+  if (ignoredMessages) batchWarnings.push(\`\${ignoredMessages} unrelated, reminder or general-chat message(s) were ignored rather than published.\`)
+  return { sessions, warnings: batchWarnings, ignoredMessages }
 }

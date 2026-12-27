@@ -105,6 +105,8 @@ campus-plug/
 
 ## Contributor and production readiness
 
+- **Repository status & implementation ledger:** [`docs/REPOSITORY_STATUS.md`](docs/REPOSITORY_STATUS.md) — distinguishes implemented code, automated evidence, live verification and outstanding work.
+
 - Shared coding and security rules: [`AGENTS.md`](AGENTS.md)
 - Campus membership verification fallback design: [`docs/campus-verification-fallback.md`](docs/campus-verification-fallback.md)
 - Production domain, WebAuthn and Paystack webhook cutover: [`docs/production-domain-cutover.md`](docs/production-domain-cutover.md)

@@ -6,7 +6,7 @@ import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldC
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
-import { parseAcademicGroupMessage } from '@/lib/academicMessageParser'
+import { parseAcademicGroupMessage, parseAcademicGroupMessageBatch } from '@/lib/academicMessageParser'
 import { departmentSessions as fetchDepartmentSessions, getDepartmentToken, type DepartmentSession } from '@/lib/departmentApi'
 
 type SessionStatus = 'scheduled' | 'cancelled' | 'completed'
@@ -75,6 +75,8 @@ export default function Timetable() {
   const [sourceMessage, setSourceMessage] = useState('')
   const [sourceGroup, setSourceGroup] = useState('')
   const [parseWarnings, setParseWarnings] = useState<string[]>([])
+  const [batchForms, setBatchForms] = useState<SessionForm[]>([])
+  const [batchWarnings, setBatchWarnings] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
 
   const { data: campusSessions = [], isLoading, isError, refetch } = useQuery<SessionRow[]>({
@@ -180,6 +182,8 @@ export default function Timetable() {
     setSourceMessage('')
     setSourceGroup('')
     setParseWarnings([])
+    setBatchForms([])
+    setBatchWarnings([])
     setShowEditor(true)
   }
   const openEdit = (item: SessionRow) => {
@@ -206,13 +210,44 @@ export default function Timetable() {
     setSourceMessage('')
     setSourceGroup('')
     setParseWarnings([])
+    setBatchForms([])
+    setBatchWarnings([])
     setShowEditor(true)
   }
   const setField = <K extends keyof SessionForm>(key: K, value: SessionForm[K]) =>
     setForm(current => ({ ...current, [key]: value }))
 
   const parseSourceAnnouncement = () => {
-    const parsed = parseAcademicGroupMessage(sourceMessage)
+    const batch = parseAcademicGroupMessageBatch(sourceMessage)
+    if (batch.sessions.length > 1) {
+      const common = { department: form.department || '', programme: form.programme || '', level: form.level || '' }
+      const next = batch.sessions.map(({ fields, warnings }) => ({
+        ...emptyForm,
+        ...common,
+        course_code: fields.course_code || '',
+        title: fields.title || '',
+        lecturer: fields.lecturer || '',
+        venue: fields.venue || '',
+        starts_at: fields.starts_at || '',
+        ends_at: fields.ends_at || '',
+        attendance_required: fields.attendance_required ?? false,
+        attendance_notes: fields.attendance_notes || '',
+        attendance_url: fields.attendance_url || '',
+        class_url: fields.class_url || '',
+        drive_url: fields.drive_url || '',
+        materials_url: fields.materials_url || '',
+        status: fields.status || 'scheduled',
+        verification_status: 'provisional' as VerificationStatus,
+      }))
+      setBatchForms(next)
+      setBatchWarnings([...batch.warnings, ...batch.sessions.flatMap((session, index) => session.warnings.map(warning => `Class ${index + 1}: ${warning}`))])
+      setParseWarnings([])
+      toast.success(`${next.length} class updates extracted. Review each one below.`)
+      return
+    }
+    setBatchForms([])
+    setBatchWarnings([])
+    const parsed = batch.sessions[0] || parseAcademicGroupMessage(sourceMessage)
     const fields = parsed.fields
     if (fields.course_code) setField('course_code', fields.course_code)
     if (fields.title) setField('title', fields.title)
@@ -231,7 +266,79 @@ export default function Timetable() {
     toast.success('Message scanned. Review every field before publishing.')
   }
 
+  const updateBatchField = <K extends keyof SessionForm>(index: number, key: K, value: SessionForm[K]) => {
+    setBatchForms(current => current.map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item))
+  }
+
+  const buildWorkflowPayload = (item: SessionForm) => ({
+    ...(item.id ? { id: item.id } : {}),
+    university: profile?.university,
+    department: item.department || null,
+    programme: item.programme || null,
+    level: item.level || null,
+    course_code: item.course_code.trim().toUpperCase(),
+    title: item.title.trim(),
+    lecturer: item.lecturer || null,
+    starts_at: new Date(item.starts_at).toISOString(),
+    ends_at: item.ends_at ? new Date(item.ends_at).toISOString() : null,
+    venue: item.venue || null,
+    attendance_required: item.attendance_required,
+    attendance_notes: item.attendance_notes || null,
+    attendance_url: safeUrl(item.attendance_url),
+    class_url: safeUrl(item.class_url),
+    drive_url: safeUrl(item.drive_url),
+    materials_url: safeUrl(item.materials_url),
+    status: item.status,
+    verification_status: item.verification_status,
+  })
+
+  const saveBatch = async () => {
+    if (!profile?.university) return toast.error('Your profile needs a university before publishing class updates.')
+    if (sourceMessage.length > 12000) return toast.error('The source message is too long (12,000 characters max).')
+    if (!batchForms.length || batchForms.length > 30) return toast.error('A batch must contain between 1 and 30 classes.')
+    for (const [index, item] of batchForms.entries()) {
+      if (!item.course_code.trim() || !item.title.trim() || !item.starts_at) return toast.error(`Class ${index + 1}: course code, title and start time are required.`)
+      if (item.ends_at && new Date(item.ends_at) <= new Date(item.starts_at)) return toast.error(`Class ${index + 1}: end time must be after start time.`)
+      for (const [label, value] of [['Attendance form link', item.attendance_url], ['Class link', item.class_url], ['Drive link', item.drive_url], ['Materials link', item.materials_url]] as const) {
+        if (value.trim() && !safeUrl(value)) return toast.error(`Class ${index + 1}: ${label} must be a valid http or https link.`)
+      }
+    }
+    setSaving(true)
+    try {
+      const { data, error } = await (supabase as any).rpc('save_academic_class_sessions_batch', {
+        p_payloads: batchForms.map(buildWorkflowPayload),
+        p_source_message: sourceMessage.trim() || null,
+        p_source_group: sourceGroup.trim() || null,
+      })
+      if (error) throw error
+      if (!Array.isArray(data) || data.length !== batchForms.length) throw new Error('The batch was not fully saved.')
+      await qc.invalidateQueries({ queryKey: ['academic-class-sessions', profile.university] })
+      setShowEditor(false)
+      setBatchForms([])
+      toast.success(`All ${data.length} class updates published together.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not publish the class batch')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const copyWorkflowPayload = async () => {
+    if (batchForms.length > 1) {
+      if (!profile?.university || batchForms.some(item => !item.course_code.trim() || !item.title.trim() || !item.starts_at)) {
+        toast.error('Complete each class code, title and start time before copying the batch.')
+        return
+      }
+      if (batchForms.some(item => item.ends_at && new Date(item.ends_at) <= new Date(item.starts_at))) {
+        toast.error('Every class end time must be after its start time.')
+        return
+      }
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(batchForms.map(buildWorkflowPayload), null, 2))
+        toast.success(`Copied ${batchForms.length} reviewed class updates as one workflow batch.`)
+      } catch { toast.error('Clipboard access is unavailable. Check browser permissions and try again.') }
+      return
+    }
     if (!profile?.university || !form.course_code.trim() || !form.title.trim() || !form.starts_at) {
       toast.error('Add the university, course code, title and start time first.')
       return
@@ -271,6 +378,7 @@ export default function Timetable() {
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (batchForms.length > 1) { await saveBatch(); return }
     if (!profile?.university) return toast.error('Your profile needs a university before publishing class updates.')
     if (!form.course_code.trim() || !form.title.trim() || !form.starts_at) {
       return toast.error('Course code, class title and start time are required.')
@@ -396,6 +504,32 @@ export default function Timetable() {
               <button type="button" className="icon-button" onClick={() => setShowEditor(false)} aria-label="Close editor"><X size={18}/></button>
             </div>
             <form onSubmit={save} className="space-y-4">
+              {batchForms.length > 1 ? (
+                <section className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-bold">Review batch · {batchForms.length} classes</p><p className="text-xs text-on-surface-variant">Each class has separate links and can be edited independently. All publish in one database transaction.</p></div><button type="button" className="btn-secondary text-xs" onClick={() => setBatchForms([])}>Switch to single class</button></div>
+                  {batchForms.map((item, index) => (
+                    <article key={index} className="rounded-lg border border-outline-variant p-3 sm:p-4">
+                      <div className="mb-3 flex items-center justify-between"><h3 className="font-bold">Class {index + 1} · {item.course_code || 'Course code needed'}</h3><span className="text-[10px] font-bold uppercase text-amber-500">Review required</span></div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <label className="text-xs font-semibold">Course code<input className="input mt-1" required value={item.course_code} onChange={e=>updateBatchField(index,'course_code',e.target.value.toUpperCase())}/></label>
+                        <label className="text-xs font-semibold">Class title<input className="input mt-1" required value={item.title} onChange={e=>updateBatchField(index,'title',e.target.value)}/></label>
+                        <label className="text-xs font-semibold">Lecturer<input className="input mt-1" value={item.lecturer||''} onChange={e=>updateBatchField(index,'lecturer',e.target.value)}/></label>
+                        <label className="text-xs font-semibold">Venue<input className="input mt-1" value={item.venue||''} onChange={e=>updateBatchField(index,'venue',e.target.value)}/></label>
+                        <label className="text-xs font-semibold">Starts<input className="input mt-1" type="datetime-local" required value={item.starts_at} onChange={e=>updateBatchField(index,'starts_at',e.target.value)}/></label>
+                        <label className="text-xs font-semibold">Ends<input className="input mt-1" type="datetime-local" value={item.ends_at} onChange={e=>updateBatchField(index,'ends_at',e.target.value)}/></label>
+                        <label className="text-xs font-semibold">Attendance form<input className="input mt-1" type="url" value={item.attendance_url||''} onChange={e=>updateBatchField(index,'attendance_url',e.target.value)} placeholder="https://forms.google.com/…"/></label>
+                        <label className="text-xs font-semibold">Drive folder<input className="input mt-1" type="url" value={item.drive_url||''} onChange={e=>updateBatchField(index,'drive_url',e.target.value)} placeholder="https://drive.google.com/…"/></label>
+                        <label className="text-xs font-semibold">Online class link<input className="input mt-1" type="url" value={item.class_url||''} onChange={e=>updateBatchField(index,'class_url',e.target.value)}/></label>
+                        <label className="text-xs font-semibold">Other materials<input className="input mt-1" type="url" value={item.materials_url||''} onChange={e=>updateBatchField(index,'materials_url',e.target.value)}/></label>
+                        <label className="text-xs font-semibold sm:col-span-2">Attendance instructions<textarea className="input mt-1 min-h-16" value={item.attendance_notes||''} onChange={e=>updateBatchField(index,'attendance_notes',e.target.value)}/></label>
+                        <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={item.attendance_required} onChange={e=>updateBatchField(index,'attendance_required',e.target.checked)}/> Attendance required</label>
+                        <label className="text-xs font-semibold">Confidence<select className="input mt-1" value={item.verification_status} onChange={e=>updateBatchField(index,'verification_status',e.target.value as VerificationStatus)}><option value="provisional">Provisional</option><option value="confirmed">Confirmed</option></select></label>
+                      </div>
+                    </article>
+                  ))}
+                  {batchWarnings.length > 0 && <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-bold text-amber-500">Batch review notes</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-on-surface-variant">{batchWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
+                </section>
+              ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-semibold">Course code<input className="input mt-1" required maxLength={24} value={form.course_code} onChange={e=>setField('course_code',e.target.value.toUpperCase())} placeholder="CSC 301"/></label>
                 <label className="text-xs font-semibold">Class title<input className="input mt-1" required maxLength={140} value={form.title} onChange={e=>setField('title',e.target.value)} placeholder="Data Structures"/></label>
@@ -409,6 +543,7 @@ export default function Timetable() {
                 <label className="text-xs font-semibold">Publication status<select className="input mt-1" value={form.status} onChange={e=>setField('status',e.target.value as SessionStatus)}><option value="scheduled">Scheduled</option><option value="cancelled">Cancelled</option><option value="completed">Completed</option></select></label>
                 <label className="text-xs font-semibold">Information confidence<select className="input mt-1" value={form.verification_status} onChange={e=>setField('verification_status',e.target.value as VerificationStatus)}><option value="provisional">Provisional · unconfirmed</option><option value="confirmed">Confirmed</option></select></label>
               </div>
+              )}
               <label className="flex items-start gap-3 rounded-md border border-outline-variant p-3 text-sm"><input type="checkbox" className="mt-1 accent-primary" checked={form.attendance_required} onChange={e=>setField('attendance_required',e.target.checked)}/><span><strong>Attendance is required</strong><span className="mt-0.5 block text-xs text-on-surface-variant">Show a clear attendance warning on the student timetable.</span></span></label>
               <label className="block text-xs font-semibold">Attendance instructions<textarea className="input mt-1 min-h-20" maxLength={1000} value={form.attendance_notes||''} onChange={e=>setField('attendance_notes',e.target.value)} placeholder="Bring your student ID; sign the attendance sheet at the door…"/></label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -430,7 +565,7 @@ export default function Timetable() {
                 <button type="button" className="btn-secondary text-xs" onClick={()=>void copyWorkflowPayload()}><Copy size={14}/> Copy workflow JSON</button>
                 <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                   <button type="button" className="btn-secondary" onClick={()=>setShowEditor(false)}>Cancel</button>
-                  <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : <><CheckCircle2 size={15}/> Publish timetable update</>}</button>
+                  <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Publishing…' : <><CheckCircle2 size={15}/> {batchForms.length > 1 ? `Publish all ${batchForms.length} classes` : 'Publish timetable update'}</>}</button>
                 </div>
               </div>
             </form>

@@ -54,14 +54,14 @@ for (const name of fs.readdirSync(migrationDir)) {
 const validation = read('.github/workflows/production-validation.yml');
 if (!validation.includes('branches: [main]')) fail('Production readiness: pull requests must validate against main');
 for (const required of [
-  'supabase start',
-  'supabase db reset --local',
-  'deno@2.1.4 check',
-  'gitleaks/gitleaks-action@v2',
-  'npm run typecheck',
-  'npm run build',
+  [/supabase(?:@[\\d.]+)?\\s+start/, 'supabase start'],
+  [/supabase(?:@[\\d.]+)?\\s+db reset --local/, 'supabase db reset --local'],
+  [/deno@2.1.4 check/, 'deno@2.1.4 check'],
+  [/gitleaks\\/gitleaks-action@v2/, 'gitleaks/gitleaks-action@v2'],
+  [/npm run typecheck/, 'npm run typecheck'],
+  [/npm run build/, 'npm run build'],
 ]) {
-  if (!validation.includes(required)) fail(`Production readiness: validation workflow lost required gate: ${required}`);
+  if (!required[0].test(validation)) fail(`Production readiness: validation workflow lost required gate: ${required[1]}`);
 }
 
 // 4. Production deployment must not silently run without credential checks.

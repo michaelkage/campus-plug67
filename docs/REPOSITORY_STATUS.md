@@ -28,6 +28,26 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
+## Latest automated release evidence — `dec9d32ef8cc9fb1f0bd0b9be65991d10060b550`
+
+All seven push-triggered workflows completed successfully against the exact same `main` commit on 2026-12-27. The GitHub branch list contains only `main`.
+
+| Check | Run | Result | What the result establishes |
+|---|---:|---|---|
+| Campus Plug CI | [52133833013](https://github.com/michaelkage/campus-plug67/actions/runs/52133833013) | **Passed** | Standard typecheck, regressions, unit tests and production build. |
+| Browser E2E | [52133833145](https://github.com/michaelkage/campus-plug67/actions/runs/52133833145) | **Passed** | Disposable local Supabase startup, escrow lifecycle database integration, isolated student account provisioning, and all five Playwright tests. The browser tests cover public auth/legal routes, protected-route redirects, marketplace discovery/listing form, and authenticated student route traversal/sign-out. |
+| Production Validation | [52133833127](https://github.com/michaelkage/campus-plug67/actions/runs/52133833127) | **Passed** | Local database/migration validation, Edge Function compilation, production path smoke and release checks. |
+| GitHub Pages deployment | [52133833134](https://github.com/michaelkage/campus-plug67/actions/runs/52133833134) | **Passed** | Build, publish and post-deploy smoke check. |
+| njsscan | [52133833096](https://github.com/michaelkage/campus-plug67/actions/runs/52133833096) | **Passed** | Static security scan completed successfully. |
+| AI Environment Runner | [52133833063](https://github.com/michaelkage/campus-plug67/actions/runs/52133833063) | **Passed** | Typecheck and security validation completed successfully. |
+| CodeQL (Actions, JavaScript/TypeScript, Rust) | [52133832138](https://github.com/michaelkage/campus-plug67/actions/runs/52133832138) | **Passed** | All configured analyses completed successfully. |
+
+**Escrow integration detail:** Browser E2E ran `npm run test:escrow-lifecycle-integration` on this exact commit. The output explicitly reports passing coverage for Paystack and Campus Wallet database lifecycle paths, both claimant roles, refunds, inspection, idempotency and race conditions. This exercises local disposable Supabase database behavior; it does **not** execute a real Paystack charge or transfer money to a bank account.
+
+**Browser detail:** the isolated local student account was provisioned successfully and Playwright reported `5 passed`. This resolves the prior CI-only Auth provisioning failure for this run; the extra diagnostic capture step did not need to run.
+
+**Release interpretation:** The automated release gate is green on `dec9d32`, and GitHub `main` is the sole repository branch. Production Validation's live path smoke is not a two-user staging authorization exercise. No live/test-mode Paystack buyer charge, seller bank payout, backup restore drill, or cross-device passkey journey is established by these results.
+
 ## Live security-advisor review — 2026-12-27
 
 The current Supabase advisor completed all three check categories. Findings were inspected against the live catalog rather than treated as automatic migration instructions. After both trigger-function revocations, the advisor no longer lists either function; the anonymous SECURITY DEFINER warning count fell from four to three and the authenticated warning count from 58 to 56.
@@ -41,7 +61,7 @@ The current Supabase advisor completed all three check categories. Findings were
 - **Performance warnings:** the advisor reports RLS init-plan and multiple-permissive-policy warnings. These require per-policy review and should not be mass-rewritten without checking policy semantics.
 - **Staging availability:** the only Supabase branch returned is `main`, marked `MIGRATIONS_FAILED`; it is not a safe staging target. No new paid branch was created. The sole Supabase branch is marked `MIGRATIONS_FAILED`; the GitHub repository itself still has only the `main` branch.
 
-## Current HEAD and browser E2E follow-up — `d81541e159f1c48260c1396ebd2e0b5961245e6a`
+## Historical browser E2E follow-up — `d81541e159f1c48260c1396ebd2e0b5961245e6a`
 
 The current HEAD is a test-only change on `main`. The previous HEAD `0e128462df7ea101044d44eec8451843255cca89` completed six of seven workflows successfully. Browser E2E run [52128148982](https://github.com/michaelkage/campus-plug67/actions/runs/52128148982) failed one marketplace journey test at a redundant `main h1` assertion immediately after navigating to `/department`; four other Playwright tests passed, including the authenticated route traversal that visits `/department` and confirms it does not render a 404 or application-error screen. The failing assertion was not validating marketplace behavior and assumed an immediate heading on a separately loaded department workspace. It has been removed from the marketplace journey; the dedicated authenticated route traversal remains.
 
@@ -49,7 +69,7 @@ The current HEAD is a test-only change on `main`. The previous HEAD `0e128462df7
 - No application runtime code, financial logic, schema, or production configuration changed in this fix.
 - Re-run all required workflows on the exact current HEAD before treating the browser gate as green. The result for this new HEAD is pending until the workflows finish.
 
-## Latest automated release evidence — repository HEAD `652c85f5ed72d924a10eaaba03d06eb64ce8731f`
+## Historical automated release evidence — repository HEAD `652c85f5ed72d924a10eaaba03d06eb64ce8731f`
 
 The repository HEAD is a documentation-only update over source baseline `dc13eb69f78437ab3b79b7ba92fff1360fb74cb5`. All seven workflows below completed successfully against the exact current HEAD on 2026-12-27. The GitHub branch list contains only `main`.
 
@@ -128,7 +148,7 @@ See [Phase 18 Production Readiness](phase/PHASE_18_PRODUCTION_READINESS.md) and 
 - **Campus Wallet settlement:** eligible micro-purchases (up to ₦10,000 per the wallet UI) use internal wallet escrow; the seller's proceeds are credited to PlugCredit after an authorised release. This is not a bank transfer.
 - **Paystack seller bank payout:** this is a separate stage after escrow resolution. Seller bank-account onboarding is gated by `PAYSTACK_SELLER_PAYOUT_ONBOARDING_ENABLED`. Transfer execution requires **both** GitHub Actions variable `ENABLE_AUTOMATIC_SELLER_PAYOUTS=true` and Supabase Edge secret `PAYSTACK_SELLER_PAYOUTS_ENABLED=true`. The worker intentionally skips transfers when its Edge secret is not true. The scheduled workflow runs every ten minutes but its payout job is skipped unless the repository variable is true. Current production values for these gates have not been verified in this audit.
 - **Payout status is distinct from transaction status:** `released` means escrow resolution was recorded; it does not prove the seller's bank received money. The UI correctly distinguishes pending, needs-attention, processing, failed and provider-confirmed paid states.
-- **Evidence boundary:** the normal CI runs the Paystack payout static regression and local Supabase behavior tests; browser E2E and production smoke passed on the current HEAD. The optional `test:escrow-lifecycle-integration` script exists but is not invoked by the current standard workflows. No approved live/test-mode Paystack buyer charge → escrow → handoff → seller bank transfer → provider reconciliation was recorded.
+- **Evidence boundary:** the normal CI runs the Paystack payout static regression and local Supabase behavior tests; browser E2E and production smoke passed on the current HEAD. The `test:escrow-lifecycle-integration` script is now invoked by Browser E2E and passed on `dec9d32` (run [52133833145](https://github.com/michaelkage/campus-plug67/actions/runs/52133833145)). This proves local disposable-database lifecycle behavior, not a provider-backed charge or bank transfer. No approved live/test-mode Paystack buyer charge → escrow → handoff → seller bank transfer → provider reconciliation was recorded.
 
 **Closeout gate still required:** verify onboarding and both payout execution flags in the intended environment; run an isolated Paystack test-mode deal with two authorised test users; verify webhook and scheduled reconciliation; confirm the final provider transfer status and matching financial journal entries; test cancellation/refund and failed/ambiguous payout recovery. Never use real customer funds for this validation.
 
@@ -145,9 +165,9 @@ The roadmap below records source-level evidence found in the repository. It does
 | 5 | Marketplace and listing experience | **Implemented, breadth needs verification** — listing creation/discovery/detail, SKU matching, demand broadcasts, seller inventory and location evidence modules exist. | Marketplace journey, purchase, inventory and location regressions exist; baseline CI passed. | Verify the full buyer/seller journey with non-production accounts, image storage and real-time inventory behavior. |
 | 6 | Listing integrity and trust engine | **Implemented, ongoing tuning** — image verification, trust/reputation events, listing guards and metadata scoring exist. | Listing trust-scan and trust/reputation regression scripts exist; baseline CI passed. | False-positive/abuse handling and moderation outcomes need live operational evidence. |
 | 7 | Transactions and financial ledger | **Implemented, high-risk live gate open** — transaction state machine, wallet, escrow, ledger/journal, idempotency and server-authoritative mutations exist. | Multiple ledger, transaction-state, idempotency and two-user RLS tests exist; baseline CI and local DB tests passed. | Independently authenticated staging isolation and reconciliation are still required. Never infer financial correctness from UI success. |
-| 8 | Payment and settlement | **Implemented, provider verification incomplete** — Paystack funding, webhook, escrow release, refunds, transfers and payout reconciliation functions exist. | Payment, escrow, refund and payout regression scripts exist; baseline production smoke passed. | Provider test-mode/staging journeys, webhook delivery, settlement reconciliation and operational recovery must be recorded separately. |
+| 8 | Payment and settlement | **Implemented, provider verification incomplete** — Paystack funding, webhook, escrow release, refunds, transfers and payout reconciliation functions exist. | Escrow/refund lifecycle database integration passed on `dec9d32`; payment and payout regressions plus Production Validation passed on the same commit. | Provider test-mode charge, webhook delivery, seller bank transfer, settlement reconciliation and operational recovery must be recorded separately. |
 | 9 | Rentals, gigs and service booking | **Implemented, journey coverage partial** — rental, gig, service booking and dispute surfaces exist. | Gear-rental and service-booking lifecycle regression scripts exist. | Verify end-to-end booking, cancellation, completion, refund and dispute journeys with isolated accounts. |
-| 10 | Communication | **Implemented, targeted hardening applied** — direct chat and academic groups support membership/participant-scoped RLS, media, read receipts, reactions, edit/delete/forward; direct-media delete permissions and trigger rules were tightened in migration `20261227123442_direct_chat_media_delete_guard.sql`. | Existing chat regressions passed on `fccb368`; new `direct_chat_media_delete.test.sql` and extended `chat-message-actions-regression.mjs` passed the local Supabase database behavior suite and static regression in Production Validation on `2174c7f`. | Production schema privilege check and a rollback-only authenticated SQL exercise passed on 2026-12-27. Multi-user UI test and remaining replies/reactions/typing/unread/realtime parity audit remain open. |
+| 10 | Communication | **Implemented, targeted hardening applied** — direct chat and academic groups support membership/participant-scoped RLS, media, read receipts, reactions, edit/delete/forward; direct-media delete permissions and trigger rules were tightened in migration `20261227123442_direct_chat_media_delete_guard.sql`. | Direct-chat media deletion pgTAP and message-action regression passed in Production Validation on `2174c7f`; all seven workflows including Browser E2E passed on `dec9d32`. | Production schema privilege check and rollback-only authenticated SQL exercise passed on 2026-12-27. Dedicated live multi-user chat parity remains open. |
 | 11 | Academic intelligence and timetable | **Implemented, approval-first workflow** — message parser, grouped WhatsApp intake, conflict warnings, possible-session-update detection and atomic batch publishing exist. | Parser tests and academic timetable regression exist; baseline CI passed. | Validate with authorised admin publishing and real incoming announcements. No parsed announcement should publish without explicit approval. |
 | 12 | Campus community and student engagement | **Partial** — Campus Hub, study pools, lost-and-found, gigs and community surfaces exist. | Student-workspace and study-pool related source checks exist. | Feature-by-feature accessibility, moderation, discovery and live user journeys remain to be assessed. |
 | 13 | Notifications and activity | **Implemented, delivery channels vary** — in-app notifications, deduplication, unread counts, reminders and notification navigation exist. | Notification delivery and academic reminder regression scripts exist. | Verify each configured delivery channel independently; do not imply email, SMS or push delivery unless deployed and tested. |
@@ -159,13 +179,12 @@ The roadmap below records source-level evidence found in the repository. It does
 
 Priority order; update this list as items are completed:
 
-1. **Close the new communication regression cycle:** confirm the added direct-chat media deletion pgTAP test and expanded message-action regression pass on the next exact `main` commit.
-2. **Live security boundary:** run the two-user staging authorization journey; preserve the no-cross-account and no-forged-ledger invariants.
+1. **Payments and seller closeout:** arrange an approved Paystack test-mode buyer charge → escrow → handoff → seller payout → reconciliation journey; verify refund, failed-transfer and ambiguous-recovery paths. Never use real customer funds.
+2. **Live security boundary:** run the two-user staging authorization journey; preserve the no-cross-account and no-forged-ledger invariants. The only Supabase branch remains unsuitable as staging (`MIGRATIONS_FAILED`).
 3. **Recovery evidence:** perform an isolated backup restore drill; never restore over production.
 4. **Authentication:** verify passkey registration, same-device login, cross-device login and account recovery against the production domain configuration.
-5. **Communication parity:** verify direct and academic group edit/delete/forward/reply/reaction/typing/read/unread behaviors in a live multi-user journey.
-6. **Payments:** execute approved Paystack staging journeys and reconcile provider events against the immutable ledger.
-7. **UX:** perform a targeted page-level interaction/accessibility pass and record concrete defects before changing UI.
+5. **Communication parity:** automated chat/database regression is green; verify direct and academic group edit/delete/forward/reply/reaction/typing/read/unread behaviors in a live multi-user journey.
+6. **UX:** perform a targeted page-level interaction/accessibility pass and record concrete defects before changing UI.
 
 ## Change-control rules for this ledger
 

@@ -6,7 +6,7 @@ const [chat, debuggerWidget, notifications, notificationNavigation, mediaDeleteG
   readFile(new URL('../src/components/RuntimeDebugger.tsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/pages/Notifications.jsx', import.meta.url), 'utf8'),
   readFile(new URL('../src/lib/notificationNavigation.js', import.meta.url), 'utf8'),
-  readFile(new URL('../supabase/migrations/20261227130000_direct_chat_media_delete_guard.sql', import.meta.url), 'utf8'),
+  readFile(new URL('../supabase/migrations/20261227123442_direct_chat_media_delete_guard.sql', import.meta.url), 'utf8'),
   readFile(new URL('../supabase/tests/direct_chat_media_delete.test.sql', import.meta.url), 'utf8'),
 ])
 

@@ -41,6 +41,14 @@ The current Supabase advisor completed all three check categories. Findings were
 - **Performance warnings:** the advisor reports RLS init-plan and multiple-permissive-policy warnings. These require per-policy review and should not be mass-rewritten without checking policy semantics.
 - **Staging availability:** the only Supabase branch returned is `main`, marked `MIGRATIONS_FAILED`; it is not a safe staging target. No new paid branch was created. The sole Supabase branch is marked `MIGRATIONS_FAILED`; the GitHub repository itself still has only the `main` branch.
 
+## Current HEAD and browser E2E follow-up — `d81541e159f1c48260c1396ebd2e0b5961245e6a`
+
+The current HEAD is a test-only change on `main`. The previous HEAD `0e128462df7ea101044d44eec8451843255cca89` completed six of seven workflows successfully. Browser E2E run [52128148982](https://github.com/michaelkage/campus-plug67/actions/runs/52128148982) failed one marketplace journey test at a redundant `main h1` assertion immediately after navigating to `/department`; four other Playwright tests passed, including the authenticated route traversal that visits `/department` and confirms it does not render a 404 or application-error screen. The failing assertion was not validating marketplace behavior and assumed an immediate heading on a separately loaded department workspace. It has been removed from the marketplace journey; the dedicated authenticated route traversal remains.
+
+- Test-only fix commit: `d81541e159f1c48260c1396ebd2e0b5961245e6a`.
+- No application runtime code, financial logic, schema, or production configuration changed in this fix.
+- Re-run all required workflows on the exact current HEAD before treating the browser gate as green. The result for this new HEAD is pending until the workflows finish.
+
 ## Latest automated release evidence — repository HEAD `652c85f5ed72d924a10eaaba03d06eb64ce8731f`
 
 The repository HEAD is a documentation-only update over source baseline `dc13eb69f78437ab3b79b7ba92fff1360fb74cb5`. All seven workflows below completed successfully against the exact current HEAD on 2026-12-27. The GitHub branch list contains only `main`.

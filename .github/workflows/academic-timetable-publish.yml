@@ -10,7 +10,7 @@ on:
         options:
           - University of Lagos
       payload:
-        description: JSON object or array of class sessions (course_code, title, starts_at required; university is supplied above)
+        description: JSON array of 1–30 reviewed class sessions (course_code, title, starts_at required; university is supplied above)
         required: true
         type: string
       source_message:
@@ -87,27 +87,26 @@ jobs:
 
           const sourceMessage = process.env.SOURCE_MESSAGE || ''
           if (sourceMessage.length > 12000) fail('Source message exceeds 12,000 characters.')
-          const endpoint = `${baseUrl}/rest/v1/rpc/save_academic_class_session`
-          for (const item of items) {
-            const response = await fetch(endpoint, {
-              method: 'POST',
-              headers: {
-                apikey: key,
-                Authorization: `Bearer ${key}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                p_payload: item,
-                p_source_message: sourceMessage || null,
-                p_source_group: process.env.SOURCE_GROUP || null,
-              }),
-            })
-            if (!response.ok) {
-              const detail = (await response.text()).slice(0, 500)
-              fail(`Supabase rejected ${item.course_code}: HTTP ${response.status}. ${detail}`)
-            }
-            const saved = await response.json()
-            console.log(`Published ${saved.course_code} — ${saved.starts_at} (record ${saved.id})`)
+          const endpoint = `${baseUrl}/rest/v1/rpc/save_academic_class_sessions_batch`
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              apikey: key,
+              Authorization: `Bearer ${key}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              p_payloads: items,
+              p_source_message: sourceMessage || null,
+              p_source_group: process.env.SOURCE_GROUP || null,
+            }),
+          })
+          if (!response.ok) {
+            const detail = (await response.text()).slice(0, 500)
+            fail(`Supabase rejected the class batch: HTTP ${response.status}. ${detail}`)
           }
-          console.log(`Successfully published ${items.length} academic timetable update(s).`)
+          const saved = await response.json()
+          if (!Array.isArray(saved) || saved.length !== items.length) fail('The database did not confirm every class in the batch.')
+          for (const item of saved) console.log(`Published ${item.course_code} — ${item.starts_at} (record ${item.id})`)
+          console.log(`Successfully published all ${saved.length} academic timetable update(s) atomically.`)
           NODE

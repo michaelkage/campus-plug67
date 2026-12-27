@@ -50,8 +50,11 @@ and issues a short-lived department token. Campus Plug passwords are never sent 
 Department API and are not copied into the department password store. After linking,
 students can sign in to Campus Plug with either their email or matric number using the
 same Campus Plug password; the rate-limited Edge Function resolves the matric alias to
-the linked Supabase Auth identity without revealing the account email. Students who
-prefer separate passwords can keep using the standalone `/department-login` portal.
+the linked Supabase Auth identity without revealing the account email. Linking is optional.
+Students who keep their department account separate use `/department-login` with their
+matric number and department password. For first sign-in, the temporary password is the
+student's surname in lowercase; the portal requires a new password of at least 12 characters.
+This department password is not the Campus Plug password.
 
 University identity is selected from the canonical institution directory, never typed into a profile or timetable workflow. UNILAG's confirmed `@unilag.edu.ng` and `@live.unilag.edu.ng` email domains are mapped to that same institution; Auth email confirmation is still required before membership is claimed. Existing spelling variants are normalized in stored records, and database triggers reject unknown university labels on every public table that carries a university field. The timetable publishing workflow also uses a fixed institution choice rather than accepting a university string inside its JSON payload.\n\nStudents can opt out from the Department Plug workspace at any time. Opting out disables
 Campus Plug single sign-on for the linked departmental account and revokes its active

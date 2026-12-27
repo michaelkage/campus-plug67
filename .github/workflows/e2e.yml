@@ -95,11 +95,21 @@ jobs:
       - name: Create isolated local student account
         run: node scripts/create-e2e-user.mjs
 
-      - name: Capture local Auth diagnostics after provisioning failure
+      - name: Capture local database and Auth diagnostics after failure
         if: failure()
         shell: bash
         run: |
-          docker logs --since 5m supabase_auth_etwsfdovcgofhqseejjo 2>&1 | tail -n 120
+          set +e
+          for container in supabase_db_etwsfdovcgofhqseejjo supabase_auth_etwsfdovcgofhqseejjo; do
+            echo "=== Container state: $container ==="
+            docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}} started={{.State.StartedAt}} finished={{.State.FinishedAt}} error={{.State.Error}}' "$container"
+          done
+          echo "=== Supabase containers ==="
+          docker ps -a --filter name=supabase_ --format 'table {{.Names}}\t{{.Status}}'
+          echo "=== PostgreSQL logs (last 10 minutes) ==="
+          docker logs --since 10m supabase_db_etwsfdovcgofhqseejjo 2>&1 | tail -n 120
+          echo "=== Auth logs (last 10 minutes) ==="
+          docker logs --since 10m supabase_auth_etwsfdovcgofhqseejjo 2>&1 | tail -n 120
       - name: Install Playwright test runner
         run: npm install --no-save --no-package-lock --prefer-offline @playwright/test@1.55.0
 

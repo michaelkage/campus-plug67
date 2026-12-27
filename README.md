@@ -188,6 +188,7 @@ Score range: 0–1000, starting at 500 on signup.
 - [ ] Enable Supabase Point-in-Time Recovery
 - [ ] Verify `pg_cron` routines for Anti-Ghosting features
 - [ ] Test full escrow flow with Paystack test card on staging
+- [x] Run disposable buyer/seller escrow lifecycle integration (Paystack + Campus Wallet state transitions, dispute/refund handling, idempotency and settlement races) in the Browser E2E workflow; this does not simulate a real provider charge or bank transfer
 - [ ] Run `npm run test:security:all` before release
 
 ---

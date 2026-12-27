@@ -78,6 +78,8 @@ for (const value of [
 for (const value of ['save_academic_class_sessions_batch', 'security invoker', 'jsonb_array_length', 'between 1 and 30', 'save_academic_class_session']) assert.ok(batchMigration.toLowerCase().includes(value.toLowerCase()), `Atomic timetable batch migration missing invariant: ${value}`)
 for (const value of ['parseAcademicGroupMessageBatch', 'starts', 'attendance_url', 'drive_url']) assert.ok(parser.includes(value), `Multi-class parser missing invariant: ${value}`)
 assert.ok(parserTests.includes('splits a forwarded multi-course message'), 'Parser regression must cover multiple courses and scoped links')
+assert.ok(parserTests.includes('groups WhatsApp messages and Zoom invitations'), 'Parser regression must cover WhatsApp exports and Zoom invite conflicts')
+assert.ok(parserTests.includes('extracts weekly timetable rows as undated drafts'), 'Parser regression must cover recurring timetable drafts')
 
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY:\s*['"]?eyJ/.test(workflow), 'Service-role credentials must never be hardcoded in workflow source')
 assert.ok(readme.includes('Class timetable'), 'README must document the timetable feature')

@@ -53,15 +53,16 @@ for (const name of fs.readdirSync(migrationDir)) {
 // 3. The validation workflow must remain a real clean-room gate.
 const validation = read('.github/workflows/production-validation.yml');
 if (!validation.includes('branches: [main]')) fail('Production readiness: pull requests must validate against main');
-for (const required of [
-  [/supabase(?:@[\\d.]+)?\\s+start/, 'supabase start'],
-  [/supabase(?:@[\\d.]+)?\\s+db reset --local/, 'supabase db reset --local'],
-  [/deno@2.1.4 check/, 'deno@2.1.4 check'],
-  [/gitleaks\\/gitleaks-action@v2/, 'gitleaks/gitleaks-action@v2'],
-  [/npm run typecheck/, 'npm run typecheck'],
-  [/npm run build/, 'npm run build'],
-]) {
-  if (!required[0].test(validation)) fail(`Production readiness: validation workflow lost required gate: ${required[1]}`);
+const requiredGates = [
+  [validation.includes('supabase@3.8.0 start') || validation.includes('supabase start'), 'supabase start'],
+  [validation.includes('supabase@3.8.0 db reset --local') || validation.includes('supabase db reset --local'), 'supabase db reset --local'],
+  [validation.includes('deno@2.1.4 check'), 'deno@2.1.4 check'],
+  [validation.includes('gitleaks/gitleaks-action@v2'), 'gitleaks/gitleaks-action@v2'],
+  [validation.includes('npm run typecheck'), 'npm run typecheck'],
+  [validation.includes('npm run build'), 'npm run build'],
+];
+for (const [present, required] of requiredGates) {
+  if (!present) fail(`Production readiness: validation workflow lost required gate: ${required}`);
 }
 
 // 4. Production deployment must not silently run without credential checks.

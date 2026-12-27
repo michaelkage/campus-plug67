@@ -285,13 +285,24 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
       if (f.status) fields.status = f.status
     }
 
-    const urls = [...combined.matchAll(/https?:\\/\\/[^\\s<>()]+/gi)].map(match => match[0].replace(/[),.;]+$/, ''))
-    const joinLink = urls.find(url => /zoom\\.us\\/j\\/|meet\\.google\\.com|teams\\.microsoft\\.com/i.test(url))
-    if (joinLink) fields.class_url = joinLink
-    const driveLink = urls.find(url => /drive\\.google\\.com|docs\\.google\\.com/i.test(url))
-    if (driveLink) fields.drive_url = driveLink
-    const attendanceLink = urls.find(url => /forms\\.gle|forms\\.google\\.com/i.test(url))
-    if (attendanceLink) fields.attendance_url = attendanceLink
+    const urls = [...new Set([...combined.matchAll(/https?:\/\/[^\s<>()]+/gi)].map(match => match[0].replace(/[),.;]+$/, '')))]
+    const lines = combined.split(/\r?\n/)
+    const labelled = (pattern: RegExp) => urls.filter(url => lines.some(line => line.includes(url) && pattern.test(line)))
+    const chooseLink = (candidates: string[], label: string) => {
+      if (candidates.length === 1) return candidates[0]
+      if (candidates.length > 1) batchWarnings.push(code + ': multiple ' + label + ' links were found. Choose the correct one manually.')
+      return undefined
+    }
+    const joinLinks = urls.filter(url => /zoom\.us\/j\/|meet\.google\.com|teams\.microsoft\.com/i.test(url))
+    fields.class_url = chooseLink(joinLinks, 'class join')
+    const attendanceCandidates = labelled(/attendance|registration|sign[- ]?in|check[- ]?in|form/i)
+    const attendanceLinks = attendanceCandidates.length ? attendanceCandidates : urls.filter(url => /forms\.gle|forms\.google\.com/i.test(url))
+    fields.attendance_url = chooseLink(attendanceLinks, 'attendance')
+    const driveCandidates = labelled(/drive|folder|google docs|class materials/i)
+    const driveLinks = driveCandidates.length ? driveCandidates : urls.filter(url => /drive\.google\.com|docs\.google\.com/i.test(url))
+    fields.drive_url = chooseLink(driveLinks.filter(url => url !== fields.attendance_url), 'Drive')
+    const materialsCandidates = labelled(/materials|slides|notes|resources|handout/i)
+    fields.materials_url = chooseLink(materialsCandidates.filter(url => url !== fields.attendance_url && url !== fields.drive_url), 'materials')
 
     const ranges = [...new Set(parts.flatMap(extractClockTimes))]
     const datedParts = parsedParts.filter(part => part.fields.starts_at)

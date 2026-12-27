@@ -45,6 +45,16 @@ This file is the canonical repository-wide guidance for coding agents and contri
 6. Report exactly which checks ran and their results. Never claim a test, migration, deployment or action succeeded without evidence.
 7. Do not merge pull requests, deploy Edge Functions, apply migrations or alter production settings without explicit authorization.
 
+### Repository status ledger (mandatory)
+
+- `docs/REPOSITORY_STATUS.md` is the canonical status record for implementation and verification.
+- Before starting a task, read the ledger and inspect the current source; do not assume a previous conversation's "done" claim is still accurate.
+- After every material feature, bug fix, schema, workflow or UI change, update the relevant ledger row in the same change set. Record implementation evidence separately from automated and live verification.
+- Record exact commit SHAs and workflow/run links for checks. A test file existing is not proof that it passed; a passing CI run is not proof of live production behavior.
+- Mark unresolved work as Partial, Pending verification or Blocked, with the next concrete action. Never silently promote a status.
+- Update the README feature matrix when the actual feature scope changes. If evidence becomes stale after a new commit, say so and rerun the relevant checks.
+- Do not record credentials, private student data, payment details or secrets in the ledger.
+
 ## Local tooling and secrets
 
 - Personal IDE/agent configuration belongs in local ignored files, not in the shared repository.

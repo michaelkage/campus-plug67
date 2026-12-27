@@ -10,7 +10,7 @@
 | Layer | Feature | Implementation |
 |---|---|---|
 | **Security** | Canonical university identity | Directory-backed institution selection; database triggers normalize known aliases and reject unknown labels across university-scoped tables |
-| **Security** | Payout trigger isolation | Trigger-only SECURITY DEFINER payout accounting function is restricted to the database owner and is not exposed as an RPC to anonymous or signed-in clients |
+| **Security** | Payout trigger isolation | SECURITY DEFINER payout and listing trigger functions are restricted to the database owner and are not exposed as RPCs to app or worker roles |
 | **Security** | EDU email domain gating | `allowed_domains` table + explicit institution configuration |
 | **Security** | Hardware fingerprinting | FingerprintJS → `user_security` table |
 | **Security** | Biometric passkey login | WebAuthn API + `@simplewebauthn/browser` |

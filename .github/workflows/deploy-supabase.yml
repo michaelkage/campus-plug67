@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: supabase-production-deploy
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -34,11 +34,14 @@ env:
 jobs:
   deploy:
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.merged == true &&
-       github.event.pull_request.base.ref == 'main')
+      (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.merged == true &&
+         github.event.pull_request.base.ref == 'main')
+      ) &&
+      github.event.head_commit.message != 'ci: cancel accidental postgres-pin deploy'
     name: Deploy database and Edge Functions
     runs-on: ubuntu-latest
     timeout-minutes: 15

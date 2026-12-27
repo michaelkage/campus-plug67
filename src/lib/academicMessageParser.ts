@@ -340,8 +340,13 @@ export type ExistingAcademicSession = { id: string; course_code: string; starts_
 export function findPossibleClassUpdate(incoming: Pick<AcademicMessageFields, 'course_code' | 'starts_at'>, existing: ExistingAcademicSession[]): ExistingAcademicSession | null {
   if (!incoming.course_code || !incoming.starts_at) return null
   const normalize = (value: string) => value.replace(/[^a-z0-9]/gi, '').toUpperCase()
+  const courseMatches = (left: string, right: string) => {
+    const variants = (value: string) => { const compact = normalize(value); const suffix = value.includes('-') ? normalize(value.slice(value.indexOf('-') + 1)) : compact; return new Set([compact, suffix]) }
+    const a = variants(left); const b = variants(right)
+    return [...a].some(value => b.has(value))
+  }
   const dayKey = (value: string) => { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : [date.getFullYear(), date.getMonth(), date.getDate()].join('-') }
   const incomingTime = new Date(incoming.starts_at).getTime()
-  const matches = existing.filter(item => item.id && item.status !== 'cancelled' && normalize(item.course_code) === normalize(incoming.course_code || '') && dayKey(item.starts_at) === dayKey(incoming.starts_at || '') && Math.abs(new Date(item.starts_at).getTime() - incomingTime) >= 15 * 60_000)
+  const matches = existing.filter(item => item.id && item.status !== 'cancelled' && courseMatches(item.course_code, incoming.course_code || '') && dayKey(item.starts_at) === dayKey(incoming.starts_at || '') && Math.abs(new Date(item.starts_at).getTime() - incomingTime) >= 15 * 60_000)
   return matches.length === 1 ? matches[0] : null
 }

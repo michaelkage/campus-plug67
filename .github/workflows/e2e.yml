@@ -36,9 +36,19 @@ jobs:
         run: node scripts/normalize-migrations.mjs
 
       - name: Install Supabase CLI
+        id: supabase-cli
         uses: supabase/setup-cli@v3
         with:
           version: 3.8.0
+
+      - name: Verify pinned Supabase CLI resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Setup action version: ${{ steps.supabase-cli.outputs.version }}"
+          echo "Resolved command: $(command -v supabase)"
+          supabase --version
+          npx --yes supabase@3.8.0 --version
 
       - name: Start disposable Supabase stack and apply migrations
         run: npx --yes supabase@3.8.0 start --exclude studio,mailpit

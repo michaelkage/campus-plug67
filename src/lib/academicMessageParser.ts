@@ -105,8 +105,17 @@ export function parseAcademicGroupMessage(source: string): AcademicMessageParse 
   const urls = [...text.matchAll(/https?:\/\/[^\s<>()]+/gi)].map(match => match[0].replace(/[),.;]+$/, ''))
   for (const url of urls) {
     const lower = url.toLowerCase()
-    if (!fields.drive_url && (lower.includes('drive.google.com') || lower.includes('docs.google.com'))) fields.drive_url = url
+    const line = text.split(/\r?\n/).find(candidate => candidate.includes(url))?.toLowerCase() || ''
+    const labelledAttendance = /attendance|registration|sign[- ]?in|check[- ]?in|form/.test(line)
+    const labelledDrive = /drive|folder|google docs|class materials/.test(line)
+    const labelledClass = /online class|meeting|join link|zoom|meet|teams/.test(line)
+    const labelledMaterials = /materials|slides|notes|resources|handout/.test(line)
+    if (labelledAttendance && !fields.attendance_url) fields.attendance_url = url
+    else if (labelledDrive && !fields.drive_url) fields.drive_url = url
+    else if (labelledClass && !fields.class_url) fields.class_url = url
+    else if (labelledMaterials && !fields.materials_url) fields.materials_url = url
     else if (!fields.attendance_url && (lower.includes('forms.gle') || lower.includes('forms.google.com'))) fields.attendance_url = url
+    else if (!fields.drive_url && (lower.includes('drive.google.com') || lower.includes('docs.google.com'))) fields.drive_url = url
     else if (!fields.class_url && /(meet\.google|zoom\.us|teams\.microsoft)/.test(lower)) fields.class_url = url
     else if (!fields.materials_url) fields.materials_url = url
   }
@@ -125,4 +134,30 @@ export function parseAcademicGroupMessage(source: string): AcademicMessageParse 
   if (!fields.starts_at) warnings.push('Class date/time was not confidently detected.')
   if (!urls.length) warnings.push('No links were found. Add attendance, class, Drive or materials links if the message contains them.')
   return { fields, warnings }
+}
+
+
+export type AcademicMessageBatchParse = {
+  sessions: AcademicMessageParse[]
+  warnings: string[]
+}
+
+/** Split a forwarded message into course sections with links scoped to each section. */
+export function parseAcademicGroupMessageBatch(source: string): AcademicMessageBatchParse {
+  const lines = source.split(/\r?\n/)
+  const heading = /^\s*(?:[-*•]\s*)?([A-Z]{2,5})\s*[- ]?\s*(\d{2,4}[A-Z]?)\s*(?:[-:|–—]\s*.*)?\s*$/i
+  const starts = lines.flatMap((line, index) => heading.test(line) ? [index] : [])
+  if (starts.length <= 1) return { sessions: [parseAcademicGroupMessage(source)], warnings: [] }
+
+  const preamble = lines.slice(0, starts[0]).filter(line =>
+    /^\s*(?:date|day|time|schedule)\s*[:=-]/i.test(line) && !/https?:\/\//i.test(line),
+  )
+  const sessions = starts.map((start, index) => {
+    const end = starts[index + 1] ?? lines.length
+    return parseAcademicGroupMessage([...preamble, ...lines.slice(start, end)].join('\n'))
+  })
+  const warnings: string[] = []
+  if (preamble.length) warnings.push('Date/time details before the first course heading were applied to every class. Confirm that they really are shared.')
+  if (lines.slice(0, starts[0]).some(line => /https?:\/\//i.test(line))) warnings.push('Links before the first course heading were not assigned. Move each link into its class section.')
+  return { sessions, warnings }
 }

@@ -244,7 +244,7 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
     } else if (foundCode && /(topic:|join zoom meeting|meeting id:)/i.test(body)) {
       currentCode = foundCode
       grouped.set(currentCode, [...(grouped.get(currentCode) || []), body])
-    } else if (currentCode && /attendance|don't go offline|do not go offline|presence will be taken|zoom link|connection issues|class is still/i.test(body)) {
+    } else if (currentCode && /attendance|don't go offline|do not go offline|presence will be taken|zoom link|connection issues|class is still|join zoom meeting|zoom\\.us\\/j\\//i.test(body)) {
       grouped.set(currentCode, [...(grouped.get(currentCode) || []), body])
     } else {
       ignoredMessages++

@@ -48,7 +48,7 @@ describe('parseAcademicGroupMessage', () => {
       'Time: 1pm - 3pm',
       'Attendance: https://forms.google.com/mth302',
       'Drive: https://drive.google.com/drive/folders/mth302',
-    ].join('\\n'))
+    ].join('\n'))
     expect(result.sessions).toHaveLength(2)
     expect(result.sessions[0].fields.course_code).toBe('CSC 301')
     expect(result.sessions[0].fields.attendance_url).toContain('csc301')

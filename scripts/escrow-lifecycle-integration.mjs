@@ -380,8 +380,27 @@ async function run() {
   });
   failIfError(refundResult.error, "Paystack escrow cancellation after provider refund claim");
   assert.equal((await getTransaction(providerRefund.id)).status, "cancelled");
-  assert.equal(await getListingStatus(providerRefund.listing_id), "active");
+  assert.equal(await getListingStatus(providerRefund.listing_id), "sold",
+    "listing must remain unavailable until Paystack confirms the refund");
   assert.equal(await getBalance(buyer.id), buyerBalanceBeforeRefund);
+  assert.equal(await ledgerCount(providerRefund.id, "Escrow refund"), 0);
+
+  // Only the provider's confirmed success event may restore the listing.
+  const providerConfirmation = await rpc("record_paystack_refund", {
+    p_transaction_reference: (await admin.from("transactions")
+      .select("paystack_ref").eq("id", providerRefund.id).single()).data.paystack_ref,
+    p_refund_reference: `CP-REFUND-CONFIRMED-${randomUUID()}`,
+    p_status: "processed",
+    p_amount: amount,
+    p_currency: "NGN",
+  });
+  failIfError(providerConfirmation.error, "record confirmed Paystack refund");
+  assert.equal(providerConfirmation.data.status, "processed");
+  assert.equal((await getTransaction(providerRefund.id)).refund_status, "processed");
+  assert.equal(await getListingStatus(providerRefund.listing_id), "active",
+    "confirmed provider refund should restore the listing");
+  assert.equal(await getBalance(buyer.id), buyerBalanceBeforeRefund,
+    "provider refund must not also credit PlugCredit");
   assert.equal(await ledgerCount(providerRefund.id, "Escrow refund"), 0);
 
   // Race the refund claim against automatic settlement. Exactly one path may win.

@@ -24,6 +24,17 @@ describe('parseAcademicGroupMessage', () => {
     expect(result.fields.attendance_url).toContain('forms.google.com')
   })
 
+  it('accepts common Nigerian day-first dates with ordinal suffixes and a comma', () => {
+    const result = parseAcademicGroupMessage([
+      'CSC 302 - Algorithms',
+      'Date: 12th January, 2027',
+      'Time: 10am - 12pm',
+      'Venue: LT3',
+    ].join('\\n'))
+    expect(result.fields.starts_at).toBe('2027-01-12T10:00')
+    expect(result.fields.ends_at).toBe('2027-01-12T12:00')
+  })
+
   it('does not invent a date or time when the message is ambiguous', () => {
     const result = parseAcademicGroupMessage('CSC 201 - Programming\nVenue: LT2\nTime will be announced')
     expect(result.fields.starts_at).toBeUndefined()

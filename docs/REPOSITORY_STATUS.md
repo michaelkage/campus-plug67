@@ -23,21 +23,21 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Repository: `michaelkage/campus-plug67`
 - Default branch: `main`
 - Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
-- Source baseline reviewed for this ledger: `b71003af978f3a73f449893676a7d7bfc17e3de1`
+- Source baseline reviewed for this ledger: `3a262139296a59853cecac5f9da60b0869dce604`
 - Review date: 2026-12-27
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
 ## Live security-advisor review — 2026-12-27
 
-The current Supabase advisor completed all three check categories. Findings were inspected against the live catalog rather than treated as automatic migration instructions.
+The current Supabase advisor completed all three check categories. Findings were inspected against the live catalog rather than treated as automatic migration instructions. After the payout-function revocation, the advisor no longer lists that function; the anonymous SECURITY DEFINER warning count fell from four to three and the authenticated warning count from 58 to 57.
 
-- **Payout trigger exposure (actionable):** `public.credit_seller_earnings_after_external_payout()` is a `SECURITY DEFINER` trigger function, but its default ACL allowed `PUBLIC` execution. The source migration `20261227160000_restrict_trigger_only_payout_function.sql` now revokes execution from `PUBLIC`, `anon`, and `authenticated`; the matching pgTAP test and escrow static regression are committed. Live application and post-change verification are pending.
+- **Payout trigger exposure (actionable):** `public.credit_seller_earnings_after_external_payout()` is a `SECURITY DEFINER` trigger function, but its default ACL allowed `PUBLIC` execution. The source migration `20261227134459_restrict_trigger_only_payout_function.sql` was applied live (hosted migration version `20261227134459`). Live catalog verification confirms `anon` and `authenticated` both have `EXECUTE=false`, the ACL is owner-only (`postgres`), and `trg_credit_seller_earnings_after_external_payout` remains enabled. The matching pgTAP test and escrow static regression are committed; CI on the updated source is pending.
 - **Public profile view (intentional design, re-reviewed):** `public.public_profiles` is a security-barrier view over a deliberately narrow public-safe profile projection. Changing it to invoker semantics would remove the intended public lookup behavior; keep this as a documented, reviewed advisor finding rather than blindly changing it.
 - **PostGIS reference table:** `public.spatial_ref_sys` is a PostGIS reference table with SELECT but no INSERT for anon; this is reference metadata, not user data. No blanket RLS change was applied.
 - **Password protection:** Supabase reports leaked-password protection disabled. This is a dashboard Auth setting and cannot be safely enabled through the database migration; it remains an operational security follow-up.
 - **Performance warnings:** the advisor reports RLS init-plan and multiple-permissive-policy warnings. These require per-policy review and should not be mass-rewritten without checking policy semantics.
-- **Staging availability:** the only Supabase branch returned is `main`, marked `MIGRATIONS_FAILED`; it is not a safe staging target. No new paid branch was created.
+- **Staging availability:** the only Supabase branch returned is `main`, marked `MIGRATIONS_FAILED`; it is not a safe staging target. No new paid branch was created. The sole Supabase branch is marked `MIGRATIONS_FAILED`; the GitHub repository itself still has only the `main` branch.
 
 ## Latest release evidence — source baseline `2174c7f`
 

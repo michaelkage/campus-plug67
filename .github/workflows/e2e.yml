@@ -53,6 +53,7 @@ jobs:
           {
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
             echo "VITE_SUPABASE_URL=$API_URL"
             echo "VITE_SUPABASE_ANON_KEY=$ANON_KEY"
           } >> "$GITHUB_ENV"
@@ -78,6 +79,9 @@ jobs:
           cat "$RUNNER_TEMP/security-gate.log"
           echo "Local security gate did not become ready." >&2
           exit 1
+
+      - name: Verify disposable buyer/seller escrow lifecycle
+        run: npm run test:escrow-lifecycle-integration
 
       - name: Generate ephemeral E2E credentials
         shell: bash

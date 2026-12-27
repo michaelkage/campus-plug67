@@ -23,7 +23,7 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Repository: `michaelkage/campus-plug67`
 - Default branch: `main`
 - Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
-- Source baseline reviewed for this ledger: `9061d5bbaa644e5b07ac89c00a7f2e6e666eb474`
+- Source baseline reviewed for this ledger: `ca371abe4c08f4ca7d68c27dd386e62f71b23f26`
 - Review date: 2026-12-27
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
@@ -57,6 +57,14 @@ These are deliberately not inferred from a green CI run:
 
 See [Phase 18 Production Readiness](phase/PHASE_18_PRODUCTION_READINESS.md) and [Backup Restore Drill](phase/BACKUP_RESTORE_DRILL.md).
 
+## Live database patch evidence — 2026-12-27
+
+- Applied migration `20261227123442_direct_chat_media_delete_guard` to Supabase project `etwsfdovcgofhqseejjo`; migration history confirms version `20261227123442`.
+- Live privilege inspection confirmed `authenticated` has **no table-wide UPDATE** on `public.messages`; only the required `read`, `content` and media metadata columns are updateable. `deleted_at` remains non-updateable directly, and `messages_guard_immutable` is enabled.
+- A rollback-only SQL exercise using temporary test identities passed: sender edit synchronized legacy `body`; expired deletion was rejected; in-window soft deletion replaced the body/content and cleared all attachment metadata; attempts to restore media on a deleted message and receiver edits were rejected. The transaction was rolled back; no real messages or accounts were changed.
+- `supabase/tests/direct_chat_media_delete.test.sql` contains the durable 12-assertion pgTAP version; the production project does not expose pgTAP, so that exact file remains for the local CI database test rather than being represented as a production pgTAP run.
+- The extended `scripts/chat-message-actions-regression.mjs` checks the UI, SQL guard, grants and pgTAP test source. Its next CI result is pending.
+
 ## Implementation ledger
 
 The roadmap below records source-level evidence found in the repository. It does not imply every sub-feature is complete or has passed a live test.
@@ -72,7 +80,7 @@ The roadmap below records source-level evidence found in the repository. It does
 | 7 | Transactions and financial ledger | **Implemented, high-risk live gate open** — transaction state machine, wallet, escrow, ledger/journal, idempotency and server-authoritative mutations exist. | Multiple ledger, transaction-state, idempotency and two-user RLS tests exist; baseline CI and local DB tests passed. | Independently authenticated staging isolation and reconciliation are still required. Never infer financial correctness from UI success. |
 | 8 | Payment and settlement | **Implemented, provider verification incomplete** — Paystack funding, webhook, escrow release, refunds, transfers and payout reconciliation functions exist. | Payment, escrow, refund and payout regression scripts exist; baseline production smoke passed. | Provider test-mode/staging journeys, webhook delivery, settlement reconciliation and operational recovery must be recorded separately. |
 | 9 | Rentals, gigs and service booking | **Implemented, journey coverage partial** — rental, gig, service booking and dispute surfaces exist. | Gear-rental and service-booking lifecycle regression scripts exist. | Verify end-to-end booking, cancellation, completion, refund and dispute journeys with isolated accounts. |
-| 10 | Communication | **Implemented, targeted hardening applied** — direct chat and academic groups support membership/participant-scoped RLS, media, read receipts, reactions, edit/delete/forward; direct-media delete permissions and trigger rules were tightened in migration `20261227130000_direct_chat_media_delete_guard.sql`. | Existing chat regressions passed on `fccb368`; new `direct_chat_media_delete.test.sql` and extended `chat-message-actions-regression.mjs` are committed on `9061d5b` but await the next CI run. | Production schema privilege check and a rollback-only authenticated SQL exercise passed on 2026-12-27. Multi-user UI test and remaining replies/reactions/typing/unread/realtime parity audit remain open. |
+| 10 | Communication | **Implemented, targeted hardening applied** — direct chat and academic groups support membership/participant-scoped RLS, media, read receipts, reactions, edit/delete/forward; direct-media delete permissions and trigger rules were tightened in migration `20261227123442_direct_chat_media_delete_guard.sql`. | Existing chat regressions passed on `fccb368`; new `direct_chat_media_delete.test.sql` and extended `chat-message-actions-regression.mjs` are committed on `9061d5b` but await the next CI run. | Production schema privilege check and a rollback-only authenticated SQL exercise passed on 2026-12-27. Multi-user UI test and remaining replies/reactions/typing/unread/realtime parity audit remain open. |
 | 11 | Academic intelligence and timetable | **Implemented, approval-first workflow** — message parser, grouped WhatsApp intake, conflict warnings, possible-session-update detection and atomic batch publishing exist. | Parser tests and academic timetable regression exist; baseline CI passed. | Validate with authorised admin publishing and real incoming announcements. No parsed announcement should publish without explicit approval. |
 | 12 | Campus community and student engagement | **Partial** — Campus Hub, study pools, lost-and-found, gigs and community surfaces exist. | Student-workspace and study-pool related source checks exist. | Feature-by-feature accessibility, moderation, discovery and live user journeys remain to be assessed. |
 | 13 | Notifications and activity | **Implemented, delivery channels vary** — in-app notifications, deduplication, unread counts, reminders and notification navigation exist. | Notification delivery and academic reminder regression scripts exist. | Verify each configured delivery channel independently; do not imply email, SMS or push delivery unless deployed and tested. |
@@ -84,7 +92,7 @@ The roadmap below records source-level evidence found in the repository. It does
 
 Priority order; update this list as items are completed:
 
-1. **Close the new communication regression cycle:** run the added direct-chat media deletion pgTAP test and expanded message-action regression on the next exact `main` commit.
+1. **Close the new communication regression cycle:** confirm the added direct-chat media deletion pgTAP test and expanded message-action regression pass on the next exact `main` commit.
 2. **Live security boundary:** run the two-user staging authorization journey; preserve the no-cross-account and no-forged-ledger invariants.
 3. **Recovery evidence:** perform an isolated backup restore drill; never restore over production.
 4. **Authentication:** verify passkey registration, same-device login, cross-device login and account recovery against the production domain configuration.

@@ -58,6 +58,51 @@ describe('parseAcademicGroupMessage', () => {
     expect(result.sessions[1].fields.drive_url).toContain('mth302')
   })
 
+
+  it('groups WhatsApp messages and Zoom invitations by course without using chat timestamps as class dates', () => {
+    const source = [
+      '[27/11, 10:51 am] +234 706 283 8454: Less than 10 mins to go @all',
+      '[27/11, 12:09 pm] +234 706 283 8454: Please no one should drop their names or reg number on the call, the time for that will be announced.',
+      '[02/12, 3:10 pm] +234 706 283 8454: Good afternoon! The FES-111 online class has been shifted to 4pm-6pm. The zoom link will be sent soon.',
+      '[02/12, 4:05 pm] +234 706 283 8454: The lecturer is experiencing connection issues. The class is still going to be held today.',
+      '[02/12, 4:05 pm] +234 706 283 8454: Note: attendance will be taken in today’s class.',
+      'Simeon is inviting you to a scheduled Zoom meeting.',
+      'Topic: FES111',
+      'Time: Nov 25, 2026 11:00 AM West Central Africa',
+      'Weekly: https://us02web.zoom.us/meeting/example/ics?token=secret',
+      'Join Zoom Meeting',
+      'https://us02web.zoom.us/j/87975473589?pwd=example',
+      'Omerah Zion Ugbedeojo is inviting you to a scheduled Zoom meeting.',
+      'Join Zoom Meeting',
+      'https://us05web.zoom.us/j/87493128166?pwd=example',
+    ].join('\n')
+    const result = parseAcademicGroupMessageBatch(source)
+    expect(result.sessions).toHaveLength(1)
+    expect(result.sessions[0].fields.course_code).toBe('FES 111')
+    expect(result.sessions[0].fields.attendance_required).toBe(true)
+    expect(result.sessions[0].fields.class_url).toContain('/j/87975473589')
+    expect(result.sessions[0].fields.class_url).not.toContain('/ics')
+    expect(result.sessions[0].fields.starts_at).toBeUndefined()
+    expect(result.warnings.some(warning => warning.includes('conflicting class times'))).toBe(true)
+    expect(result.ignoredMessages).toBeGreaterThanOrEqual(2)
+  })
+
+  it('extracts weekly timetable rows as undated drafts, never invented calendar occurrences', () => {
+    const result = parseAcademicGroupMessageBatch([
+      'Monday',
+      '8:00 AM - 10:00 AM: AMS101 Lecture (DLI, 1st Floor, Block B, Room 3)',
+      '9:00 AM - 10:00 AM: CHM-CM101 Lecture (Virtual Class)',
+      'Tuesday',
+      '1:00 PM - 3:00 PM: BUD101 Lecture (Environmental Science Faculty Auditorium)',
+    ].join('\n'))
+    expect(result.sessions).toHaveLength(3)
+    expect(result.sessions[0].fields.course_code).toBe('AMS 101')
+    expect(result.sessions[0].fields.venue).toContain('DLI')
+    expect(result.sessions[0].fields.starts_at).toBeUndefined()
+    expect(result.sessions[0].warnings[0]).toContain('Recurring weekly block')
+    expect(result.warnings[0]).toContain('baseline weekly timetable')
+  })
+
   it('does not invent a date or time when the message is ambiguous', () => {
     const result = parseAcademicGroupMessage('CSC 201 - Programming\nVenue: LT2\nTime will be announced')
     expect(result.fields.starts_at).toBeUndefined()

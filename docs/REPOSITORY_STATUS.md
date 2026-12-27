@@ -28,6 +28,16 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
+## Browser E2E infrastructure diagnosis and fix — `47d1e3f879f38c5db17ecdf56ff082c79f3f797e`
+
+The Browser E2E run [52162583100](https://github.com/michaelkage/campus-plug67/actions/runs/52162583100) failed during isolated student account creation. Auth's own logs identify the underlying failure as PostgreSQL refusing connections with `SQLSTATE 57P03` (`the database system is not accepting connections`), not an email uniqueness, profile trigger, password, or user metadata defect.
+
+Root cause in `.github/workflows/e2e.yml`: the job ran `supabase start` and then immediately ran `supabase db reset --local`. The startup logs show the local database initialized and applied the full migration set during `supabase start`; the explicit second reset replayed the migration set again while the Auth service was already running. Auth requests during that second database reset hit PostgreSQL's recovery/unavailable window. The escrow lifecycle integration completed successfully immediately before account provisioning, which is consistent with a test-stack lifecycle race rather than escrow logic failure.
+
+**Fix committed:** `47d1e3f` removes the redundant `supabase db reset --local` and names the step `Start disposable Supabase stack and apply migrations`. Supabase CLI startup is now the single initialization/migration path for the disposable stack. This retains the real Auth admin account-creation step and does not weaken test coverage.
+
+**Verification pending:** the new Browser E2E and full CI workflows must pass on `47d1e3f` before this fix is considered verified. Previous exact-commit result on `4d317b7`: Campus Plug CI and Production Validation passed; Browser E2E failed only at E2E user provisioning due the database availability race. The escrow database integration passed immediately before that failure. Branch list still contains only `main`.
+
 ## Latest automated release evidence — `dec9d32ef8cc9fb1f0bd0b9be65991d10060b550`
 
 All seven push-triggered workflows completed successfully against the exact same `main` commit on 2026-12-27. The GitHub branch list contains only `main`.

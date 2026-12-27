@@ -22,7 +22,6 @@ const users = [];
 const listingIds = [];
 const transactionIds = [];
 const caseIds = [];
-const fundingReferences = [];
 
 function failIfError(error, context) {
   if (error) throw new Error(`${context}: ${error.message}`);
@@ -97,7 +96,6 @@ async function createTransaction({
 
 async function createWalletHold(transaction, buyer, seller) {
   const fundingReference = randomUUID();
-  fundingReferences.push(fundingReference);
   await insertRow("plug_credit_ledger", {
     user_id: buyer.id,
     amount: amount * 2,
@@ -447,12 +445,8 @@ async function cleanup() {
     await admin.from("messages").delete().in("transaction_id", transactionIds);
     await admin.from("wallet_escrow_holds").delete().in("transaction_id", transactionIds);
     await admin.from("scheduled_jobs").delete().in("entity_id", transactionIds);
-    await admin.from("plug_credit_ledger").delete().in("reference_id", transactionIds);
     await admin.from("audit_logs").delete().in("entity_id", [...transactionIds, ...caseIds]);
     await admin.from("transactions").delete().in("id", transactionIds);
-  }
-  if (fundingReferences.length) {
-    await admin.from("plug_credit_ledger").delete().in("reference_id", fundingReferences);
   }
   if (userIds.length) {
     await admin.from("notifications").delete().in("user_id", userIds);
@@ -460,7 +454,13 @@ async function cleanup() {
     await admin.from("audit_logs").delete().in("user_id", userIds);
   }
   if (listingIds.length) await admin.from("listings").delete().in("id", listingIds);
-  for (const userId of userIds) await admin.auth.admin.deleteUser(userId);
+
+  // The PlugCredit and financial_ledger mirrors are append-only accounting
+  // evidence. Their user_id FK is RESTRICT by design, so do not delete either
+  // the ledger rows or their temporary Auth owners. This entire local Supabase
+  // stack is disposable and is stopped by the workflow after the integration
+  // test; preserving these fixtures keeps the journal internally consistent.
+  console.log(`Preserved ${userIds.length} disposable test users with append-only financial history for local stack teardown.`);
 }
 
 try {

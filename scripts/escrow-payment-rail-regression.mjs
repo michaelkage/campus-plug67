@@ -91,6 +91,7 @@ assert.ok(disputeFunction.includes('admin.rpc("resolve_dispute_verdict"'),
 
 
 const payoutPresentation = read('supabase/migrations/20261112110000_separate_escrow_resolution_from_seller_payout.sql');
+const payoutPrivilegeMigration = read('supabase/migrations/20261227160000_restrict_trigger_only_payout_function.sql');
 const triggerDefinition = extract(payoutPresentation, 'handle_transaction_update');
 const profileStatsStart = payoutPresentation.indexOf('CREATE OR REPLACE FUNCTION private.get_public_profile_stats');
 assert.notEqual(profileStatsStart, -1, 'Missing payout-aware public profile stats helper');
@@ -119,5 +120,7 @@ assert.ok(earningsTrigger.includes("NEW.payment_verified IS DISTINCT FROM true")
   'External earnings must require a verified payment');
 assert.ok(earningsTrigger.includes("COALESCE(NEW.payment_method, 'paystack') <> 'campus_wallet'"),
   'External payout earnings trigger must not double-credit Campus Wallet proceeds');
+assert.ok(payoutPrivilegeMigration.includes('FROM PUBLIC, anon, authenticated'),
+  'The trigger-only payout function must not be executable through the public RPC surface');
 
 console.log('Escrow payment-rail integrity regression checks passed.');

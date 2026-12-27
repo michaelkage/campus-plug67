@@ -30,7 +30,15 @@ const { data, error } = await admin.auth.admin.createUser({
   },
 })
 
-if (error) throw new Error(`Unable to create isolated E2E user: ${error.message}`)
+if (error) {
+  process.stderr.write(JSON.stringify({
+    message: error.message,
+    status: error.status ?? null,
+    code: error.code ?? null,
+    name: error.name ?? null,
+  }) + '\n')
+  throw new Error(`Unable to create isolated E2E user: ${error.message}`)
+}
 if (!data.user) throw new Error('Supabase Auth did not return the E2E user')
 
 const { error: profileError } = await admin

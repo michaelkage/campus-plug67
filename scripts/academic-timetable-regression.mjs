@@ -3,6 +3,9 @@ import fs from 'node:fs'
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261225130000_academic_timetable_ingestion.sql')
+const batchMigration = read('../supabase/migrations/20261227121000_academic_timetable_atomic_batch_publishing.sql')
+const parser = read('../src/lib/academicMessageParser.ts')
+const parserTests = read('../src/lib/academicMessageParser.test.ts')
 const page = read('../src/pages/Timetable.tsx')
 const app = read('../src/App.tsx')
 const nav = read('../src/components/layout/BottomNav.jsx')
@@ -62,15 +65,20 @@ for (const value of [
   'workflow_dispatch:',
   'SUPABASE_URL',
   'SUPABASE_SERVICE_ROLE_KEY',
-  'save_academic_class_session',
+  'save_academic_class_sessions_batch',
   'between 1 and 30 class sessions',
   'source_message',
   'http:',
   'https:',
 ]) assert.ok(workflow.includes(value), `Timetable publisher workflow missing invariant: ${value}`)
 
+for (const value of ['save_academic_class_sessions_batch', 'security invoker', 'jsonb_array_length', 'between 1 and 30', 'save_academic_class_session']) assert.ok(batchMigration.toLowerCase().includes(value.toLowerCase()), `Atomic timetable batch migration missing invariant: ${value}`)
+for (const value of ['parseAcademicGroupMessageBatch', 'starts', 'attendance_url', 'drive_url']) assert.ok(parser.includes(value), `Multi-class parser missing invariant: ${value}`)
+assert.ok(parserTests.includes('splits a forwarded multi-course message'), 'Parser regression must cover multiple courses and scoped links')
+
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY:\s*['"]?eyJ/.test(workflow), 'Service-role credentials must never be hardcoded in workflow source')
 assert.ok(readme.includes('Class timetable'), 'README must document the timetable feature')
+assert.ok(readme.includes('one atomic database transaction'), 'README must document atomic batch publishing')
 assert.ok(rlsTest.includes('select plan(19);'), 'Timetable RLS regression must run with a complete pgTAP assertion plan')
 assert.ok(rlsTest.includes('service_role'), 'Timetable RLS regression must exercise the protected workflow publisher')
 console.log('Academic timetable ingestion regression checks passed.')

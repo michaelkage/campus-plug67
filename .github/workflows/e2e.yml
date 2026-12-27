@@ -40,10 +40,8 @@ jobs:
         with:
           version: 2.119.0
 
-      - name: Start disposable Supabase database
-        run: |
-          supabase start --exclude studio,mailpit
-          supabase db reset --local
+      - name: Start disposable Supabase stack and apply migrations
+        run: supabase start --exclude studio,mailpit
 
       - name: Export local Supabase credentials
         shell: bash

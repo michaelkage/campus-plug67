@@ -30,7 +30,7 @@ describe('parseAcademicGroupMessage', () => {
       'Date: 12th January, 2027',
       'Time: 10am - 12pm',
       'Venue: LT3',
-    ].join('\\n'))
+    ].join('\n'))
     expect(result.fields.starts_at).toBe('2027-01-12T10:00')
     expect(result.fields.ends_at).toBe('2027-01-12T12:00')
   })

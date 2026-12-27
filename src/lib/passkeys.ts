@@ -15,7 +15,7 @@ export function passkeysAvailableOnThisOrigin(): boolean {
   if (typeof window === 'undefined' || !window.isSecureContext) return false
   if (!('PublicKeyCredential' in window) || !navigator.credentials) return false
   const host = window.location.hostname.toLowerCase()
-  return host === PRODUCTION_RP_HOST || host === 'localhost' || host === '127.0.0.1'
+  return host === PRODUCTION_RP_HOST || host === 'localhost'
 }
 
 function explainPasskeyError(error: unknown): string {

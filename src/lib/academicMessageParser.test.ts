@@ -80,8 +80,8 @@ describe('parseAcademicGroupMessage', () => {
     expect(result.sessions).toHaveLength(1)
     expect(result.sessions[0].fields.course_code).toBe('FES 111')
     expect(result.sessions[0].fields.attendance_required).toBe(true)
-    expect(result.sessions[0].fields.class_url).toContain('/j/87975473589')
-    expect(result.sessions[0].fields.class_url).not.toContain('/ics')
+    expect(result.sessions[0].fields.class_url).toBeUndefined()
+    expect(result.warnings.some(warning => warning.includes('multiple class join links'))).toBe(true)
     expect(result.sessions[0].fields.starts_at).toBeUndefined()
     expect(result.warnings.some(warning => warning.includes('conflicting class times'))).toBe(true)
     expect(result.ignoredMessages).toBeGreaterThanOrEqual(2)
@@ -89,15 +89,14 @@ describe('parseAcademicGroupMessage', () => {
 
   it('extracts weekly timetable rows as undated drafts, never invented calendar occurrences', () => {
     const result = parseAcademicGroupMessageBatch([
-      'Monday',
-      '8:00 AM - 10:00 AM: AMS101 Lecture (DLI, 1st Floor, Block B, Room 3)',
-      '9:00 AM - 10:00 AM: CHM-CM101 Lecture (Virtual Class)',
+      'Monday 8:00 AM - 10:00 AM: AMS101 Lecture (DLI, 1st Floor, Block B, Room 3) 9:00 AM - 10:00 AM: CHM-CM101 Lecture (Virtual Class)',
       'Tuesday',
       '1:00 PM - 3:00 PM: BUD101 Lecture (Environmental Science Faculty Auditorium)',
     ].join('\n'))
     expect(result.sessions).toHaveLength(3)
     expect(result.sessions[0].fields.course_code).toBe('AMS 101')
     expect(result.sessions[0].fields.venue).toContain('DLI')
+    expect(result.sessions[1].fields.course_code).toBe('CHM-CM 101')
     expect(result.sessions[0].fields.starts_at).toBeUndefined()
     expect(result.sessions[0].warnings[0]).toContain('Recurring weekly block')
     expect(result.warnings[0]).toContain('baseline weekly timetable')

@@ -53,6 +53,21 @@ describe('offline outbox replay policy', () => {
     expect(rows).toHaveLength(1)
   })
 
+  it('runs separate account queue passes without sharing an in-flight lock', async () => {
+    let releaseFirst: ((value: any[]) => void) | undefined
+    list.mockImplementation((ownerId: string) => ownerId === 'buyer-1'
+      ? new Promise(resolve => { releaseFirst = resolve })
+      : Promise.resolve(rows.filter(row => row.ownerId === ownerId && row.status !== 'synced')))
+
+    const first = syncOfflineQueue('buyer-1')
+    const second = syncOfflineQueue('buyer-2')
+    await Promise.resolve()
+
+    expect(list).toHaveBeenCalledTimes(2)
+    releaseFirst?.([])
+    await Promise.all([first, second])
+  })
+
   it('does not dispatch unknown or financial queue operation types', async () => {
     rows.push({ id: 'wallet-transfer:1', ownerId: 'buyer-1', kind: 'wallet-transfer', payload: { amount: 10 }, status: 'queued', updatedAt: Date.now() })
     rows.push({ id: 'chat-send:1', ownerId: 'buyer-1', kind: 'chat-send', payload: { content: 'hello' }, status: 'queued', updatedAt: Date.now() })

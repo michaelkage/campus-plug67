@@ -6,7 +6,7 @@ import { CalendarDays, Clock3, MapPin, BookOpen, ExternalLink, FileText, ShieldC
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
-import { parseAcademicGroupMessage, parseAcademicGroupMessageBatch } from '@/lib/academicMessageParser'
+import { findPossibleClassUpdate, parseAcademicGroupMessage, parseAcademicGroupMessageBatch } from '@/lib/academicMessageParser'
 import { departmentSessions as fetchDepartmentSessions, getDepartmentToken, type DepartmentSession } from '@/lib/departmentApi'
 
 type SessionStatus = 'scheduled' | 'cancelled' | 'completed'
@@ -77,6 +77,8 @@ export default function Timetable() {
   const [parseWarnings, setParseWarnings] = useState<string[]>([])
   const [batchForms, setBatchForms] = useState<SessionForm[]>([])
   const [batchWarnings, setBatchWarnings] = useState<string[]>([])
+  const [updateSuggestions, setUpdateSuggestions] = useState<Array<{ index: number; existing: SessionRow }>>([])
+  const [singleUpdateSuggestion, setSingleUpdateSuggestion] = useState<SessionRow | null>(null)
   const [saving, setSaving] = useState(false)
 
   const { data: campusSessions = [], isLoading, isError, refetch } = useQuery<SessionRow[]>({
@@ -87,6 +89,7 @@ export default function Timetable() {
         .from('academic_class_sessions')
         .select('*')
         .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString())
+        .lte('starts_at', new Date(Date.now() + 180 * 86400000).toISOString())
         .order('starts_at', { ascending: true })
         .limit(120)
       if (error) throw error
@@ -184,6 +187,8 @@ export default function Timetable() {
     setParseWarnings([])
     setBatchForms([])
     setBatchWarnings([])
+    setUpdateSuggestions([])
+    setSingleUpdateSuggestion(null)
     setShowEditor(true)
   }
   const openEdit = (item: SessionRow) => {
@@ -240,6 +245,8 @@ export default function Timetable() {
         verification_status: 'provisional' as VerificationStatus,
       }))
       setBatchForms(next)
+      setUpdateSuggestions(next.flatMap((item, index) => { const match = findPossibleClassUpdate(item, campusSessions); return match ? [{ index, existing: match as SessionRow }] : [] }))
+      setSingleUpdateSuggestion(null)
       setBatchWarnings([...batch.warnings, ...batch.sessions.flatMap((session, index) => session.warnings.map(warning => `Class ${index + 1}: ${warning}`))])
       setParseWarnings([])
       toast.success(`${next.length} class updates extracted. Review each one below.`)
@@ -249,6 +256,7 @@ export default function Timetable() {
     setBatchWarnings([])
     const parsed = batch.sessions[0] || parseAcademicGroupMessage(sourceMessage)
     const fields = parsed.fields
+    setSingleUpdateSuggestion(findPossibleClassUpdate(fields, campusSessions) as SessionRow | null)
     if (fields.course_code) setField('course_code', fields.course_code)
     if (fields.title) setField('title', fields.title)
     if (fields.lecturer) setField('lecturer', fields.lecturer)
@@ -447,7 +455,7 @@ export default function Timetable() {
 
       {isAdmin && (
         <section className="surface flex flex-col gap-2 border-l-2 border-primary p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-sm font-bold">Admin publishing is enabled</p><p className="mt-1 text-xs text-on-surface-variant">Paste the original group-chat announcement when adding a class. It is kept in a private audit record and is not shown to students.</p></div>
+          <div><p className="text-sm font-bold">Admin publishing is enabled</p><p className="mt-1 text-xs text-on-surface-variant">Paste or forward an announcement to prepare a review draft. Nothing changes until you approve it. The original message is kept in a private audit record.</p></div>
           <span className="inline-flex items-center gap-1 text-xs font-bold text-primary"><ShieldCheck size={14}/> Admin only</span>
         </section>
       )}
@@ -504,9 +512,34 @@ export default function Timetable() {
               <button type="button" className="icon-button" onClick={() => setShowEditor(false)} aria-label="Close editor"><X size={18}/></button>
             </div>
             <form onSubmit={save} className="space-y-4">
+
+              {singleUpdateSuggestion && batchForms.length <= 1 && !form.id && (
+                <aside className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+                  <p className="text-sm font-bold">Possible time change detected</p>
+                  <p className="mt-1 text-xs text-on-surface-variant">{singleUpdateSuggestion.course_code} already has a class on this date at {new Date(singleUpdateSuggestion.starts_at).toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'})}. The announcement proposes {form.starts_at ? new Date(form.starts_at).toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'}) : 'a different time'}.</p>
+                  <button type="button" className="btn-secondary mt-2 text-xs" onClick={() => {
+                    const old = singleUpdateSuggestion
+                    setForm(current => ({ ...current, id: old.id, title: current.title || old.title, lecturer: current.lecturer || old.lecturer || '', venue: current.venue || old.venue || '', ends_at: current.ends_at || (old.ends_at ? localDateTime(old.ends_at) : ''), attendance_required: current.attendance_required || old.attendance_required, attendance_notes: current.attendance_notes || old.attendance_notes || '', attendance_url: current.attendance_url || old.attendance_url || '', class_url: current.class_url || old.class_url || '', drive_url: current.drive_url || old.drive_url || '', materials_url: current.materials_url || old.materials_url || '' }))
+                    setSingleUpdateSuggestion(null)
+                    toast.success('Linked to the existing class. Review the proposed details before saving.')
+                  }}>Use existing class as update</button>
+                </aside>
+              )}
               {batchForms.length > 1 ? (
                 <section className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-bold">Review batch · {batchForms.length} classes</p><p className="text-xs text-on-surface-variant">Each class has separate links and can be edited independently. All publish in one database transaction.</p></div><button type="button" className="btn-secondary text-xs" onClick={() => setBatchForms([])}>Switch to single class</button></div>
+
+                  {updateSuggestions.length > 0 && <aside className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
+                    <p className="text-sm font-bold">Possible existing classes detected</p>
+                    {updateSuggestions.map(({ index, existing }) => <div key={existing.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span>{batchForms[index]?.course_code}: existing {new Date(existing.starts_at).toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'})} → proposed {batchForms[index]?.starts_at ? new Date(batchForms[index].starts_at).toLocaleTimeString('en-NG',{hour:'numeric',minute:'2-digit'}) : 'time not set'}</span>
+                      <button type="button" className="btn-secondary text-xs" onClick={() => {
+                        setBatchForms(current => current.map((item, i) => i === index ? { ...item, id: existing.id, title: item.title || existing.title, lecturer: item.lecturer || existing.lecturer || '', venue: item.venue || existing.venue || '', ends_at: item.ends_at || (existing.ends_at ? localDateTime(existing.ends_at) : ''), attendance_required: item.attendance_required || existing.attendance_required, attendance_notes: item.attendance_notes || existing.attendance_notes || '', attendance_url: item.attendance_url || existing.attendance_url || '', class_url: item.class_url || existing.class_url || '', drive_url: item.drive_url || existing.drive_url || '', materials_url: item.materials_url || existing.materials_url || '' } : item))
+                        setUpdateSuggestions(current => current.filter(s => s.index !== index))
+                        toast.success('Existing class linked. Review the proposed update before publishing.')
+                      }}>Use as update</button>
+                    </div>)}
+                  </aside>}
                   {batchForms.map((item, index) => (
                     <article key={index} className="rounded-lg border border-outline-variant p-3 sm:p-4">
                       <div className="mb-3 flex items-center justify-between"><h3 className="font-bold">Class {index + 1} · {item.course_code || 'Course code needed'}</h3><span className="text-[10px] font-bold uppercase text-amber-500">Review required</span></div>
@@ -559,10 +592,10 @@ export default function Timetable() {
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Original announcement (private)</p><button type="button" className="btn-secondary text-xs" onClick={parseSourceAnnouncement} disabled={!sourceMessage.trim()}>Scan message & fill fields</button></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold">Group/source name<input className="input mt-1" maxLength={120} value={sourceGroup} onChange={e=>setSourceGroup(e.target.value)} placeholder="CSC 300L class GC"/></label>
-                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([]);setBatchForms([]);setBatchWarnings([])}} placeholder="Paste the original announcement here. It is stored for admin audit only."/></label>
+                  <label className="text-xs font-semibold sm:col-span-2">Paste the group-chat message<textarea className="input mt-1 min-h-28" maxLength={12000} value={sourceMessage} onChange={e=>{setSourceMessage(e.target.value);setParseWarnings([]);setBatchForms([]);setBatchWarnings([])}} placeholder="Paste or forward the class announcement here. Extracted details are shown for review before anything is saved."/></label>
                 </div>
                 {parseWarnings.length > 0 && <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-bold text-amber-500">Needs a quick human check</p><ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-on-surface-variant">{parseWarnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
-                <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">The scanner understands WhatsApp exports, Zoom invitations and weekly timetable summaries. It ignores chat timestamps as class dates, flags conflicting Zoom times and leaves recurring blocks undated. Check every extracted class and link before publishing; the raw message is not visible to students.</p>
+                <p className="mt-2 text-[11px] leading-4 text-on-surface-variant">Paste an announcement to get a plain-language class summary and editable fields. Possible time changes are matched to an existing class by course and date; choose whether to update it. Nothing is published until you approve.</p>
               </div>
               <div className="flex flex-col-reverse gap-2 border-t border-outline-variant pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <button type="button" className="btn-secondary text-xs" onClick={()=>void copyWorkflowPayload()}><Copy size={14}/> Copy workflow JSON</button>

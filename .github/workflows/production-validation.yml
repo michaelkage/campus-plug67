@@ -45,9 +45,18 @@ jobs:
       - uses: actions/checkout@v4
       - name: Normalize migrations for PostgreSQL immutability rules
         run: node scripts/normalize-migrations.mjs
-      - uses: supabase/setup-cli@v3
+      - id: supabase-cli
+        uses: supabase/setup-cli@v3
         with:
           version: 3.8.0
+      - name: Verify pinned Supabase CLI resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Setup action version: ${{ steps.supabase-cli.outputs.version }}"
+          echo "Resolved command: $(command -v supabase)"
+          supabase --version
+          npx --yes supabase@3.8.0 --version
       - name: Cache Deno dependencies
         uses: actions/cache@v4
         with:

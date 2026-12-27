@@ -42,7 +42,7 @@ async function createUser(role) {
     email_confirm: true,
     user_metadata: {
       full_name: `Escrow Integration ${role}`,
-      university: "Campus Plug Integration University",
+      university: "University of Lagos",
       department: "Testing",
     },
   });
@@ -71,7 +71,7 @@ async function createTransaction({
     description: "Disposable local database integration fixture",
     category: "Other",
     price: amount,
-    university: "Campus Plug Integration University",
+    university: "University of Lagos",
     status: listingStatus,
     listing_mode: "sale",
   }, "create listing");
@@ -126,7 +126,7 @@ async function openCase(transaction, claimant) {
     p_transaction_id: transaction.id,
     p_claimant_id: claimant.id,
     p_reason: "Integration test: item was not received as agreed",
-    p_dispute_campus: "Campus Plug Integration University",
+    p_dispute_campus: "University of Lagos",
     p_evidence_messages: [],
   });
   failIfError(error, "open dispute case");
@@ -295,7 +295,7 @@ async function run() {
     p_transaction_id: expired.id,
     p_claimant_id: buyer.id,
     p_reason: "Integration test: dispute opened after expiry",
-    p_dispute_campus: "Campus Plug Integration University",
+    p_dispute_campus: "University of Lagos",
     p_evidence_messages: [],
   });
   assert.ok(expiredOpen.error, "expired dispute window must be rejected");

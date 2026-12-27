@@ -91,7 +91,7 @@ assert.ok(disputeFunction.includes('admin.rpc("resolve_dispute_verdict"'),
 
 
 const payoutPresentation = read('supabase/migrations/20261112110000_separate_escrow_resolution_from_seller_payout.sql');
-const payoutPrivilegeMigration = read('supabase/migrations/20261227160000_restrict_trigger_only_payout_function.sql');
+const payoutPrivilegeMigration = read('supabase/migrations/20261227134459_restrict_trigger_only_payout_function.sql');
 const triggerDefinition = extract(payoutPresentation, 'handle_transaction_update');
 const profileStatsStart = payoutPresentation.indexOf('CREATE OR REPLACE FUNCTION private.get_public_profile_stats');
 assert.notEqual(profileStatsStart, -1, 'Missing payout-aware public profile stats helper');

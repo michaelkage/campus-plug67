@@ -307,7 +307,7 @@ export default function Auth() {
 
             <div className="mt-5 rounded-md border border-primary/20 bg-primary/[0.04] p-4 text-center">
               <p className="text-sm font-bold text-on-surface">Department Plug student or staff?</p>
-              <p className="mt-1 text-xs leading-5 text-on-surface-variant">Department-only accounts use a matric number and a separate department password. On first sign-in, the temporary password is your surname in lowercase; you will be asked to change it.</p>
+              <p className="mt-1 text-xs leading-5 text-on-surface-variant">Department-only accounts use a matric number and a separate department password. Student first-time passwords are the surname in lowercase; department administrators use credentials assigned during administrator setup.</p>
               <Link to="/department-login" className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-primary/30 px-4 text-sm font-bold text-primary transition-colors hover:bg-primary/10">
                 Open department login
                 <ArrowRight size={15} className="ml-2" />

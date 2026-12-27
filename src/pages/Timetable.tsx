@@ -221,7 +221,7 @@ export default function Timetable() {
     const batch = parseAcademicGroupMessageBatch(sourceMessage)
     if (batch.sessions.length > 1) {
       const common = { department: form.department || '', programme: form.programme || '', level: form.level || '' }
-      const next = batch.sessions.map(({ fields, warnings }) => ({
+      const next = batch.sessions.map(({ fields }) => ({
         ...emptyForm,
         ...common,
         course_code: fields.course_code || '',

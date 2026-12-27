@@ -52,6 +52,45 @@ The Browser E2E job confirms every stage completed, including `Start disposable 
 
 **Release interpretation:** the automated release gate is green on `7b28878`; the GitHub branch list contains only `main`. These are automated checks and a production path smoke, not a real Paystack buyer charge or seller bank payout. The local escrow integration does not execute a provider charge or transfer funds. Payment-provider settlement, independently authenticated staging authorization, backup restoration and cross-device passkey journeys remain separate runtime gates.
 
+## Live Paystack seller payout readiness audit — 2026-12-27
+
+**Result: payout implementation is deployed, but real-money payout readiness is not established. No transfer was created and no money was moved during this audit.**
+
+### Live read-only evidence
+
+- Supabase project `etwsfdovcgofhqseejjo` lists the Paystack payout Edge Functions as **ACTIVE**: `manage-payout-recipient` (v82), `process-paystack-payouts` (v83), `reconcile-paystack-transfers` (v83), `resolve-paystack-payout-attention` (v84), and `paystack-webhook` (v277).
+- Read-only database snapshot returned **0** seller payout transfer attempts, **0** outstanding attempts, **0** successful attempts, **0** reversed attempts, **0** active verified payout recipients, and **0** payout operator audit rows.
+- A separate grouped read of all `released`/`completed` transactions returned no rows. There is no live transaction available to exercise the payout journey.
+- Scheduled seller payout workflow [52166136445](https://github.com/michaelkage/campus-plug67/actions/runs/52166136445) completed its reconciliation job successfully. Its actual response was `{"success":true,"inspected":0,"results":[]}`. The payout execution job was **skipped** by the repository-level opt-in gate; therefore this run did not attempt a transfer and is not evidence of payout success.
+- The payout worker independently requires `PAYSTACK_SELLER_PAYOUTS_ENABLED=true` in Supabase Edge Function secrets. The source defaults to disabled unless explicitly set. Secret values were not read or exposed, so the live Edge secret's exact value remains unverified.
+- The Supabase branch listing still reports only `main`, with status `MIGRATIONS_FAILED`. The read-only SQL checks above succeeded, but this branch is not a safe isolated staging environment. No paid preview branch was created.
+
+### Code-level safety review
+
+The current source and SQL tests establish the following protections:
+
+- Verified Nigerian bank-account resolution before recipient creation; only masked account metadata and Paystack recipient code are persisted.
+- Payout claim requires a released/completed transaction, verified Paystack payment, NGN amount, no active dispute, and no active/processed refund; Campus Wallet transactions are excluded.
+- Stable same-reference recovery for ambiguous submissions; a new reference is created only after a conclusive failure/reversal or an audited provider-404 recovery.
+- Provider verification checks reference, exact kobo amount, NGN currency and immutable beneficiary snapshot before success is recorded.
+- OTP/manual-attention states are not auto-resubmitted; delayed `pending`/`received` events cannot downgrade manual attention.
+- Signed transfer webhooks cover success, failure and reversal. Provider reversal compensates seller earnings and the financial journal records the reversal.
+- Database RPCs are restricted to `service_role`; direct authenticated/anonymous execution is denied.
+- SQL lifecycle coverage includes duplicate success, amount mismatch, reversal, stale events, recipient changes, dispute blocking, idempotent claims and retry caps.
+
+These are source and automated-test claims, not proof of a real Paystack settlement. The existing scheduled workflow's green status only confirms the HTTP reconciliation request completed.
+
+### Remaining hard gates
+
+1. Independent review of payout state transitions, webhook processing, manual recovery and financial journal behavior by a reviewer other than the implementer.
+2. Confirm merchant Transfer eligibility and test/live environment parity with the Paystack account owner.
+3. Verify Paystack webhook configuration and delivery for `transfer.success`, `transfer.failed`, and `transfer.reversed`.
+4. Confirm the two payout flags separately. Keep execution disabled until approval.
+5. Obtain an isolated test environment and a real, low-value Paystack test-mode seller recipient. Exercise charge → escrow → handover → release → transfer → webhook/reconciliation → journal and seller UI; also test OTP, provider timeout, duplicate webhook, failure, reversal and refund/payout race.
+6. Confirm actual bank-side receipt through the authorized merchant/operator process. Paystack's `success` state is provider confirmation; the receiving bank may still take time to post funds.
+
+**Decision:** do not enable automatic seller payout execution or claim the end-to-end bank payout is production verified. The next meaningful release test requires an approved Paystack test-mode merchant environment and a safe isolated database. No real funds should be used for the first verification.
+
 ## Historical automated release evidence — `dec9d32ef8cc9fb1f0bd0b9be65991d10060b550`
 
 All seven push-triggered workflows completed successfully against the exact same `main` commit on 2026-12-27. The GitHub branch list contains only `main`.

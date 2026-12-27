@@ -163,7 +163,7 @@ function splitForwardedMessages(source: string) {
   return messages
 }
 
-const coursePattern = /\\b([A-Z]{2,5})\\s*[- ]?\\s*(\\d{2,4}[A-Z]?)\\b/i
+const coursePattern = /\\b([A-Z]{2,5}(?:-[A-Z]{2,5})?)\\s*[- ]?\\s*(\\d{2,4}[A-Z]?)\\b/i
 const courseCodeFrom = (text: string) => {
   const match = text.match(coursePattern)
   return match ? \`\${match[1].toUpperCase()} \${match[2].toUpperCase()}\` : ''
@@ -182,15 +182,26 @@ function extractClockTimes(text: string) {
 
 function parseWeeklyRows(source: string) {
   const rows: Array<{ day: string; body: string; code: string; title: string; venue: string; time: string }> = []
-  const row = /^\\s*(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\s+(\\d{1,2}:\\d{2}\\s*[ap]m\\s*(?:-|–|—|to)\\s*\\d{1,2}:\\d{2}\\s*[ap]m)\\s*:\\s*(.+)$/i
-  for (const line of source.split(/\\r?\\n/)) {
-    const match = line.match(row)
-    if (!match) continue
-    const code = courseCodeFrom(match[3])
-    if (!code) continue
-    const title = match[3].replace(coursePattern, '').replace(/^\\s*[-:|–—]\\s*/, '').split(/\\s*\\(/)[0].trim()
-    const venue = match[3].match(/\\(([^)]+)\\)/)?.[1] || ''
-    rows.push({ day: match[1], body: match[3], code, title, venue, time: match[2] })
+  const dayPattern = /\\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\\b/gi
+  const dayMatches = [...source.matchAll(dayPattern)]
+  const timePattern = /(\\d{1,2}:\\d{2}\\s*[ap]m\\s*(?:-|–|—|to)\\s*\\d{1,2}:\\d{2}\\s*[ap]m)\\s*:\\s*/gi
+  for (let dayIndex = 0; dayIndex < dayMatches.length; dayIndex++) {
+    const dayMatch = dayMatches[dayIndex]
+    const sectionStart = (dayMatch.index || 0) + dayMatch[0].length
+    const sectionEnd = dayMatches[dayIndex + 1]?.index ?? source.length
+    const section = source.slice(sectionStart, sectionEnd)
+    const times = [...section.matchAll(timePattern)]
+    for (let index = 0; index < times.length; index++) {
+      const match = times[index]
+      const bodyStart = (match.index || 0) + match[0].length
+      const bodyEnd = times[index + 1]?.index ?? section.length
+      const body = section.slice(bodyStart, bodyEnd).trim()
+      const code = courseCodeFrom(body)
+      if (!code) continue
+      const title = body.replace(coursePattern, '').replace(/^\\s*[-:|–—]\\s*/, '').split(/\\s*\\(/)[0].trim()
+      const venue = body.match(/\\(([^)]+)\\)/)?.[1] || ''
+      rows.push({ day: dayMatch[1], body, code, title, venue, time: match[1].trim() })
+    }
   }
   return rows
 }

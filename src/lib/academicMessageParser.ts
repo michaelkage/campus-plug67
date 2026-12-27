@@ -154,7 +154,7 @@ function splitForwardedMessages(source: string) {
       if (current) messages.push(current)
       current = { body: match[4], sentAt: match[1] }
     } else if (current) {
-      current.body += \`\n${line}\`
+      current.body += `\n${line}`
     } else if (line.trim()) {
       current = { body: line, sentAt: undefined }
     }
@@ -166,7 +166,7 @@ function splitForwardedMessages(source: string) {
 const coursePattern = /\b([A-Z]{2,5}(?:-[A-Z]{2,5})?)\s*[- ]?\s*(\d{2,4}[A-Z]?)\b/i
 const courseCodeFrom = (text: string) => {
   const match = text.match(coursePattern)
-  return match ? \`${match[1].toUpperCase()} ${match[2].toUpperCase()}\` : ''
+  return match ? `${match[1].toUpperCase()} ${match[2].toUpperCase()}` : ''
 }
 const hasClassIntent = (text: string) =>
   /\b(class|lecture|timetable|online class|zoom meeting|scheduled zoom|attendance|possible class|time (?:has been )?(?:shifted|changed)|will be held|class is still)\b/i.test(text)
@@ -174,9 +174,9 @@ const hasClassIntent = (text: string) =>
 function extractClockTimes(text: string) {
   const values: string[] = []
   const range = /\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s*(?:-|–|—|to|until)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/gi
-  for (const match of text.matchAll(range)) values.push(\`${match[1].replace(/\s+/g, '').toLowerCase()}–${match[2].replace(/\s+/g, '').toLowerCase()}\`)
+  for (const match of text.matchAll(range)) values.push(`${match[1].replace(/\s+/g, '').toLowerCase()}–${match[2].replace(/\s+/g, '').toLowerCase()}`)
   const zoom = text.match(/\bTime:\s*(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+20\d{2}\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i)
-  if (zoom) values.push(\`${zoom[1].replace(/\s+/g, '').toLowerCase()} (Zoom invite)\`)
+  if (zoom) values.push(`${zoom[1].replace(/\s+/g, '').toLowerCase()} (Zoom invite)`)
   return [...new Set(values)]
 }
 
@@ -217,7 +217,7 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
     return {
       sessions: weeklyRows.map(row => ({
         fields: { course_code: row.code, title: row.title || undefined, venue: row.venue || undefined },
-        warnings: [\`Recurring weekly block: ${row.day}, ${row.time}. Choose a specific date before publishing this occurrence.\`],
+        warnings: [`Recurring weekly block: ${row.day}, ${row.time}. Choose a specific date before publishing this occurrence.`],
       })),
       warnings: ['This looks like a baseline weekly timetable, not a dated class announcement. Recurring schedules are kept as review drafts; no dates have been invented.'],
       ignoredMessages: 0,
@@ -265,7 +265,7 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
   if (!grouped.size) {
     const single = parseAcademicGroupMessage(source)
     const warnings = [...single.warnings]
-    if (ignoredMessages) warnings.unshift(\`${ignoredMessages} message(s) looked like reminders or general chat and were not turned into class entries.\`)
+    if (ignoredMessages) warnings.unshift(`${ignoredMessages} message(s) looked like reminders or general chat and were not turned into class entries.`)
     return { sessions: [single], warnings, ignoredMessages }
   }
 
@@ -308,15 +308,15 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
     const datedParts = parsedParts.filter(part => part.fields.starts_at)
     const uniqueStarts = [...new Set(datedParts.map(part => part.fields.starts_at))]
     if (ranges.length > 1) {
-      batchWarnings.push(\`${code}: conflicting class times detected (${ranges.join(' vs ')}). The date/time was left blank for review.\`)
+      batchWarnings.push(`${code}: conflicting class times detected (${ranges.join(' vs ')}). The date/time was left blank for review.`)
     } else if (uniqueStarts.length === 1 && ranges.length <= 1) {
       const sourceWithDate = parsedParts.find(part => part.fields.starts_at)?.fields
       fields.starts_at = sourceWithDate?.starts_at
       fields.ends_at = sourceWithDate?.ends_at
     } else if (ranges.length === 1) {
-      batchWarnings.push(\`${code}: time ${ranges[0]} was detected, but no reliable class date was found. Choose the date before publishing.\`)
+      batchWarnings.push(`${code}: time ${ranges[0]} was detected, but no reliable class date was found. Choose the date before publishing.`)
     } else {
-      batchWarnings.push(\`${code}: no reliable class date and time were found. Review before publishing.\`)
+      batchWarnings.push(`${code}: no reliable class date and time were found. Review before publishing.`)
     }
 
     if (/attendance|don't go offline|do not go offline|presence will be taken/i.test(combined)) {
@@ -329,7 +329,7 @@ export function parseAcademicGroupMessageBatch(source: string): AcademicMessageB
     sessions.push({ fields, warnings: missing })
   }
 
-  if (ignoredMessages) batchWarnings.push(\`${ignoredMessages} unrelated, reminder or general-chat message(s) were ignored rather than published.\`)
+  if (ignoredMessages) batchWarnings.push(`${ignoredMessages} unrelated, reminder or general-chat message(s) were ignored rather than published.`)
   return { sessions, warnings: batchWarnings, ignoredMessages }
 }
 

@@ -45,9 +45,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Normalize migrations for PostgreSQL immutability rules
         run: node scripts/normalize-migrations.mjs
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
-          version: 2.119.0
+          version: 3.8.0
       - name: Cache Deno dependencies
         uses: actions/cache@v4
         with:

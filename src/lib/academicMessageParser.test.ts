@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAcademicGroupMessage } from './academicMessageParser'
+import { parseAcademicGroupMessage, parseAcademicGroupMessageBatch } from './academicMessageParser'
 
 describe('parseAcademicGroupMessage', () => {
   it('extracts a structured class announcement and its links', () => {
@@ -33,6 +33,29 @@ describe('parseAcademicGroupMessage', () => {
     ].join('\n'))
     expect(result.fields.starts_at).toBe('2027-01-12T10:00')
     expect(result.fields.ends_at).toBe('2027-01-12T12:00')
+  })
+
+  it('splits a forwarded multi-course message and keeps each class links scoped', () => {
+    const result = parseAcademicGroupMessageBatch([
+      'CSC 301 - Data Structures',
+      'Date: 12 January 2027',
+      'Time: 10am - 12pm',
+      'Attendance: https://forms.google.com/csc301',
+      'Drive: https://drive.google.com/drive/folders/csc301',
+      '',
+      'MTH 302 - Linear Algebra',
+      'Date: 13 January 2027',
+      'Time: 1pm - 3pm',
+      'Attendance: https://forms.google.com/mth302',
+      'Drive: https://drive.google.com/drive/folders/mth302',
+    ].join('\\n'))
+    expect(result.sessions).toHaveLength(2)
+    expect(result.sessions[0].fields.course_code).toBe('CSC 301')
+    expect(result.sessions[0].fields.attendance_url).toContain('csc301')
+    expect(result.sessions[0].fields.drive_url).toContain('csc301')
+    expect(result.sessions[1].fields.course_code).toBe('MTH 302')
+    expect(result.sessions[1].fields.attendance_url).toContain('mth302')
+    expect(result.sessions[1].fields.drive_url).toContain('mth302')
   })
 
   it('does not invent a date or time when the message is ambiguous', () => {

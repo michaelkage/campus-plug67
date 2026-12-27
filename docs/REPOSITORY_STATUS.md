@@ -23,12 +23,29 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Repository: `michaelkage/campus-plug67`
 - Default branch: `main`
 - Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
-- Source baseline reviewed for this ledger: `ca371abe4c08f4ca7d68c27dd386e62f71b23f26`
+- Source baseline reviewed for this ledger: `2174c7f2735c4817bbc5c78dcfa7fd8b51e79325`
 - Review date: 2026-12-27
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
-## Release evidence — source baseline `fccb368`
+## Latest release evidence — source baseline `2174c7f`
+
+All six push-triggered workflows below completed successfully for the exact same `main` commit: `2174c7f2735c4817bbc5c78dcfa7fd8b51e79325`.
+
+| Check | Run | Result | What the result establishes |
+|---|---:|---|---|
+| Campus Plug CI | [52109470052](https://github.com/michaelkage/campus-plug67/actions/runs/52109470052) | **Passed** | Typecheck, security regression, platform-integrity regression, unit tests and production build. |
+| Browser E2E | [52109470085](https://github.com/michaelkage/campus-plug67/actions/runs/52109470085) | **Passed** | Disposable Supabase setup, isolated student account creation, browser smoke and authenticated journey. |
+| Production Validation | [52109470047](https://github.com/michaelkage/campus-plug67/actions/runs/52109470047) | **Passed** | Lint, typecheck, unit and security regressions, clean local Supabase reset, database behavior tests, Edge Function compilation, live production smoke and Gitleaks. |
+| GitHub Pages deployment | [52109470450](https://github.com/michaelkage/campus-plug67/actions/runs/52109470450) | **Passed** | Build and publish jobs completed successfully. |
+| njsscan | [52109470127](https://github.com/michaelkage/campus-plug67/actions/runs/52109470127) | **Passed** | Workflow completed successfully. |
+| AI Environment Runner | [52109470008](https://github.com/michaelkage/campus-plug67/actions/runs/52109470008) | **Passed** | Workflow completed successfully. |
+
+**Database-test confirmation:** The Production Validation Supabase job ran `supabase test db --local` after a clean migration reset. The committed `supabase/tests/direct_chat_media_delete.test.sql` and `supabase/tests/two_user_financial_ledger_rls.test.sql` are part of that database behavior suite. The run's database behavior step passed. This is local disposable-database evidence, not a live staging two-session test.
+
+**Release interpretation:** The six workflow results close the automated release gate for `2174c7f`. They do not close independently authenticated staging authorization, passkey cross-device, payment-provider, backup-restore, or other runtime-only gates.
+
+## Historical release evidence — source baseline `fccb368`
 
 All runs below targeted the same exact `main` commit: `fccb368be1ab2265c9f6984db725931c1d7c7d08`.
 
@@ -41,7 +58,7 @@ All runs below targeted the same exact `main` commit: `fccb368be1ab2265c9f6984db
 | njsscan | [52103725141](https://github.com/michaelkage/campus-plug67/actions/runs/52103725141) | **Passed** | Workflow completed successfully. |
 | AI Environment Runner | [52103725232](https://github.com/michaelkage/campus-plug67/actions/runs/52103725232) | **Passed** | Typecheck and security validation job completed successfully. |
 
-**Release interpretation:** All six listed automated workflows passed on the exact same `fccb368` commit. This closes that commit's automated release gate; it does not close the separately listed runtime-only release gates. The earlier `8d0a059` run history is superseded by this newer complete cycle.
+**Release interpretation:** All six listed automated workflows passed on the exact same `fccb368` commit. This closes that commit's automated release gate; it does not close the separately listed runtime-only release gates. This is historical evidence; the newer `2174c7f` cycle above is the current automated release baseline.
 
 ### Runtime-only release gates
 
@@ -80,7 +97,7 @@ The roadmap below records source-level evidence found in the repository. It does
 | 7 | Transactions and financial ledger | **Implemented, high-risk live gate open** — transaction state machine, wallet, escrow, ledger/journal, idempotency and server-authoritative mutations exist. | Multiple ledger, transaction-state, idempotency and two-user RLS tests exist; baseline CI and local DB tests passed. | Independently authenticated staging isolation and reconciliation are still required. Never infer financial correctness from UI success. |
 | 8 | Payment and settlement | **Implemented, provider verification incomplete** — Paystack funding, webhook, escrow release, refunds, transfers and payout reconciliation functions exist. | Payment, escrow, refund and payout regression scripts exist; baseline production smoke passed. | Provider test-mode/staging journeys, webhook delivery, settlement reconciliation and operational recovery must be recorded separately. |
 | 9 | Rentals, gigs and service booking | **Implemented, journey coverage partial** — rental, gig, service booking and dispute surfaces exist. | Gear-rental and service-booking lifecycle regression scripts exist. | Verify end-to-end booking, cancellation, completion, refund and dispute journeys with isolated accounts. |
-| 10 | Communication | **Implemented, targeted hardening applied** — direct chat and academic groups support membership/participant-scoped RLS, media, read receipts, reactions, edit/delete/forward; direct-media delete permissions and trigger rules were tightened in migration `20261227123442_direct_chat_media_delete_guard.sql`. | Existing chat regressions passed on `fccb368`; new `direct_chat_media_delete.test.sql` and extended `chat-message-actions-regression.mjs` are committed on `9061d5b` but await the next CI run. | Production schema privilege check and a rollback-only authenticated SQL exercise passed on 2026-12-27. Multi-user UI test and remaining replies/reactions/typing/unread/realtime parity audit remain open. |
+| 10 | Communication | **Implemented, targeted hardening applied** — direct chat and academic groups support membership/participant-scoped RLS, media, read receipts, reactions, edit/delete/forward; direct-media delete permissions and trigger rules were tightened in migration `20261227123442_direct_chat_media_delete_guard.sql`. | Existing chat regressions passed on `fccb368`; new `direct_chat_media_delete.test.sql` and extended `chat-message-actions-regression.mjs` passed the local Supabase database behavior suite and static regression in Production Validation on `2174c7f`. | Production schema privilege check and a rollback-only authenticated SQL exercise passed on 2026-12-27. Multi-user UI test and remaining replies/reactions/typing/unread/realtime parity audit remain open. |
 | 11 | Academic intelligence and timetable | **Implemented, approval-first workflow** — message parser, grouped WhatsApp intake, conflict warnings, possible-session-update detection and atomic batch publishing exist. | Parser tests and academic timetable regression exist; baseline CI passed. | Validate with authorised admin publishing and real incoming announcements. No parsed announcement should publish without explicit approval. |
 | 12 | Campus community and student engagement | **Partial** — Campus Hub, study pools, lost-and-found, gigs and community surfaces exist. | Student-workspace and study-pool related source checks exist. | Feature-by-feature accessibility, moderation, discovery and live user journeys remain to be assessed. |
 | 13 | Notifications and activity | **Implemented, delivery channels vary** — in-app notifications, deduplication, unread counts, reminders and notification navigation exist. | Notification delivery and academic reminder regression scripts exist. | Verify each configured delivery channel independently; do not imply email, SMS or push delivery unless deployed and tested. |

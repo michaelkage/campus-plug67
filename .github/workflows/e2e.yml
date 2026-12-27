@@ -41,13 +41,13 @@ jobs:
           version: 3.8.0
 
       - name: Start disposable Supabase stack and apply migrations
-        run: supabase start --exclude studio,mailpit
+        run: npx --yes supabase@3.8.0 start --exclude studio,mailpit
 
       - name: Export local Supabase credentials
         shell: bash
         run: |
           set -euo pipefail
-          eval "$(supabase status -o env)"
+          eval "$(npx --yes supabase@3.8.0 status -o env)"
           {
             echo "SUPABASE_URL=$API_URL"
             echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          nohup supabase functions serve security-gate --no-verify-jwt > "$RUNNER_TEMP/security-gate.log" 2>&1 &
+          nohup npx --yes supabase@3.8.0 functions serve security-gate --no-verify-jwt > "$RUNNER_TEMP/security-gate.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/security-gate.pid"
           for attempt in $(seq 1 45); do
             status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
@@ -102,7 +102,7 @@ jobs:
           set +e
           for container in supabase_db_etwsfdovcgofhqseejjo supabase_auth_etwsfdovcgofhqseejjo; do
             echo "=== Container state: $container ==="
-            docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}} started={{.State.StartedAt}} finished={{.State.FinishedAt}} error={{.State.Error}}' "$container"
+            docker inspect --format 'image={{.Config.Image}} status={{.State.Status}} exit={{.State.ExitCode}} oom_killed={{.State.OOMKilled}} restarts={{.RestartCount}} started={{.State.StartedAt}} finished={{.State.FinishedAt}} error={{.State.Error}}' "$container"
           done
           echo "=== Supabase containers ==="
           docker ps -a --filter name=supabase_ --format 'table {{.Names}}\t{{.Status}}'
@@ -144,4 +144,4 @@ jobs:
           if [ -f "$RUNNER_TEMP/security-gate.pid" ]; then
             kill "$(cat "$RUNNER_TEMP/security-gate.pid")" 2>/dev/null || true
           fi
-          supabase stop || true
+          npx --yes supabase@3.8.0 stop || true

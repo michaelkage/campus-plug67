@@ -70,6 +70,10 @@ Migration `20261226100000_academic_class_reminders.sql` installs a private idemp
 
 ---
 
+## Offline queue account isolation
+
+The durable IndexedDB outbox serializes synchronization independently for each authenticated account. A sign-in/account switch can therefore start its own queue pass without inheriting another account's in-flight promise. Every queue read remains owner-scoped, and the dispatcher continues to replay only the explicitly approved, idempotent offline handoff confirmation; wallet, payment, escrow, payout, chat-send and other irreversible operations are never replayed from the offline queue.
+
 ## Architecture
 
 ```text

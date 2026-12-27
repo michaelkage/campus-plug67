@@ -125,7 +125,7 @@ export function AuthProvider({children}:{children:ReactNode}){
   if(isMatric){
    const {data,error}=await supabase.functions.invoke('sign-in-with-matric',{body:{matric_number:identifier,password}})
    if(error){
-    let message='Invalid matric number or password. Connect your department account first if you have not linked it yet.'
+    let message='Campus Plug matric sign-in works only after optional account linking. If you only have department credentials, use the separate Department Plug login with your matric number and department password.'
     try{const payload=await (error as any).context?.json?.();if(typeof payload?.error==='string')message=payload.error}catch{}
     toast.error(message);t.fail(message);return{error:message}
    }

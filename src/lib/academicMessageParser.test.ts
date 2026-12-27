@@ -114,3 +114,20 @@ describe('parseAcademicGroupMessage', () => {
     expect(result.fields.starts_at).toBeUndefined()
   })
 })
+
+
+describe('findPossibleClassUpdate', () => {
+  it('suggests an existing same-course same-day session when its time changed', async () => {
+    const { findPossibleClassUpdate } = await import('./academicMessageParser')
+    const match = findPossibleClassUpdate({ course_code: 'FES 111', starts_at: '2027-01-14T17:00' }, [{ id: 'existing-1', course_code: 'LAG-FES111', starts_at: '2027-01-14T16:00:00', status: 'scheduled' }])
+    expect(match?.id).toBe('existing-1')
+  })
+  it('does not suggest a duplicate when date and time already match', async () => {
+    const { findPossibleClassUpdate } = await import('./academicMessageParser')
+    expect(findPossibleClassUpdate({ course_code: 'FES 111', starts_at: '2027-01-14T16:00' }, [{ id: 'existing-1', course_code: 'FES111', starts_at: '2027-01-14T16:00:00', status: 'scheduled' }])).toBeNull()
+  })
+  it('does not guess between multiple same-course sessions on the same day', async () => {
+    const { findPossibleClassUpdate } = await import('./academicMessageParser')
+    expect(findPossibleClassUpdate({ course_code: 'FES 111', starts_at: '2027-01-14T17:00' }, [{ id: 'existing-1', course_code: 'FES 111', starts_at: '2027-01-14T14:00:00', status: 'scheduled' }, { id: 'existing-2', course_code: 'FES 111', starts_at: '2027-01-14T16:00:00', status: 'scheduled' }])).toBeNull()
+  })
+})

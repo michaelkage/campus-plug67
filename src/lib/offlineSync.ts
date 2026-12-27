@@ -4,7 +4,10 @@ import { offlineHandoffReceiptKey } from '@/lib/offlineHandoff'
 
 const MAX_BACKOFF_MS = 5 * 60_000
 const BASE_BACKOFF_MS = 2_000
-let activeSync: Promise<void> | null = null
+// Serialize retries per account, not globally. An account switch must never
+// cause the newly signed-in student to inherit another student's in-flight
+// sync promise and silently skip their own queue pass.
+const activeSyncByUser = new Map<string, Promise<void>>()
 
 function isTransient(error: unknown): boolean {
   if (!navigator.onLine) return true
@@ -70,8 +73,9 @@ async function syncHandoffReceipt(row: LocalTransaction, userId: string): Promis
  */
 export function syncOfflineQueue(userId: string): Promise<void> {
   if (!userId || !navigator.onLine) return Promise.resolve()
-  if (activeSync) return activeSync
-  activeSync = (async () => {
+  const existing = activeSyncByUser.get(userId)
+  if (existing) return existing
+  const sync = (async () => {
     const rows = await listActiveLocalTransactions(userId)
     for (const row of rows) {
       if (!navigator.onLine) break
@@ -81,6 +85,10 @@ export function syncOfflineQueue(userId: string): Promise<void> {
       if ((row.nextAttemptAt ?? 0) > Date.now()) continue
       await syncHandoffReceipt(row, userId)
     }
-  })().finally(() => { activeSync = null })
-  return activeSync
+  })()
+  const tracked = sync.finally(() => {
+    if (activeSyncByUser.get(userId) === tracked) activeSyncByUser.delete(userId)
+  })
+  activeSyncByUser.set(userId, tracked)
+  return tracked
 }

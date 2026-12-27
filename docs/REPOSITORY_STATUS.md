@@ -23,7 +23,7 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Repository: `michaelkage/campus-plug67`
 - Default branch: `main`
 - Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
-- Source baseline reviewed for this ledger: `3bbab01e237670c43bdabafef75871b66620a46e`
+- Source baseline reviewed for this ledger: `dc13eb69f78437ab3b79b7ba92fff1360fb74cb5`
 - Review date: 2026-12-27
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
@@ -34,14 +34,30 @@ The current Supabase advisor completed all three check categories. Findings were
 
 - **Payout trigger exposure (actionable):** `public.credit_seller_earnings_after_external_payout()` is a `SECURITY DEFINER` trigger function, but its default ACL allowed `PUBLIC` execution. The source migration `20261227134459_restrict_trigger_only_payout_function.sql` was applied live (hosted version `20261227134459`). Live catalog checks confirm `anon` and `authenticated` cannot execute it, the ACL is owner-only (`postgres`), and its transaction trigger remains enabled.
 - A second trigger-only SECURITY DEFINER function, `public.guard_listing_lifecycle()`, was found with an unnecessary `authenticated` and `service_role` grant. Migration `20261227134749_restrict_listing_guard_trigger_function.sql` removes all API-role execution. Live checks confirm `anon`, `authenticated`, and `service_role` all have `EXECUTE=false`, its listing trigger remains enabled, and only `postgres` retains execution.
-- The matching pgTAP coverage now checks both trigger functions and their enabled triggers. Static regression coverage is committed. The latest source commit's CI is queued (run set 52117987387, 52117987295, 52117987305, 52117987478, 52117987378, 52117987375).
+- The matching pgTAP coverage checks both trigger functions and their enabled triggers. Static regression coverage is committed. The automated verification cycle for source baseline `dc13eb69f78437ab3b79b7ba92fff1360fb74cb5` completed successfully; exact run evidence is recorded below.
 - **Public profile view (intentional design, re-reviewed):** `public.public_profiles` is a security-barrier view over a deliberately narrow public-safe profile projection. Changing it to invoker semantics would remove the intended public lookup behavior; keep this as a documented, reviewed advisor finding rather than blindly changing it.
 - **PostGIS reference table:** `public.spatial_ref_sys` is a PostGIS reference table with SELECT but no INSERT for anon; this is reference metadata, not user data. No blanket RLS change was applied.
 - **Password protection:** Supabase reports leaked-password protection disabled. This is a dashboard Auth setting and cannot be safely enabled through the database migration; it remains an operational security follow-up.
 - **Performance warnings:** the advisor reports RLS init-plan and multiple-permissive-policy warnings. These require per-policy review and should not be mass-rewritten without checking policy semantics.
 - **Staging availability:** the only Supabase branch returned is `main`, marked `MIGRATIONS_FAILED`; it is not a safe staging target. No new paid branch was created. The sole Supabase branch is marked `MIGRATIONS_FAILED`; the GitHub repository itself still has only the `main` branch.
 
-## Latest release evidence — source baseline `2174c7f`
+## Latest automated release evidence — source baseline `dc13eb69f78437ab3b79b7ba92fff1360fb74cb5`
+
+All six push-triggered workflows and the CodeQL workflow completed successfully for this exact `main` commit on 2026-12-27. The GitHub repository branch list contains only `main`.
+
+| Check | Run | Result | What the result establishes |
+|---|---:|---|---|
+| Campus Plug CI | [52118014219](https://github.com/michaelkage/campus-plug67/actions/runs/52118014219) | **Passed** | Typecheck, security and platform-integrity regressions, unit tests and production build. |
+| Browser E2E | [52118014294](https://github.com/michaelkage/campus-plug67/actions/runs/52118014294) | **Passed** | Disposable Supabase setup, isolated student account creation, production-bundle build against local Supabase, Playwright browser smoke and authenticated journey. Playwright report artifact was retained. |
+| Production Validation | [52118014274](https://github.com/michaelkage/campus-plug67/actions/runs/52118014274) | **Passed** | Frontend validation, clean local Supabase migration/database tests, Edge Function compilation, live production path smoke and secret-pattern scan. |
+| GitHub Pages deployment | [52118014304](https://github.com/michaelkage/campus-plug67/actions/runs/52118014304) | **Passed** | Build, publish and post-deploy smoke check. |
+| njsscan | [52118014338](https://github.com/michaelkage/campus-plug67/actions/runs/52118014338) | **Passed** | Static security scan workflow completed successfully. |
+| AI Environment Runner | [52118014288](https://github.com/michaelkage/campus-plug67/actions/runs/52118014288) | **Passed** | Workflow completed successfully. |
+| CodeQL (Actions, JavaScript/TypeScript, Rust) | [52118014006](https://github.com/michaelkage/campus-plug67/actions/runs/52118014006) | **Passed** | All three language/workflow analyses completed successfully, including Rust. |
+
+**Release interpretation:** The automated CI, browser E2E, production validation, deployment, static scan and CodeQL checks are green for `dc13eb69`. The local browser journey used an isolated disposable student account; it is not evidence of a real student's production journey. The live production path smoke is a separate workflow check. This does not close independent staging authorization, passkey cross-device, payment-provider, backup-restore or other runtime-only gates below.
+
+## Historical release evidence — source baseline `2174c7f`
 
 All six push-triggered workflows below completed successfully for the exact same `main` commit: `2174c7f2735c4817bbc5c78dcfa7fd8b51e79325`.
 

@@ -15,6 +15,7 @@ assert.ok(client.includes('experimental:{passkey:true}'), 'Supabase Auth client 
 assert.ok(helper.includes('supabase.auth.registerPasskey()'), 'Passkey enrollment must use Supabase Auth')
 assert.ok(helper.includes('supabase.auth.signInWithPasskey()'), 'Passkey sign-in must use discoverable credentials without requiring email')
 assert.ok(helper.includes('window.isSecureContext') && helper.includes('PublicKeyCredential'), 'Passkey flow must require a secure WebAuthn-capable origin')
+assert.ok(!helper.includes("host === '127.0.0.1'"), 'Passkeys must not be advertised on an IP loopback origin that is absent from the configured RP origins')
 assert.ok(!helper.includes('passkey_credentials'), 'Frontend passkey management must not use the legacy custom credential table')
 assert.ok(authContext.includes('authenticateWithPasskey()'), 'Auth context must invoke email-free passkey authentication')
 assert.ok(authPage.includes("signInWithPasskey(rememberMe)"), 'Login must not require the email field for passkey discovery')

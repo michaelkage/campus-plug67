@@ -1,0 +1,114 @@
+# Repository Status & Implementation Ledger
+
+> **Purpose:** One maintained source of truth for what exists, what has automated evidence, what has been checked against a live environment, and what remains unknown or blocked.
+>
+> **Rule:** "Implemented" never means "works in production". Every feature must be tracked across separate implementation, automated-verification, and live-verification dimensions.
+
+## How to read this ledger
+
+| Status | Meaning |
+|---|---|
+| **Implemented** | Relevant code, schema, workflow, or UI exists in the current repository. This is a source inspection claim, not a runtime guarantee. |
+| **Partial** | Some of the capability exists, but important scope, parity, hardening, or integration remains incomplete or has not been established. |
+| **Automated verified** | A named automated test or workflow passed on the exact commit recorded in the evidence section. |
+| **Live verified** | A real deployed environment or user journey was exercised and the evidence is recorded. A source-level test does not qualify. |
+| **Pending verification** | Code exists, but the required test or environment evidence has not been collected. |
+| **Blocked** | Work cannot safely proceed until a named dependency, decision, or external action is resolved. |
+| **Not started** | No meaningful implementation evidence has been identified. |
+
+A feature can be **Implemented + Pending verification** at the same time. Do not collapse these into one green "done" status.
+
+## Current repository snapshot
+
+- Repository: `michaelkage/campus-plug67`
+- Default branch: `main`
+- Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
+- Source baseline reviewed for this ledger: `8d0a059a3aa60d06e5b6d0d877f16b517979aa29`
+- Review date: 2026-12-27
+- Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
+- This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
+
+## Release evidence — source baseline `8d0a059`
+
+All runs below targeted the same exact `main` commit: `8d0a059a3aa60d06e5b6d0d877f16b517979aa29`.
+
+| Check | Run | Result | What the result establishes |
+|---|---:|---|---|
+| Campus Plug CI | [52102672749](https://github.com/michaelkage/campus-plug67/actions/runs/52102672749) | **Passed** | Typecheck, security regression, platform-integrity regression, unit tests and production build. |
+| Browser E2E | [52102672761](https://github.com/michaelkage/campus-plug67/actions/runs/52102672761) | **Passed** | Disposable local Supabase setup, browser smoke tests and authenticated student journey. |
+| Production Validation | [52102672803](https://github.com/michaelkage/campus-plug67/actions/runs/52102672803) | **In progress at last check** | Frontend validation passed; clean local migration reset and database behavior tests passed; live production smoke passed; Gitleaks passed; Edge Function compilation was still running. |
+| GitHub Pages deployment | [52102672714](https://github.com/michaelkage/campus-plug67/actions/runs/52102672714) | **Passed** | Build and publish jobs completed successfully for this commit. |
+| njsscan | [52102672781](https://github.com/michaelkage/campus-plug67/actions/runs/52102672781) | **Passed** | Workflow completed successfully. |
+| AI Environment Runner | [52102672797](https://github.com/michaelkage/campus-plug67/actions/runs/52102672797) | **Passed** | Typecheck and security validation job completed successfully. |
+
+**Release interpretation:** CI and browser E2E passed. Production Validation was not yet green when this ledger was first written. Do not mark the release fully validated until that run completes successfully and all runtime-only release gates below have evidence.
+
+### Runtime-only release gates
+
+These are deliberately not inferred from a green CI run:
+
+- [ ] Independently authenticated two-user authorization journey against staging.
+- [ ] Confirm required GitHub/Supabase secrets exist, are current and least-privileged; record presence/scope only, never values.
+- [ ] Complete and review an isolated Supabase backup restoration drill, including Auth and Storage.
+- [ ] Verify deployed Edge Function health and required runtime configuration.
+- [ ] Verify scheduled maintenance invocation in its intended environment.
+- [ ] Verify Paystack payment/refund/payout paths with approved test-mode or staging accounts and idempotent reconciliation.
+- [ ] Record the environment, exact commit, operator/reviewer, timestamps and sanitized evidence for each live check.
+
+See [Phase 18 Production Readiness](phase/PHASE_18_PRODUCTION_READINESS.md) and [Backup Restore Drill](phase/BACKUP_RESTORE_DRILL.md).
+
+## Implementation ledger
+
+The roadmap below records source-level evidence found in the repository. It does not imply every sub-feature is complete or has passed a live test.
+
+| # | Area | Implementation status | Automated evidence | Live evidence / remaining work |
+|---:|---|---|---|---|
+| 1 | Unified application architecture | **Partial** — React/TypeScript frontend, Supabase data/services, Edge Functions, Rust crates and Department API exist. Shared query, transaction and domain utilities exist; a complete cross-layer contract standard has not been demonstrated. | Typecheck/build and platform-integrity checks passed on `8d0a059`. | Audit API contracts, error semantics, validation and ownership boundaries across every domain. |
+| 2 | Identity and authentication | **Implemented, with environment caveats** — Auth pages/context, matric sign-in, passkey flows, session handoff and separate Department Plug login exist. | Passkey and department identity regression scripts exist; baseline CI and E2E passed. | Verify WebAuthn relying-party/origin configuration, recovery, cross-device passkey journeys and production session behavior. Department Plug accounts remain separate unless an account owner opts in; do not link test accounts. |
+| 3 | Campus membership and trust verification | **Implemented, verification incomplete** — verification review/evidence flows, retention, trust events and listing trust checks have source and regression coverage. | Verification, evidence-retention and trust-integrity regression scripts exist; baseline CI passed. | Live reviewer/submitter journey, storage policy and institution-specific configuration require environment evidence. |
+| 4 | Design system and interaction framework | **Implemented, UX audit ongoing** — responsive shell, theme system, motion/reduced-motion, navigation, accessibility and error boundaries exist. | Design/accessibility regression exists; baseline CI and browser E2E passed. | Recheck actual mobile/desktop interaction, keyboard behavior, contrast and page-level visual consistency after UI changes. |
+| 5 | Marketplace and listing experience | **Implemented, breadth needs verification** — listing creation/discovery/detail, SKU matching, demand broadcasts, seller inventory and location evidence modules exist. | Marketplace journey, purchase, inventory and location regressions exist; baseline CI passed. | Verify the full buyer/seller journey with non-production accounts, image storage and real-time inventory behavior. |
+| 6 | Listing integrity and trust engine | **Implemented, ongoing tuning** — image verification, trust/reputation events, listing guards and metadata scoring exist. | Listing trust-scan and trust/reputation regression scripts exist; baseline CI passed. | False-positive/abuse handling and moderation outcomes need live operational evidence. |
+| 7 | Transactions and financial ledger | **Implemented, high-risk live gate open** — transaction state machine, wallet, escrow, ledger/journal, idempotency and server-authoritative mutations exist. | Multiple ledger, transaction-state, idempotency and two-user RLS tests exist; baseline CI and local DB tests passed. | Independently authenticated staging isolation and reconciliation are still required. Never infer financial correctness from UI success. |
+| 8 | Payment and settlement | **Implemented, provider verification incomplete** — Paystack funding, webhook, escrow release, refunds, transfers and payout reconciliation functions exist. | Payment, escrow, refund and payout regression scripts exist; baseline production smoke passed. | Provider test-mode/staging journeys, webhook delivery, settlement reconciliation and operational recovery must be recorded separately. |
+| 9 | Rentals, gigs and service booking | **Implemented, journey coverage partial** — rental, gig, service booking and dispute surfaces exist. | Gear-rental and service-booking lifecycle regression scripts exist. | Verify end-to-end booking, cancellation, completion, refund and dispute journeys with isolated accounts. |
+| 10 | Communication | **Implemented, feature parity audit open** — direct chat, academic groups, membership-based RLS, media, read receipts, reactions and message actions have source coverage. | Academic-group, media, read-receipt and message-action regression scripts exist; baseline browser E2E passed. | Audit direct/group parity for edit, delete, forward, replies, reactions, typing, unread and realtime; test multi-user behavior live. |
+| 11 | Academic intelligence and timetable | **Implemented, approval-first workflow** — message parser, grouped WhatsApp intake, conflict warnings, possible-session-update detection and atomic batch publishing exist. | Parser tests and academic timetable regression exist; baseline CI passed. | Validate with authorised admin publishing and real incoming announcements. No parsed announcement should publish without explicit approval. |
+| 12 | Campus community and student engagement | **Partial** — Campus Hub, study pools, lost-and-found, gigs and community surfaces exist. | Student-workspace and study-pool related source checks exist. | Feature-by-feature accessibility, moderation, discovery and live user journeys remain to be assessed. |
+| 13 | Notifications and activity | **Implemented, delivery channels vary** — in-app notifications, deduplication, unread counts, reminders and notification navigation exist. | Notification delivery and academic reminder regression scripts exist. | Verify each configured delivery channel independently; do not imply email, SMS or push delivery unless deployed and tested. |
+| 14 | Offline-first and cross-device continuity | **Partial** — PWA caching, account-scoped IndexedDB queue, offline handoff receipt replay and transaction recovery safeguards exist. | Offline handoff and sync regression scripts exist; account-isolated sync tests passed in baseline CI. | Cross-device conflict resolution and recovery need dedicated journeys. Financial mutations remain online/server-authoritative and are not replayed by the offline queue. |
+| 15 | Administration, moderation and operations | **Implemented, authorization audit open** — admin console, financial operations, payout operations, verification review and dispute handling exist. | Admin financial/payout, operator audit and verification regression scripts exist. | Verify role separation with independently authenticated admin and student accounts in staging. |
+| 16 | Observability, performance and resilience | **Partial** — platform telemetry, system events, audit logs, maintenance workflows, reconciliation and rate limits exist. | Production-readiness, security and platform-integrity checks exist; baseline production workflow was still compiling Edge Functions. | Complete backup restore, live monitoring/alert review, scheduled-job verification, load/performance checks and incident recovery evidence. |
+
+## Current focused work queue
+
+Priority order; update this list as items are completed:
+
+1. **Close the exact-commit release gate:** confirm Production Validation run `52102672803` final result; record it above.
+2. **Live security boundary:** run the two-user staging authorization journey; preserve the no-cross-account and no-forged-ledger invariants.
+3. **Recovery evidence:** perform an isolated backup restore drill; never restore over production.
+4. **Authentication:** verify passkey registration, same-device login, cross-device login and account recovery against the production domain configuration.
+5. **Communication parity:** verify direct and academic group edit/delete/forward/reply/reaction/typing/read/unread behaviors against the current source and live multi-user behavior.
+6. **Payments:** execute approved Paystack staging journeys and reconcile provider events against the immutable ledger.
+7. **UX:** perform a targeted page-level interaction/accessibility pass and record concrete defects before changing UI.
+
+## Change-control rules for this ledger
+
+For every meaningful implementation change:
+
+1. Update the relevant row in this ledger in the same commit as the code or immediately after it.
+2. Record the exact file, migration, RPC, Edge Function, or workflow that provides the implementation evidence.
+3. Record the exact automated command/workflow and commit SHA that passed. A test existing in the repo is not a test passing.
+4. Keep **live verified** separate from automated tests. Record environment, account class (never passwords or personal data), date and sanitized result.
+5. If a test fails, mark the area **Blocked** or **Pending verification** and link the failing run. Do not hide it behind an overall green status.
+6. If a feature is removed or replaced, update both this ledger and the README feature matrix.
+7. Never put secrets, tokens, private student data, payment details or real credentials in this document.
+8. Keep the ledger concise and factual; do not claim all roadmap milestones are complete merely because a route, component or migration exists.
+
+## Related project records
+
+- [Production readiness gate](phase/PHASE_18_PRODUCTION_READINESS.md)
+- [Phases 2–17 implementation notes](phase/PHASE_2_17_IMPLEMENTATION.md)
+- [Architecture overview](../README.md#architecture)
+- [Security inventory](../supabase-security-inventory.md)
+- [Recovery plan](phase/RECOVERY_PLAN.md)

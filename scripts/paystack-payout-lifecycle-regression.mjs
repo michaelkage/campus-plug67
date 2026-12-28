@@ -6,6 +6,7 @@ const migration = read('supabase/migrations/20261112130000_add_paystack_seller_p
 const transitionGuard = read('supabase/migrations/20261112160000_preserve_paystack_payout_manual_attention.sql');
 const onboarding = read('supabase/functions/manage-payout-recipient/index.ts');
 const worker = read('supabase/functions/process-paystack-payouts/index.ts');
+const transferProvider = read('supabase/functions/_shared/paystack-transfer-provider.js');
 const reconciler = read('supabase/functions/reconcile-paystack-transfers/index.ts');
 const manualRecovery = read('supabase/functions/resolve-paystack-payout-attention/index.ts');
 const webhook = read('supabase/functions/paystack-webhook/index.ts');
@@ -97,7 +98,11 @@ assert.ok(!onboarding.includes('recipient_id: data.recipient_id'), 'Internal rec
 assert.ok(!onboarding.includes('return jsonResponse({ recipient_code: recipientCode'), 'Provider recipient code must not be exposed in the user response');
 
 assert.ok(worker.includes('claim_seller_payout_transfers'));
-assert.ok(worker.includes('/transfer/verify/'));
+assert.ok(worker.includes('verifyPaystackTransfer'));
+assert.ok(transferProvider.includes('expectedRecipientCode'));
+assert.ok(transferProvider.includes('not_found'));
+assert.ok(transferProvider.includes('unreachable'));
+assert.ok(transferProvider.includes('actualRecipientCode !== expectedRecipientCode'));
 assert.ok(worker.includes('recipient: item.recipient_code'));
 assert.ok(worker.includes('reference: item.reference'));
 assert.ok(worker.includes('return actualRecipient === claimed.recipient_code || (!requireRecipient && actualRecipient === null)'), 'A provider-supplied beneficiary mismatch must never be accepted');
@@ -107,7 +112,7 @@ assert.ok(worker.includes('p_status: "needs_attention"'));
 assert.ok(worker.includes('isServiceRoleRequest(req)'));
 assert.ok(worker.includes('PAYSTACK_SELLER_PAYOUTS_ENABLED') && worker.includes('!== "true"'), 'Actual money movement must remain disabled until explicitly enabled');
 
-assert.ok(reconciler.includes('/transfer/verify/'));
+assert.ok(reconciler.includes('verifyPaystackTransfer'));
 assert.ok(reconciler.includes('actualRecipient === recipient.recipient_code'));
 assert.ok(!reconciler.includes('"/transfer"'), 'Transfer reconciliation must never initiate transfers');
 assert.ok(reconciler.includes('record_paystack_transfer'));

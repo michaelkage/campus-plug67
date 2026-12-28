@@ -30,16 +30,27 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 
 ## Paystack charge verification contract — `3297b6f5e6d288867df952b6d4fa820dc883447c`
 
-**Implementation status: shared provider contract implemented; automated verification pending on this change.** Buyer-triggered verification (`verify-payment`) and scheduled pending-payment reconciliation now use the same side-effect-free `verifyPaystackCharge` helper. It validates provider success, exact integer amount, exact transaction reference and NGN currency; it distinguishes unreachable/provider-error, non-successful, and mismatched responses so the buyer path does not mark a transaction paid and reconciliation can defer, cancel a confirmed failed/abandoned charge, or route a mismatch to manual review.
+**Implementation status: shared provider contract implemented; automated verification passed on exact HEAD `0661f74276464d3ecbe42eaec63edcf5fe37b906` (2026-12-28).** Buyer-triggered verification (`verify-payment`) and scheduled pending-payment reconciliation use the same side-effect-free `verifyPaystackCharge` helper. It validates provider success, exact integer amount, exact transaction reference and NGN currency; it distinguishes unreachable/provider-error, non-successful and mismatched responses so the buyer path does not mark a transaction paid and reconciliation can defer, cancel a confirmed failed/abandoned charge, or route a mismatch to manual review.
 
-A deterministic Node regression covers verified success, pending and failed statuses, amount/reference/currency mismatch, unsafe amount, provider HTTP/API errors, malformed JSON, network failure and invalid input. It is included in `test:platform-integrity`. No live Paystack API request, buyer charge, webhook delivery or transfer was performed by this implementation.
+The deterministic Node regression covers verified success, pending and failed statuses, amount/reference/currency mismatch, unsafe amount, provider HTTP/API errors, malformed JSON, network failure and invalid input. It is included in `test:platform-integrity`. The exact-HEAD Production Validation run also compiled the Edge Functions successfully.
+
+| Exact-HEAD evidence | Run | Result |
+|---|---:|---|
+| Production Validation | [52271090032](https://github.com/michaelkage/campus-plug67/actions/runs/52271090032) | **Passed** — Supabase clean migrations, database behavior tests, Edge Function compilation, frontend validation and production path smoke. |
+| Campus Plug CI | [52271089860](https://github.com/michaelkage/campus-plug67/actions/runs/52271089860) | **Passed** — typecheck, security/platform-integrity regressions, unit tests and production build. |
+| Browser E2E | [52271090024](https://github.com/michaelkage/campus-plug67/actions/runs/52271090024) | **Passed** — disposable Supabase, escrow lifecycle integration and browser journey. |
+| GitHub Pages deployment | [52271089956](https://github.com/michaelkage/campus-plug67/actions/runs/52271089956) | **Passed**. |
+| njsscan | [52271089962](https://github.com/michaelkage/campus-plug67/actions/runs/52271089962) | **Passed**. |
+| AI Environment Runner | [52271089886](https://github.com/michaelkage/campus-plug67/actions/runs/52271089886) | **Passed**. |
 
 | Evidence dimension | Status |
 |---|---|
 | Source implementation | **Implemented** — shared provider contract used by buyer verification and scheduled reconciliation. |
-| Automated verification | **Pending** — regression and Deno Edge Function compilation must pass on the exact final HEAD. |
+| Automated verification | **Passed** — exact-HEAD CI, Edge Function compilation and browser/database workflows above. |
 | Live provider verification | **Not performed** — test-mode merchant credentials and an isolated authorised test transaction are still required. |
 | Seller bank payout | **Blocked pending safe provider test-mode verification** — payout opt-in gates remain unchanged; no real funds moved. |
+
+No live Paystack API request, buyer charge, webhook delivery or transfer was performed by this implementation.
 
 ## Supabase test-runtime stabilization and escrow/browser verification — `0f8044857048131722ae7eca400ea65aa3355aab`
 

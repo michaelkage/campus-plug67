@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
+import { verifyPaystackCharge } from "../_shared/paystack-provider.js";
 
 const url = Deno.env.get("SUPABASE_URL") || "";
 const serviceKey = Deno.env.get("EDGE_FUNCTION_SERVICE_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -43,32 +44,30 @@ Deno.serve(async (req: Request) => {
   const results = [];
   for (const tx of transactions || []) {
     try {
-      const paystack = await fetch(
-        "https://api.paystack.co/transaction/verify/" + encodeURIComponent(tx.paystack_ref),
-        { headers: { Authorization: `Bearer ${paystackSecret}` } },
-      );
-      const payload = await paystack.json().catch(() => null);
-      const providerStatus = payload?.data?.status || "unknown";
+      const verification = await verifyPaystackCharge({
+        reference: tx.paystack_ref,
+        expectedAmount: Number(tx.amount),
+        expectedCurrency: "NGN",
+        secret: paystackSecret,
+      });
+      const providerStatus = verification.providerStatus;
 
-      if (!paystack.ok || payload?.status !== true) {
+      if (verification.kind === "unreachable" || verification.kind === "provider_error") {
         results.push({ transaction_id: tx.id, action: "deferred", provider_status: providerStatus });
         continue;
       }
 
-      if (providerStatus === "success") {
-        const amount = Number(payload.data.amount);
-        const reference = payload.data.reference;
-        const currency = String(payload.data.currency || "");
-        if (!Number.isSafeInteger(amount) || amount !== Number(tx.amount) || reference !== tx.paystack_ref || currency !== "NGN") {
-          results.push({ transaction_id: tx.id, action: "manual_review", provider_status: providerStatus });
-          continue;
-        }
+      if (verification.kind === "mismatch") {
+        results.push({ transaction_id: tx.id, action: "manual_review", provider_status: providerStatus });
+        continue;
+      }
 
+      if (verification.ok) {
         const { data: processed, error: processError } = await admin.rpc("process_paystack_success", {
           p_webhook_id: tx.paystack_ref,
           p_event_type: "charge.success.reconciliation",
           p_reference: tx.paystack_ref,
-          p_amount: amount,
+          p_amount: verification.amount,
           p_transaction_id: tx.id,
         });
 

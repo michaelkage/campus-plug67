@@ -2,7 +2,7 @@
 
 A shared, side-effect-free `supabase/functions/_shared/paystack-transfer-provider.js` contract is used by both `process-paystack-payouts` and `reconcile-paystack-transfers`. It centralizes exact transfer reference, integer kobo amount, NGN currency and immutable recipient-code validation, and distinguishes a conclusive provider 404 from an unreachable provider, provider/API error and data mismatch. The payout worker only submits a new transfer after the shared verifier returns `not_found`; the read-only reconciler never submits transfers.
 
-A deterministic mock-fetch regression covers verified responses across provider statuses, wrong reference, amount, unsafe amount, currency, recipient, 404, provider errors, malformed JSON, network failure and invalid input. It is included in `test:platform-integrity`. Exact-HEAD automated verification is pending. No payout flags have been enabled and no provider transfer has been requested.
+A deterministic mock-fetch regression covers verified responses across provider statuses, wrong reference, amount, unsafe amount, currency, recipient, 404, provider errors, malformed JSON, network failure and invalid input. It is included in `test:platform-integrity`. Exact-HEAD Campus Plug CI passed on `7cd9789d22c2932b6f2d589487aae639d9630755`; Browser E2E, Production Validation and Supabase deployment were still running at the time of this record. A read-only production database snapshot on 2026-12-28 returned 0 payout attempts, 0 active payout attempts, 0 successful payout attempts, 0 active verified recipients and 0 eligible released Paystack transactions. No payout flag values were changed and no provider transfer was requested.
 
 # Repository Status & Implementation Ledger
 

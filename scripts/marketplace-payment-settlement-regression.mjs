@@ -14,9 +14,9 @@ assert(/REVOKE ALL ON FUNCTION public\.process_paystack_success\(text, text, tex
 assert(/GRANT EXECUTE ON FUNCTION public\.process_paystack_success\(text, text, text, bigint, uuid\)\s+TO service_role/.test(migration), "Settlement RPC must remain service-role-only");
 
 const verify = read("supabase/functions/verify-payment/index.ts");
-assert(verify.includes('verifiedCurrency !== "NGN"'), "Buyer-triggered verification must require NGN");
+assert(verify.includes('expectedCurrency: "NGN"') && verify.includes("verifyPaystackCharge"), "Buyer-triggered verification must use the shared NGN provider contract");
 const reconcile = read("supabase/functions/reconcile-pending-payments/index.ts");
-assert(reconcile.includes('currency !== "NGN"'), "Scheduled reconciliation must require NGN");
+assert(reconcile.includes('expectedCurrency: "NGN"') && reconcile.includes("verifyPaystackCharge"), "Scheduled reconciliation must use the shared NGN provider contract");
 const webhook = read("supabase/functions/paystack-webhook/index.ts");
 assert(webhook.includes('String(event.data?.currency || "") !== "NGN"'), "Webhook settlement must require NGN");
 console.log("Marketplace payment settlement regression checks passed (static source invariants).");

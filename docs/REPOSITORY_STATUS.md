@@ -50,6 +50,8 @@ The deterministic Node regression covers verified success, pending and failed st
 | Live provider verification | **Not performed** — test-mode merchant credentials and an isolated authorised test transaction are still required. |
 | Seller bank payout | **Blocked pending safe provider test-mode verification** — payout opt-in gates remain unchanged; no real funds moved. |
 
+The two deployed Supabase Edge Functions were also inspected read-only on 2026-12-28. `verify-payment` is ACTIVE at version 221 (updated 10:01:46 UTC) and `reconcile-pending-payments` is ACTIVE at version 213 (updated 10:01:30 UTC). Both deployed bundles include `functions/_shared/paystack-provider.js`; its deployed contents exactly match the GitHub `main` source. This establishes deployment of the shared verification code, not a successful live provider transaction.
+
 No live Paystack API request, buyer charge, webhook delivery or transfer was performed by this implementation.
 
 ## Supabase test-runtime stabilization and escrow/browser verification — `0f8044857048131722ae7eca400ea65aa3355aab`

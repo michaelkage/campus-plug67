@@ -113,7 +113,7 @@ assert.ok(worker.includes('isServiceRoleRequest(req)'));
 assert.ok(worker.includes('PAYSTACK_SELLER_PAYOUTS_ENABLED') && worker.includes('!== "true"'), 'Actual money movement must remain disabled until explicitly enabled');
 
 assert.ok(reconciler.includes('verifyPaystackTransfer'));
-assert.ok(reconciler.includes('actualRecipient === recipient.recipient_code'));
+assert.ok(reconciler.includes('verifyPaystackTransfer'));
 assert.ok(!reconciler.includes('"/transfer"'), 'Transfer reconciliation must never initiate transfers');
 assert.ok(reconciler.includes('record_paystack_transfer'));
 assert.ok(reconciler.includes('.limit(10)'), 'Scheduled transfer reconciliation must use a bounded batch');

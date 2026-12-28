@@ -1,3 +1,9 @@
+## Paystack transfer verification contract — 2026-12-28
+
+A shared, side-effect-free `supabase/functions/_shared/paystack-transfer-provider.js` contract is used by both `process-paystack-payouts` and `reconcile-paystack-transfers`. It centralizes exact transfer reference, integer kobo amount, NGN currency and immutable recipient-code validation, and distinguishes a conclusive provider 404 from an unreachable provider, provider/API error and data mismatch. The payout worker only submits a new transfer after the shared verifier returns `not_found`; the read-only reconciler never submits transfers.
+
+A deterministic mock-fetch regression covers verified responses across provider statuses, wrong reference, amount, unsafe amount, currency, recipient, 404, provider errors, malformed JSON, network failure and invalid input. It is included in `test:platform-integrity`. Exact-HEAD automated verification is pending. No payout flags have been enabled and no provider transfer has been requested.
+
 # Repository Status & Implementation Ledger
 
 > **Purpose:** One maintained source of truth for what exists, what has automated evidence, what has been checked against a live environment, and what remains unknown or blocked.

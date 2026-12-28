@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { isServiceRoleRequest, jsonResponse, optionsResponse } from "../_shared/auth.ts";
+import { verifyPaystackTransfer } from "../_shared/paystack-transfer-provider.js";
 
 const url = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("EDGE_FUNCTION_SERVICE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -33,14 +34,6 @@ function recipientCode(value: TransferData["recipient"]): string | null {
   return null;
 }
 
-async function verify(reference: string) {
-  const response = await fetch("https://api.paystack.co/transfer/verify/" + encodeURIComponent(reference), {
-    headers: { Authorization: "Bearer " + secret },
-    signal: AbortSignal.timeout(15_000),
-  });
-  const payload = await response.json().catch(() => null) as Envelope<TransferData> | null;
-  return { response, payload };
-}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return optionsResponse(req);
@@ -70,29 +63,30 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      const { response, payload } = await verify(transfer.reference);
-      if (response.status === 404) {
-        await admin.from("seller_payout_transfers")
-          .update({ last_reconciled_at: new Date().toISOString() })
-          .eq("id", transfer.id);
+      const verification = await verifyPaystackTransfer({
+        reference: transfer.reference, expectedAmount: transfer.amount_kobo, expectedCurrency: "NGN",
+        expectedRecipientCode: recipient.recipient_code, secret,
+      });
+      if (verification.kind === "not_found") {
+        await admin.from("seller_payout_transfers").update({ last_reconciled_at: new Date().toISOString() }).eq("id", transfer.id);
         results.push({ transaction_id: transfer.transaction_id, action: "not_yet_visible" });
         continue;
       }
-      if (!response.ok || payload?.status !== true || !payload.data) {
-        await admin.from("seller_payout_transfers")
-          .update({ last_reconciled_at: new Date().toISOString() })
-          .eq("id", transfer.id);
-        results.push({ transaction_id: transfer.transaction_id, action: "deferred_provider_error", http_status: response.status });
+      if (verification.kind === "unreachable" || verification.kind === "provider_error") {
+        await admin.from("seller_payout_transfers").update({ last_reconciled_at: new Date().toISOString() }).eq("id", transfer.id);
+        results.push({ transaction_id: transfer.transaction_id, action: "deferred_provider_error", verification: verification.kind });
+        continue;
+      }
+      const data = verification.kind === "verified" || verification.kind === "mismatch" ? verification.data as TransferData : null;
+      if (!data) {
+        results.push({ transaction_id: transfer.transaction_id, action: "manual_review_invalid_request" });
         continue;
       }
 
       const data = payload.data;
       const actualRecipient = recipientCode(data.recipient);
       const amount = Number(data.amount);
-      const matches = data.reference === transfer.reference &&
-        Number.isSafeInteger(amount) && amount === Number(transfer.amount_kobo) &&
-        String(data.currency ?? "").toUpperCase() === "NGN" &&
-        actualRecipient === recipient.recipient_code;
+      const matches = verification.kind === "verified";
       const rawStatus = typeof data.status === "string" ? data.status.toLowerCase() : "";
       const supportedStatuses = ["pending","success","failed","reversed","otp","abandoned","blocked","rejected","received","needs_attention"];
       const status = matches && supportedStatuses.includes(rawStatus) ? rawStatus : "needs_attention";

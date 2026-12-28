@@ -23,10 +23,32 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Repository: `michaelkage/campus-plug67`
 - Default branch: `main`
 - Branch policy: `main` is the sole required branch; last checked branch list contained only `main`.
-- Source baseline reviewed for this ledger: `dc13eb69f78437ab3b79b7ba92fff1360fb74cb5`
+- Source baseline reviewed for this ledger: `0f8044857048131722ae7eca400ea65aa3355aab`
 - Review date: 2026-12-27
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
+
+## Supabase test-runtime stabilization and escrow/browser verification — `0f8044857048131722ae7eca400ea65aa3355aab`
+
+**Current exact-HEAD automated gate: green (2026-12-28).** The Supabase CLI was pinned explicitly to `3.8.0` in the local E2E and Production Validation workflows. A tracked `supabase/.temp/postgres-version` override was also found pinning the disposable test database to `17.6.1.111`; it is now updated to `17.12.0.012`. The CI log confirms the runner pulled and started `ghcr.io/supabase/postgres:17.12.0.012`.
+
+The escrow integration cleanup was adjusted to respect the append-only accounting model: test-owned `plug_credit_ledger` and `financial_ledger` rows are not deleted to force temporary Auth-user removal. The test keeps its two disposable Auth owners and their accounting history until the disposable local Supabase stack is torn down. Production foreign-key and ledger-integrity constraints were not weakened.
+
+| Check on exact HEAD | Run | Result |
+|---|---:|---|
+| Browser E2E | [52173794701](https://github.com/michaelkage/campus-plug67/actions/runs/52173794701) | **Passed** — current pinned Postgres image, local migrations, escrow lifecycle integration, isolated Auth account creation and all five Playwright tests. |
+| Production Validation | [52173794661](https://github.com/michaelkage/campus-plug67/actions/runs/52173794661) | **Passed** — all four jobs: secret-pattern scan, live production path smoke, frontend validation, and Supabase validation including Edge Function compilation and local DB tests. |
+| Campus Plug CI | [52173794712](https://github.com/michaelkage/campus-plug67/actions/runs/52173794712) | **Passed** — typecheck, security regressions and production build. |
+| GitHub Pages deployment | [52173794731](https://github.com/michaelkage/campus-plug67/actions/runs/52173794731) | **Passed** — deployment and post-deploy smoke. |
+| njsscan | [52173794707](https://github.com/michaelkage/campus-plug67/actions/runs/52173794707) | **Passed**. |
+| AI Environment Runner | [52173794702](https://github.com/michaelkage/campus-plug67/actions/runs/52173794702) | **Passed**. |
+| CodeQL (Actions, JavaScript/TypeScript, Rust) | [52173793885](https://github.com/michaelkage/campus-plug67/actions/runs/52173793885) | **Passed** — all configured language analyses. |
+
+Browser E2E log evidence: `Escrow lifecycle database integration tests passed` for Paystack and Campus Wallet paths, both claimant roles, refunds, inspection, idempotency and races; then `Preserved 2 disposable test users with append-only financial history`; then `5 passed` Playwright tests. This is local disposable-database evidence, not a live Paystack charge or bank transfer.
+
+The branch list contains only `main`. Scheduled Operations, Payment Reconciliation, Seller Payout Reconciliation and Campus Verification Evidence Retention workflows also completed successfully on this commit; their green status confirms the scheduled automation completed, not that a payout was made. No real funds were moved.
+
+**Release interpretation:** the automated code, browser, database, security-scan and Pages deployment gates are green on `0f80448`. Provider-backed payment settlement and bank payout remain unverified; retain the payout opt-in gates. Independently authenticated staging authorization, backup restoration, and cross-device passkey journeys also remain open.
 
 ## Browser E2E infrastructure diagnosis and verified fix — `47d1e3f879f38c5db17ecdf56ff082c79f3f797e`
 

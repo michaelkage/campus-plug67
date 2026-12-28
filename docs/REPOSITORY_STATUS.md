@@ -28,6 +28,19 @@ A feature can be **Implemented + Pending verification** at the same time. Do not
 - Deployment target: GitHub Pages (frontend); Supabase (database, Auth, Storage and Edge Functions); Render (Department API).
 - This document is a snapshot, not a live dashboard. Update its evidence after every material code change and release validation.
 
+## Paystack charge verification contract — `3297b6f5e6d288867df952b6d4fa820dc883447c`
+
+**Implementation status: shared provider contract implemented; automated verification pending on this change.** Buyer-triggered verification (`verify-payment`) and scheduled pending-payment reconciliation now use the same side-effect-free `verifyPaystackCharge` helper. It validates provider success, exact integer amount, exact transaction reference and NGN currency; it distinguishes unreachable/provider-error, non-successful, and mismatched responses so the buyer path does not mark a transaction paid and reconciliation can defer, cancel a confirmed failed/abandoned charge, or route a mismatch to manual review.
+
+A deterministic Node regression covers verified success, pending and failed statuses, amount/reference/currency mismatch, unsafe amount, provider HTTP/API errors, malformed JSON, network failure and invalid input. It is included in `test:platform-integrity`. No live Paystack API request, buyer charge, webhook delivery or transfer was performed by this implementation.
+
+| Evidence dimension | Status |
+|---|---|
+| Source implementation | **Implemented** — shared provider contract used by buyer verification and scheduled reconciliation. |
+| Automated verification | **Pending** — regression and Deno Edge Function compilation must pass on the exact final HEAD. |
+| Live provider verification | **Not performed** — test-mode merchant credentials and an isolated authorised test transaction are still required. |
+| Seller bank payout | **Blocked pending safe provider test-mode verification** — payout opt-in gates remain unchanged; no real funds moved. |
+
 ## Supabase test-runtime stabilization and escrow/browser verification — `0f8044857048131722ae7eca400ea65aa3355aab`
 
 **Current exact-HEAD automated gate: green (2026-12-28).** The Supabase CLI was pinned explicitly to `3.8.0` in the local E2E and Production Validation workflows. A tracked `supabase/.temp/postgres-version` override was also found pinning the disposable test database to `17.6.1.111`; it is now updated to `17.12.0.012`. The CI log confirms the runner pulled and started `ghcr.io/supabase/postgres:17.12.0.012`.

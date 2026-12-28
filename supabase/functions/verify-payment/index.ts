@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { jsonResponse, optionsResponse } from "../_shared/auth.ts";
+import { verifyPaystackCharge } from "../_shared/paystack-provider.js";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -44,27 +45,23 @@ Deno.serve(async (req: Request) => {
   const secret = Deno.env.get("PAYSTACK_SECRET_KEY") || "";
   if (!secret) return response(req, { error: "Payment service is not configured" }, 500);
 
-  let paystack: Response;
-  try {
-    paystack = await fetch("https://api.paystack.co/transaction/verify/" + encodeURIComponent(tx.paystack_ref), {
-      headers: { Authorization: `Bearer ${secret}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch {
+  const verification = await verifyPaystackCharge({
+    reference: tx.paystack_ref,
+    expectedAmount: Number(tx.amount),
+    expectedCurrency: "NGN",
+    secret,
+  });
+
+  if (verification.kind === "unreachable") {
     return response(req, { error: "Could not reach Paystack verification service. Payment state was not changed; retry shortly." }, 502);
   }
-  const payload = await paystack.json().catch(() => null);
-
-  if (!paystack.ok || payload?.status !== true || payload?.data?.status !== "success") {
-    return response(req, { success: false, verified: false, payment_status: payload?.data?.status ?? "unknown" });
+  if (verification.kind === "provider_error" || verification.kind === "not_successful") {
+    return response(req, { success: false, verified: false, payment_status: verification.providerStatus });
   }
-
-  const verifiedAmount = Number(payload.data.amount);
-  const verifiedReference = payload.data.reference;
-  const verifiedCurrency = String(payload.data.currency || "");
-  if (!Number.isSafeInteger(verifiedAmount) || verifiedAmount !== Number(tx.amount) || verifiedReference !== tx.paystack_ref || verifiedCurrency !== "NGN") {
+  if (!verification.ok) {
     return response(req, { error: "Paystack payment verification mismatch" }, 409);
   }
+  const verifiedAmount = verification.amount;
 
   const { data, error } = await admin.rpc("process_paystack_success", {
     p_webhook_id: tx.paystack_ref,

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { isServiceRoleRequest, optionsResponse } from "../_shared/auth.ts";
+import { verifyPaystackTransfer } from "../_shared/paystack-transfer-provider.js";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("EDGE_FUNCTION_SERVICE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -109,33 +110,32 @@ Deno.serve(async (req: Request) => {
     try {
       // A previous invocation may have timed out after Paystack accepted the
       // transfer. Always verify the exact persisted reference before POSTing.
-      let verified = await requestPaystack<PaystackTransfer>(
-        `/transfer/verify/${encodeURIComponent(item.reference)}`,
-      );
-
-      if (verified.response.ok && verified.payload?.status === true && verified.payload.data) {
-        if (!validTransfer(verified.payload.data, item, true)) {
-          const { error } = await admin.rpc("record_paystack_transfer", {
-            p_reference: item.reference, p_status: "needs_attention",
-            p_amount: item.amount_kobo, p_currency: "NGN",
-            p_recipient_code: item.recipient_code,
-            p_transfer_code: verified.payload.data.transfer_code ?? null,
-            p_provider_transfer_id: verified.payload.data.id != null ? String(verified.payload.data.id) : null,
-            p_message: "Provider verification mismatch: amount, currency, reference or recipient did not match the approved payout",
-          });
-          if (error) throw new Error(error.message);
-          results.push({ transaction_id: item.transaction_id, action: "manual_review", reason: "Provider verification did not match the approved amount, currency, reference or recipient" });
-          continue;
-        }
-        const recorded = await record(item, verified.payload.data);
+      let verified = await verifyPaystackTransfer({
+        reference: item.reference, expectedAmount: item.amount_kobo, expectedCurrency: "NGN",
+        expectedRecipientCode: item.recipient_code, secret: paystackSecret,
+      });
+      if (verified.kind === "verified") {
+        const recorded = await record(item, verified.data as PaystackTransfer);
         results.push({ transaction_id: item.transaction_id, action: "reconciled_existing", result: recorded });
         continue;
       }
+      if (verified.kind === "mismatch") {
+        const data = verified.data as PaystackTransfer;
+        const { error } = await admin.rpc("record_paystack_transfer", {
+          p_reference: item.reference, p_status: "needs_attention", p_amount: item.amount_kobo, p_currency: "NGN",
+          p_recipient_code: item.recipient_code, p_transfer_code: data.transfer_code ?? null,
+          p_provider_transfer_id: data.id != null ? String(data.id) : null,
+          p_message: "Provider verification mismatch: amount, currency, reference or recipient did not match the approved payout",
+        });
+        if (error) throw new Error(error.message);
+        results.push({ transaction_id: item.transaction_id, action: "manual_review", reason: "Provider verification did not match the approved payout" });
+        continue;
+      }
 
-      if (verified.response.status !== 404) {
+      if (verified.kind !== "not_found") {
         // A failed verification call is not evidence that no transfer exists.
         // Let the lease expire and retry this same reference on the next run.
-        results.push({ transaction_id: item.transaction_id, action: "deferred_verification", http_status: verified.response.status });
+        results.push({ transaction_id: item.transaction_id, action: "deferred_verification", verification: verified.kind });
         continue;
       }
 
@@ -161,27 +161,25 @@ Deno.serve(async (req: Request) => {
       }
 
       if (initiated.response.status === 409) {
-        verified = await requestPaystack<PaystackTransfer>(
-          `/transfer/verify/${encodeURIComponent(item.reference)}`,
-        );
-        if (verified.response.ok && verified.payload?.status === true && verified.payload.data) {
-          if (!validTransfer(verified.payload.data, item, true)) {
-            const { error } = await admin.rpc("record_paystack_transfer", {
-              p_reference: item.reference, p_status: "needs_attention",
-              p_amount: item.amount_kobo, p_currency: "NGN",
-              p_recipient_code: item.recipient_code,
-              p_transfer_code: verified.payload.data.transfer_code ?? null,
-              p_provider_transfer_id: verified.payload.data.id != null ? String(verified.payload.data.id) : null,
-              p_message: "Duplicate-reference lookup mismatch: provider transfer does not match approved payout",
-            });
-            if (error) throw new Error(error.message);
-            results.push({ transaction_id: item.transaction_id, action: "manual_review" });
-          } else {
-            const recorded = await record(item, verified.payload.data);
-            results.push({ transaction_id: item.transaction_id, action: "reconciled_duplicate_reference", result: recorded });
-          }
+        verified = await verifyPaystackTransfer({
+          reference: item.reference, expectedAmount: item.amount_kobo, expectedCurrency: "NGN",
+          expectedRecipientCode: item.recipient_code, secret: paystackSecret,
+        });
+        if (verified.kind === "verified") {
+          const recorded = await record(item, verified.data as PaystackTransfer);
+          results.push({ transaction_id: item.transaction_id, action: "reconciled_duplicate_reference", result: recorded });
+        } else if (verified.kind === "mismatch") {
+          const data = verified.data as PaystackTransfer;
+          const { error } = await admin.rpc("record_paystack_transfer", {
+            p_reference: item.reference, p_status: "needs_attention", p_amount: item.amount_kobo, p_currency: "NGN",
+            p_recipient_code: item.recipient_code, p_transfer_code: data.transfer_code ?? null,
+            p_provider_transfer_id: data.id != null ? String(data.id) : null,
+            p_message: "Duplicate-reference lookup mismatch: provider transfer does not match approved payout",
+          });
+          if (error) throw new Error(error.message);
+          results.push({ transaction_id: item.transaction_id, action: "manual_review" });
         } else {
-          results.push({ transaction_id: item.transaction_id, action: "deferred_duplicate_reference" });
+          results.push({ transaction_id: item.transaction_id, action: "deferred_duplicate_reference", verification: verified.kind });
         }
         continue;
       }

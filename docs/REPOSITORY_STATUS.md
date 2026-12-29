@@ -17,10 +17,13 @@ secret value.
 - Production `create-wallet-funding-intent` is ACTIVE at v155 and `fund-wallet` is
   ACTIVE at v281. Both deployed entrypoints match `main` byte-for-byte, and the
   deployed bundle includes the shared mode-guard helper.
-- The full Supabase deployment workflow
+- Production Validation [52572276847](https://github.com/michaelkage/campus-plug67/actions/runs/52572276847)
+  passed.
+- Browser E2E [52572276915](https://github.com/michaelkage/campus-plug67/actions/runs/52572276915)
+  passed.
+- The full Supabase production deployment
   [52572276929](https://github.com/michaelkage/campus-plug67/actions/runs/52572276929)
-  was still completing its remaining Edge Function deployments and endpoint checks
-  when this status was recorded.
+  completed successfully.
 
 No payment was initiated and no production wallet balance was changed. The test-mode
 opt-in flag has not been enabled by this change; only an isolated staging project should

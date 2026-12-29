@@ -92,9 +92,10 @@ database writes isolated.
 
 The service-side credit RPC stores the UUID of the funding intent in
 `plug_credit_ledger.reference_id`; the Paystack reference remains text in
-`wallet_funding_intents.reference`. The current corrective migration is
-`20261229150000_fix_wallet_funding_ledger_reference.sql`. A source change or a green
-frontend build alone does not prove the production migration has been applied.
+`wallet_funding_intents.reference`. The corrective migration
+`20261229150000_fix_wallet_funding_ledger_reference.sql` was applied to production on
+2026-12-29. The deployed `fund-wallet` Edge Function matches `main`. This repairs the
+UUID mapping but does not replace an isolated provider-backed checkout test.
 
 ---
 

@@ -20,16 +20,29 @@ Read-only production evidence:
 - The wallet Edge Function verifies provider success, exact kobo amount, NGN currency,
   funding metadata type and authenticated owner before calling the RPC.
 
-**Correction committed:** `20261229150000_fix_wallet_funding_ledger_reference.sql`
-reinstalls the locked, idempotent, pending-only service RPC and inserts
-`v_intent.id` into the UUID ledger reference. The Edge Function now rejects missing or
-non-pending intents before making a Paystack API request. A static regression asserts
-the corrected UUID mapping and service-role-only grant.
+**Correction deployed:** commit `b88bae4b1cc1dddc36129af5c1d6fd33c0c6be83` added
+`20261229150000_fix_wallet_funding_ledger_reference.sql`, moved the missing/non-pending
+intent checks ahead of the Paystack API request, and added regression assertions for the
+UUID mapping and service-role-only grant.
 
-**Verification state:** source-level correction is prepared for deployment. Production
-function body must be re-read after the Supabase deployment workflow completes before
-claiming wallet funding is repaired. No payment was initiated, no wallet balance was
-changed, no historical pending intent was modified, and no payout gate was touched.
+**Production verification:**
+- Supabase migration history records `20261229150000` as applied.
+- Production `credit_wallet_funding_for_user` now inserts `v_intent.id` into the UUID
+  ledger reference. The live function was re-read after deployment.
+- Production `fund-wallet` is ACTIVE at version 279; its deployed source matches the
+  `main` file byte-for-byte.
+- Supabase production deployment [52571253013](https://github.com/michaelkage/campus-plug67/actions/runs/52571253013)
+  completed successfully.
+- Campus Plug CI [52571253315](https://github.com/michaelkage/campus-plug67/actions/runs/52571253315)
+  passed, including the wallet funding regression. GitHub Pages deployment
+  [52571253048](https://github.com/michaelkage/campus-plug67/actions/runs/52571253048)
+  passed. Production Validation's live path smoke and frontend validation also passed;
+  its Supabase compile stage and Browser E2E were still running at the time of this
+  update.
+
+No payment was initiated, no wallet balance was changed, no historical pending intent
+was modified, and no payout gate was touched. This repairs the database UUID mapping;
+it does not yet prove a complete Paystack checkout or provider-backed credit.
 
 **Environment boundary:** the public GitHub Pages workflow currently combines a
 Paystack test public key with the production Supabase URL. A test checkout could write a

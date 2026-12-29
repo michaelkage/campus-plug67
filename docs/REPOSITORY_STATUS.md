@@ -9,8 +9,22 @@ may be enabled only on a separate staging project. Live keys continue through th
 verification path. The guard returns no key material and does not inspect or expose the
 secret value.
 
-**Verification:** pending deployment and live guard inspection on the next commit. No
-payment was initiated and no production wallet balance was changed.
+**Verification on commit `9d84d28518f6095dae41b4197e27cd4f88310eb2`:**
+- Campus Plug CI [52572276692](https://github.com/michaelkage/campus-plug67/actions/runs/52572276692)
+  passed, including the wallet funding security regression.
+- GitHub Pages deployment [52572276688](https://github.com/michaelkage/campus-plug67/actions/runs/52572276688)
+  passed.
+- Production `create-wallet-funding-intent` is ACTIVE at v155 and `fund-wallet` is
+  ACTIVE at v281. Both deployed entrypoints match `main` byte-for-byte, and the
+  deployed bundle includes the shared mode-guard helper.
+- The full Supabase deployment workflow
+  [52572276929](https://github.com/michaelkage/campus-plug67/actions/runs/52572276929)
+  was still completing its remaining Edge Function deployments and endpoint checks
+  when this status was recorded.
+
+No payment was initiated and no production wallet balance was changed. The test-mode
+opt-in flag has not been enabled by this change; only an isolated staging project should
+ever receive `PAYSTACK_WALLET_TEST_MODE_ENABLED=true`.
 
 ---
 

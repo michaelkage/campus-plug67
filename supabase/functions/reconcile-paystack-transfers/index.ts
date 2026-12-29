@@ -83,7 +83,6 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      const data = payload.data;
       const matches = verification.kind === "verified";
       const rawStatus = typeof data.status === "string" ? data.status.toLowerCase() : "";
       const supportedStatuses = ["pending","success","failed","reversed","otp","abandoned","blocked","rejected","received","needs_attention"];

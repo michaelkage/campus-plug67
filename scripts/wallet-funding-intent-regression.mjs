@@ -60,6 +60,18 @@ assertIncludes(serviceCreditBody, "SET status = 'credited'", 'Successful service
 assertIncludes(serviceCreditGuard, 'TO service_role', 'Service credit RPC must remain service-role-only');
 
 
+const deployedRepair = read('supabase/migrations/20261229150000_fix_wallet_funding_ledger_reference.sql');
+const repairStart = deployedRepair.toLowerCase().indexOf('create or replace function public.credit_wallet_funding_for_user');
+if (repairStart < 0) fail('Missing production wallet-ledger reference repair');
+const repairBody = deployedRepair.slice(repairStart, deployedRepair.toLowerCase().indexOf('revoke all on function', repairStart));
+assertIncludes(repairBody, 'FOR UPDATE', 'Corrected service credit must lock the funding intent');
+assertIncludes(repairBody, "v_intent.status <> 'pending'", 'Corrected service credit must reject non-pending intents');
+assertIncludes(repairBody, "'Campus Wallet funding', v_intent.id", 'Wallet ledger must store the funding intent UUID');
+if (repairBody.includes("'Campus Wallet funding', p_reference")) {
+  fail('Paystack text reference must never be inserted into UUID ledger reference_id');
+}
+assertIncludes(deployedRepair, 'TO service_role', 'Corrected wallet credit RPC must remain service-role-only');
+
 const intentEndpoint = read('supabase/functions/create-wallet-funding-intent/index.ts');
 assertIncludes(intentEndpoint, 'getAuthenticatedUser(req)', 'Intent creation requires authentication');
 assertIncludes(intentEndpoint, 'crypto.randomUUID()', 'Funding reference must be server-generated');
@@ -67,6 +79,7 @@ assertIncludes(intentEndpoint, 'status: "pending"', 'New funding intent must be 
 const walletPage = read('src/pages/CampusWallet.tsx');
 assertIncludes(walletPage, "'create-wallet-funding-intent'", 'Checkout must request a server-issued intent');
 if (walletPage.includes('generatePaystackRef')) fail('Wallet checkout must not generate references in the browser');
-assertIncludes(edge, 'if (!existing) return jsonResponse', 'Verification must reject missing intents');
+assertIncludes(edge, 'if (!existing) return jsonResponse', 'Verification must reject missing intents before provider lookup');
+assertIncludes(edge, 'existing.status !== "pending"', 'Verification must reject non-pending intents before provider lookup');
 
 console.log('Wallet funding security regression checks passed (static SQL/source invariants).');

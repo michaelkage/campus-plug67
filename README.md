@@ -75,6 +75,29 @@ Migration `20261226100000_academic_class_reminders.sql` installs a private idemp
 
 The durable IndexedDB outbox serializes synchronization independently for each authenticated account. A sign-in/account switch can therefore start its own queue pass without inheriting another account's in-flight promise. Every queue read remains owner-scoped, and the dispatcher continues to replay only the explicitly approved, idempotent offline handoff confirmation; wallet, payment, escrow, payout, chat-send and other irreversible operations are never replayed from the offline queue.
 
+## Campus Wallet funding and Paystack test mode
+
+Campus Wallet top-ups use a server-created funding intent, Paystack checkout, server-side
+transaction verification, and an atomic ledger credit. The Paystack public key and
+server-side `PAYSTACK_SECRET_KEY` must belong to the same environment (both test or both
+live). Test mode uses simulated payments; a personal bank account is not required for
+development. A real bank settlement is only relevant to live transfers.
+
+**Environment warning:** the current GitHub Pages workflow builds the public site with a
+Paystack test public key while it points at the production Supabase project. A successful
+test checkout can therefore create a test-funded balance in the production Campus Wallet
+ledger. Do not use the public site's top-up button for further test deposits until a
+separate staging Supabase project is connected. The test key does not make production
+database writes isolated.
+
+The service-side credit RPC stores the UUID of the funding intent in
+`plug_credit_ledger.reference_id`; the Paystack reference remains text in
+`wallet_funding_intents.reference`. The current corrective migration is
+`20261229150000_fix_wallet_funding_ledger_reference.sql`. A source change or a green
+frontend build alone does not prove the production migration has been applied.
+
+---
+
 ## Architecture
 
 ```text

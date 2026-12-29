@@ -1,3 +1,44 @@
+## Campus Wallet funding RPC mismatch — 2026-12-29
+
+**Finding:** production's deployed `credit_wallet_funding_for_user(uuid,text,bigint)`
+did not match the corrected migration already present in Git. Its live function body
+inserted the Paystack text reference into `plug_credit_ledger.reference_id`, which is a
+UUID column. The canonical fix migration `20261010120000` and later guard migration
+`20261022143000` both use `v_intent.id`, but the live database function had reverted to
+the older implementation from `044_wallet_service_credit.sql`.
+
+Read-only production evidence:
+- The live column type is `uuid`; the function parameter `p_reference` is `text`.
+- The current live function body used `p_reference` in the ledger insert, so a new
+  `WALLET-...` or `CPW-...` reference cannot be inserted into that column.
+- Six historical intents are marked credited and each has a ledger row keyed by its
+  funding-intent UUID. Four historical intents remain pending and have no matching
+  wallet funding ledger row. This does not establish whether Paystack charged those
+  four attempts.
+- The service RPC is SECURITY DEFINER and currently executable only by `service_role`;
+  that privilege boundary is preserved by the corrective migration.
+- The wallet Edge Function verifies provider success, exact kobo amount, NGN currency,
+  funding metadata type and authenticated owner before calling the RPC.
+
+**Correction committed:** `20261229150000_fix_wallet_funding_ledger_reference.sql`
+reinstalls the locked, idempotent, pending-only service RPC and inserts
+`v_intent.id` into the UUID ledger reference. The Edge Function now rejects missing or
+non-pending intents before making a Paystack API request. A static regression asserts
+the corrected UUID mapping and service-role-only grant.
+
+**Verification state:** source-level correction is prepared for deployment. Production
+function body must be re-read after the Supabase deployment workflow completes before
+claiming wallet funding is repaired. No payment was initiated, no wallet balance was
+changed, no historical pending intent was modified, and no payout gate was touched.
+
+**Environment boundary:** the public GitHub Pages workflow currently combines a
+Paystack test public key with the production Supabase URL. A test checkout could write a
+test-funded balance into production. Do not perform another top-up on the public site
+until a separate staging Supabase project is connected. User confirms the configured
+Paystack secret is test mode; the secret value was not read or exposed.
+
+---
+
 ## Transfer reconciler compile repair and production deployment — 2026-12-29 — `c3d537722c57b65de74354ff0d36428ca350a9a1`
 
 The transfer reconciler had a stale duplicate `const data = payload.data` declaration after the shared verifier result had already been assigned to `data`. This caused the deployed function to fail compilation/startup and the scheduled reconciliation job to return HTTP 503 / `BOOT_ERROR`. The obsolete declaration was removed; no payout logic or gates were changed.

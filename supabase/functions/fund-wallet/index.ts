@@ -46,6 +46,10 @@ Deno.serve(async (req: Request) => {
       amount_kobo: existing.amount_kobo,
     }, 200, {}, req);
   }
+  if (!existing) return jsonResponse({ error: "Funding intent not found" }, 404, {}, req);
+  if (existing.status !== "pending") {
+    return jsonResponse({ error: "Funding intent is not eligible for credit" }, 409, {}, req);
+  }
 
   const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
   if (!secret) return jsonResponse({ error: "Payment service unavailable" }, 503, {}, req);
@@ -74,8 +78,6 @@ Deno.serve(async (req: Request) => {
   ) {
     return jsonResponse({ error: "Payment is not linked to this wallet funding request" }, 403, {}, req);
   }
-
-  if (!existing) return jsonResponse({ error: "Funding intent not found" }, 404, {}, req);
 
   const { data: credited, error: creditError } = await admin.rpc(
     "credit_wallet_funding_for_user",

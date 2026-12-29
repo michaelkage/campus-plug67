@@ -83,6 +83,11 @@ server-side `PAYSTACK_SECRET_KEY` must belong to the same environment (both test
 live). Test mode uses simulated payments; a personal bank account is not required for
 development. A real bank settlement is only relevant to live transfers.
 
+The wallet endpoints fail closed when the secret is a test key unless the
+server-side `PAYSTACK_WALLET_TEST_MODE_ENABLED=true` flag is explicitly set. Keep that
+flag unset on production. Set it only in an isolated staging Supabase project. Both
+funding-intent creation and wallet credit enforce the guard server-side.
+
 **Environment warning:** the current GitHub Pages workflow builds the public site with a
 Paystack test public key while it points at the production Supabase project. A successful
 test checkout can therefore create a test-funded balance in the production Campus Wallet

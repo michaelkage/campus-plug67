@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { getAuthenticatedUser, getBearerToken, jsonResponse, optionsResponse } from "../_shared/auth.ts";
+import { walletFundingModeError } from "../_shared/paystack-wallet-mode.ts";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -52,7 +53,11 @@ Deno.serve(async (req: Request) => {
   }
 
   const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
-  if (!secret) return jsonResponse({ error: "Payment service unavailable" }, 503, {}, req);
+  const modeError = walletFundingModeError(
+    secret,
+    Deno.env.get("PAYSTACK_WALLET_TEST_MODE_ENABLED"),
+  );
+  if (modeError) return jsonResponse({ error: modeError }, 503, {}, req);
 
   const verify = await fetch(
     `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,

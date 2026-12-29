@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { getAuthenticatedUser, jsonResponse, optionsResponse } from "../_shared/auth.ts";
+import { walletFundingModeError } from "../_shared/paystack-wallet-mode.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -8,6 +9,13 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, {}, req);
   const user = await getAuthenticatedUser(req);
   if (!user) return jsonResponse({ error: "Unauthorized" }, 401, {}, req);
+
+  const modeError = walletFundingModeError(
+    Deno.env.get("PAYSTACK_SECRET_KEY"),
+    Deno.env.get("PAYSTACK_WALLET_TEST_MODE_ENABLED"),
+  );
+  if (modeError) return jsonResponse({ error: modeError }, 503, {}, req);
+
   const body = await req.json().catch(() => null) as Record<string, unknown> | null;
   const amountKobo = Number(body?.amount_kobo);
   if (!Number.isSafeInteger(amountKobo) || amountKobo < 1000) return jsonResponse({ error: "Enter a valid wallet funding amount of at least ₦10" }, 400, {}, req);

@@ -72,7 +72,14 @@ if (repairBody.includes("'Campus Wallet funding', p_reference")) {
 }
 assertIncludes(deployedRepair, 'TO service_role', 'Corrected wallet credit RPC must remain service-role-only');
 
-const intentEndpoint = read('supabase/functions/create-wallet-funding-intent/index.ts');
+const walletMode = read('supabase/functions/_shared/paystack-wallet-mode.ts');
+assertIncludes(walletMode, 'secret.startsWith("sk_test_")', 'Test-mode funding must be explicitly identified');
+assertIncludes(walletMode, 'allowTestMode === "true"', 'Test-mode funding must require an explicit staging opt-in');
+assertIncludes(walletMode, 'secret.startsWith("sk_live_")', 'Live-mode funding must be distinguished from test mode');
+const createEndpoint = read('supabase/functions/create-wallet-funding-intent/index.ts');
+assertIncludes(createEndpoint, 'PAYSTACK_WALLET_TEST_MODE_ENABLED', 'Intent creation must enforce the environment gate');
+assertIncludes(edge, 'PAYSTACK_WALLET_TEST_MODE_ENABLED', 'Verified credit must enforce the same environment gate');
+const intentEndpoint = createEndpoint;
 assertIncludes(intentEndpoint, 'getAuthenticatedUser(req)', 'Intent creation requires authentication');
 assertIncludes(intentEndpoint, 'crypto.randomUUID()', 'Funding reference must be server-generated');
 assertIncludes(intentEndpoint, 'status: "pending"', 'New funding intent must be pending');

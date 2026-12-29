@@ -1,3 +1,19 @@
+## Test-mode wallet funding environment guard — 2026-12-29
+
+The published Pages workflow still points at production Supabase while using the
+Paystack test public key. To prevent simulated money from becoming spendable production
+wallet value, both `create-wallet-funding-intent` and `fund-wallet` now call the shared
+server-side Paystack mode guard. A test secret is rejected unless
+`PAYSTACK_WALLET_TEST_MODE_ENABLED=true`; the flag must remain unset in production and
+may be enabled only on a separate staging project. Live keys continue through the normal
+verification path. The guard returns no key material and does not inspect or expose the
+secret value.
+
+**Verification:** pending deployment and live guard inspection on the next commit. No
+payment was initiated and no production wallet balance was changed.
+
+---
+
 ## Campus Wallet funding RPC mismatch — 2026-12-29
 
 **Finding:** production's deployed `credit_wallet_funding_for_user(uuid,text,bigint)`

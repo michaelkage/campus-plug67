@@ -1,3 +1,21 @@
+## Transfer reconciler compile repair and production deployment — 2026-12-29 — `c3d537722c57b65de74354ff0d36428ca350a9a1`
+
+The transfer reconciler had a stale duplicate `const data = payload.data` declaration after the shared verifier result had already been assigned to `data`. This caused the deployed function to fail compilation/startup and the scheduled reconciliation job to return HTTP 503 / `BOOT_ERROR`. The obsolete declaration was removed; no payout logic or gates were changed.
+
+**Production evidence:** Supabase `reconcile-paystack-transfers` is ACTIVE at version 91. Its deployed `index.ts` was fetched and compared byte-for-byte with the `main` source at this commit; the contents match exactly. The payout worker remains ACTIVE at version 90. Supabase deployment run [52503854494](https://github.com/michaelkage/campus-plug67/actions/runs/52503854494) completed successfully, including database migrations, Edge Function deployment and endpoint verification.
+
+| Exact-HEAD workflow | Run | Result |
+|---|---:|---|
+| Campus Plug CI | [52503854497](https://github.com/michaelkage/campus-plug67/actions/runs/52503854497) | **Passed** — typecheck, security/platform-integrity regression, unit tests and production build. |
+| Production Validation | [52503854415](https://github.com/michaelkage/campus-plug67/actions/runs/52503854415) | **Passed** — secret scan, Supabase validation, frontend validation and live production path smoke. |
+| Browser E2E | [52503854493](https://github.com/michaelkage/campus-plug67/actions/runs/52503854493) | **Passed**. |
+| Supabase production deployment | [52503854494](https://github.com/michaelkage/campus-plug67/actions/runs/52503854494) | **Passed** — deployed reconciler source exactly matches `main`. |
+| GitHub Pages deployment | [52503854569](https://github.com/michaelkage/campus-plug67/actions/runs/52503854569) | **Passed**. |
+| njsscan | [52503854595](https://github.com/michaelkage/campus-plug67/actions/runs/52503854595) | **Passed**. |
+| AI Environment Runner | [52503854489](https://github.com/michaelkage/campus-plug67/actions/runs/52503854489) | **Passed**. |
+
+**Still pending:** the next scheduled `Campus Plug Seller Payout Reconciliation` run after this deployment has not yet been observed. Earlier failures [52476410101](https://github.com/michaelkage/campus-plug67/actions/runs/52476410101), [52420217742](https://github.com/michaelkage/campus-plug67/actions/runs/52420217742) and [52341237527](https://github.com/michaelkage/campus-plug67/actions/runs/52341237527) were all on the pre-fix commit and are retained as historical failures. The payout submission job remained skipped by its independent repository-variable gate; no payout was sent. No live Paystack transfer, test-mode bank receipt or real-money movement was performed.
+
 ## Paystack transfer verification contract — 2026-12-28
 
 A shared, side-effect-free `supabase/functions/_shared/paystack-transfer-provider.js` contract is used by both `process-paystack-payouts` and `reconcile-paystack-transfers`. It centralizes exact transfer reference, integer kobo amount, NGN currency and immutable recipient-code validation, and distinguishes a conclusive provider 404 from an unreachable provider, provider/API error and data mismatch. The payout worker only submits a new transfer after the shared verifier returns `not_found`; the read-only reconciler never submits transfers.

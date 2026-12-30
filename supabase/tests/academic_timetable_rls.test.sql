@@ -20,10 +20,14 @@ insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values
-  ('c1000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'academic-admin@campusplug.test', '', now(), '{"provider":"email","providers":["email"],"role":"admin"}'::jsonb, '{}'::jsonb, now(), now()),
+  ('c1000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'academic-admin@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
   ('c2000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'academic-student-a@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now()),
   ('c3000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'academic-student-b@campusplug.test', '', now(), '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now(), now())
 on conflict (id) do nothing;
+
+insert into private.platform_admins (user_id, active, grant_reason)
+values ('c1000000-0000-4000-8000-000000000001', true, 'Academic timetable database test fixture')
+on conflict (user_id) do update set active = true, grant_reason = excluded.grant_reason;
 
 -- The auth.users trigger creates the base profiles; use the trusted fixture role
 -- to set university fields without weakening the production profile guard.
@@ -98,9 +102,9 @@ select throws_ok(
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'c1000000-0000-4000-8000-000000000001', true);
-select set_config('request.jwt.claims', '{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","app_metadata":{"role":"admin"}}', true);
+select set_config('request.jwt.claims', '{"sub":"c1000000-0000-4000-8000-000000000001","role":"authenticated","app_metadata":{}}', true);
 select is(auth.uid()::text, 'c1000000-0000-4000-8000-000000000001', 'Admin JWT subject is available to RLS');
-select is(auth.jwt() -> 'app_metadata' ->> 'role', 'admin', 'Admin app metadata role is available to RLS');
+select ok(public.is_platform_admin(), 'Admin authority comes from the private registry, not JWT role metadata');
 
 select results_eq(
   $$select course_code from public.save_academic_class_session(

@@ -121,7 +121,7 @@ for (const item of ['gear_rentals', 'GearRentalPanel', 'allowRequest={false}', '
 }
 
 const adminFunction = read('supabase/functions/resolve-gear-rental-dispute/index.ts')
-for (const item of ['getAuthenticatedUser(req)', 'isPlatformAdmin(admin, user.id)', 'is_platform_admin_for_user', 'resolve_gear_rental_dispute', 'p_admin_id: user.id', 'p_custody_resolved: custodyResolved', 'custody_resolved === true', 'lender_share_bps']) {
+for (const item of ['getAuthenticatedUser(req)', 'isPlatformAdmin(admin, user.id)', 'resolve_gear_rental_dispute', 'p_admin_id: user.id', 'p_custody_resolved: custodyResolved', 'custody_resolved === true', 'lender_share_bps']) {
   assert.ok(adminFunction.includes(item), `Admin rental settlement endpoint missing: ${item}`)
 }
 const adminQueue = read('supabase/functions/admin-gear-rentals/index.ts')

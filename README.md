@@ -49,10 +49,13 @@ Students can submit opportunities with eligibility, deadlines, official applicat
 and source links. Every student submission starts as `pending_review` and remains visible
 only to its submitter and platform admins until a reviewer checks the source and publishes
 it. Platform admins can publish or reject pending submissions and close published listings.
-Published opportunities are visible only to authenticated students at the matching
-university. The database enforces these boundaries with RLS and a review guard; the browser
-never receives service-role credentials. No automated scraper or unverified third-party
-feed is presented as verified content.
+Published campus submissions are visible only to authenticated students at the matching
+university. Platform admins can also submit source-backed national opportunities for review;
+when approved, the reserved `All Nigerian Universities` audience makes them visible to
+students across Nigerian campuses. National submissions still begin as `pending_review` and
+cannot self-publish. The database enforces these boundaries with RLS and a review guard; the
+browser never receives service-role credentials. No automated scraper or unverified
+third-party feed is presented as verified content.
 
 ### Unified Campus Plug + Department Plug identity
 

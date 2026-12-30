@@ -4,7 +4,7 @@
 
 - Added `supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql`.
 - Platform-admin identity now comes from `private.platform_admins`, not user-editable metadata or a client-supplied role. The private table has RLS enabled and no authenticated/anon table privileges; only `service_role` can provision or revoke membership.
-- `private.is_platform_admin()` is the narrowly scoped security-definer lookup; the public RPC is security-invoker and returns only a boolean. Admin UI and database RLS use the same authoritative check.
+- `private.is_platform_admin()` is the narrowly scoped security-definer lookup; the public RPC is security-invoker and returns only a boolean. Admin UI and database RLS use the same authoritative check. Timetable and Admin Console UI, plus the rental/refund Edge Functions, now use registry-backed authorization rather than JWT role labels.
 - Added Jobs, Events & Lectures, Conferences and Workshops categories; retained scholarships, fellowships, internships, graduate programmes, grants, competitions and volunteering. Event-specific start/end timestamps and faculty/department labels are stored independently from application deadlines.
 - The `/opportunities` UI checks the admin RPC before showing moderation controls. Pending submissions remain visible only to their author and registry-backed platform admins. Event submissions require a start date/time, validate the end time, and show event dates separately from application deadlines.
 - Existing production opportunity content: three national scholarship listings (ISEF 2027, Femi Bewaji 2027, PTDF 2027). New official-source candidates are being prepared separately and will be added only after the category migration is live.

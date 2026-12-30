@@ -3,7 +3,8 @@
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS private;
-REVOKE CREATE ON SCHEMA private FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+REVOKE CREATE ON SCHEMA private FROM authenticated;
 GRANT USAGE ON SCHEMA private TO authenticated, service_role;
 
 CREATE TABLE IF NOT EXISTS private.platform_admins (

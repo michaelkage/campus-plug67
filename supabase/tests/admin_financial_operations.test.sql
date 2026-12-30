@@ -30,6 +30,10 @@ INSERT INTO auth.users (
   ('a7100000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'admin-finops-buyer@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('a7100000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'admin-finops-seller@test.invalid', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
+INSERT INTO private.platform_admins (user_id, active, grant_reason)
+VALUES ('a7100000-0000-4000-8000-000000000001', true, 'Financial operations database test fixture')
+ON CONFLICT (user_id) DO UPDATE SET active = true, grant_reason = EXCLUDED.grant_reason;
+
 INSERT INTO public.listings (id, seller_id, title, category, price, status, university)
 VALUES
   ('a7200000-0000-4000-8000-000000000001', 'a7100000-0000-4000-8000-000000000002', 'Admin attention fixture', 'Other', 12500, 'sold', 'University of Lagos'),
@@ -88,11 +92,8 @@ SELECT
 FROM public.seller_payout_recipients
 WHERE recipient_code = 'RCP_adminfinopsfixture';
 
-SELECT set_config(
-  'request.jwt.claims',
-  '{"role":"authenticated","app_metadata":{"role":"platform_admin"}}',
-  true
-);
+SELECT set_config('request.jwt.claim.sub', 'a7100000-0000-4000-8000-000000000001', true);
+SELECT set_config('request.jwt.claims', '{"role":"authenticated","sub":"a7100000-0000-4000-8000-000000000001"}', true);
 SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 
 SELECT ok(

@@ -149,6 +149,11 @@ jobs:
           # against that canonical migration; retain only the canonical version.
           supabase migration repair 20261227121000 --status reverted --linked
 
+          # Campus Opportunities/admin changes were applied through the Supabase connector
+          # under execution-time shadow versions. Revert those entries so the canonical,
+          # idempotent migrations committed in Git are applied by db push below.
+          supabase migration repair 20261230195456 20261230200831 20261230200956 20261230201219 20261230201331 --status reverted --linked
+
       - name: Apply database migrations
         shell: bash
         run: |

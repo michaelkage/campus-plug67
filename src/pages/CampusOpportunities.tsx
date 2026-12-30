@@ -25,9 +25,16 @@ const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat(unde
 const EVENT_CATEGORIES = ['event', 'conference', 'workshop', 'competition']
 const eventDateLabel = (startsAt: string | null, endsAt: string | null) => {
   if (!startsAt) return null
-  const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' })
-  const start = formatter.format(new Date(startsAt))
-  return endsAt ? `${start} – ${formatter.format(new Date(endsAt))}` : start
+  const format = (value: string) => {
+    const date = new Date(value)
+    const localTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date)
+    const options: Intl.DateTimeFormatOptions = localTime === '00:00' || localTime === '23:59'
+      ? { dateStyle: 'medium', timeZone: 'Africa/Lagos' }
+      : { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' }
+    return new Intl.DateTimeFormat(undefined, options).format(date)
+  }
+  const start = format(startsAt)
+  return endsAt ? `${start} – ${format(endsAt)}` : start
 }
 const isSafeHttpUrl = (value: string) => { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:' } catch { return false } }
 const isDeadlinePassed = (deadline: string | null) => {

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4"
 import { getAuthenticatedUser, jsonResponse, optionsResponse } from "../_shared/auth.ts"
+import { isPlatformAdmin } from "../_shared/platform-admin.ts"
 
 const url = Deno.env.get("SUPABASE_URL")
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
@@ -12,8 +13,7 @@ Deno.serve(async (req: Request) => {
 
   const user = await getAuthenticatedUser(req)
   if (!user) return jsonResponse({ error: "Unauthorized" }, 401, {}, req)
-  const role = user.app_metadata?.role
-  if (role !== "admin" && role !== "platform_admin") return jsonResponse({ error: "Platform admin required" }, 403, {}, req)
+  if (!(await isPlatformAdmin(admin, user.id))) return jsonResponse({ error: "Platform admin required" }, 403, {}, req)
 
   const body = await req.json().catch(() => null)
   if (!body || typeof body !== "object" || body.action !== "list_disputes") {

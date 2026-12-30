@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, ExternalLink, Filter, GraduationCap, Plus, Search, ShieldCheck, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'

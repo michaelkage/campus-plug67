@@ -3,6 +3,7 @@ import fs from 'node:fs'
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261230100000_campus_opportunities.sql')
+const nationalMigration = read('../supabase/migrations/20261230110000_campus_opportunities_national_visibility.sql')
 const page = read('../src/pages/CampusOpportunities.tsx')
 const app = read('../src/App.tsx')
 const topNav = read('../src/components/layout/TopNav.jsx')
@@ -40,9 +41,13 @@ for (const value of [
   'eligibility',
   'isSafeHttpUrl',
   'myPendingCount',
+  'All Nigerian Universities',
+  'audience',
   'status',
 ]) assert.ok(page.includes(value), `Campus opportunities UI missing invariant: ${value}`)
 
+assert.ok(nationalMigration.includes('Platform admins submit national opportunities'), 'National submissions must be restricted to platform admins')
+assert.ok(nationalMigration.includes("university = 'All Nigerian Universities'"), 'National scope must be visible to all university profiles')
 assert.ok(app.includes("path=\"opportunities\" element={<CampusOpportunities/>}"), 'Opportunities route must be authenticated and mounted')
 assert.ok(app.includes("import('@/pages/CampusOpportunities')"), 'Opportunities page must be lazy-loaded')
 assert.ok(topNav.includes("['/opportunities','Campus Opportunities',Briefcase]"), 'Desktop navigation must expose opportunities')

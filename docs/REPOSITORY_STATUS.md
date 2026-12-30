@@ -1,3 +1,20 @@
+## Campus Opportunities MVP — 2026-12-30
+
+**Implementation: committed on `main`; automated verification is pending the CI run for this change.**
+
+- Added `supabase/migrations/20261230100000_campus_opportunities.sql` with university-scoped opportunity records, category and URL constraints, deadlines, review metadata, indexes, RLS and a review guard.
+- Student submissions are forced into `pending_review`. Only the submitter and platform admins can see pending records. Authenticated students at the matching university can read published opportunities. Platform admins can review, publish, reject and close listings.
+- Added authenticated `/opportunities` page with search, category filters, submission form, eligibility/deadline display, official application/source links, submitter status and admin review actions.
+- Added desktop and mobile navigation links.
+- Added `scripts/campus-opportunities-regression.mjs` to `test:platform-integrity`; it checks route wiring, navigation, RLS/review policy invariants and prevents student-side direct publishing.
+- README now documents the product scope and moderation boundary.
+
+**Safety and scope:** no external feed or scraper is claimed; no third-party listing is automatically trusted. No opportunity content was seeded. No production database write was made directly from this implementation pass; the additive migration is committed for the existing Supabase deployment workflow. No paid services or branches were created.
+
+**Pending:** exact-HEAD CI, Production Validation, Browser E2E, Supabase migration/deployment and Pages deployment results. Admin review UX assumes the existing `app_metadata.role` platform-admin claim used by `public.is_platform_admin()`; verify it with an authorised admin account before operating the moderation queue. Opportunity records are scoped to the user's canonical profile university.
+
+---
+
 ## Test-mode wallet funding environment guard — 2026-12-29
 
 The published Pages workflow still points at production Supabase while using the
@@ -397,13 +414,15 @@ The roadmap below records source-level evidence found in the repository. It does
 | 13 | Notifications and activity | **Implemented, delivery channels vary** — in-app notifications, deduplication, unread counts, reminders and notification navigation exist. | Notification delivery and academic reminder regression scripts exist. | Verify each configured delivery channel independently; do not imply email, SMS or push delivery unless deployed and tested. |
 | 14 | Offline-first and cross-device continuity | **Partial** — PWA caching, account-scoped IndexedDB queue, offline handoff receipt replay and transaction recovery safeguards exist. | Offline handoff and sync regression scripts exist; account-isolated sync tests passed in baseline CI. | Cross-device conflict resolution and recovery need dedicated journeys. Financial mutations remain online/server-authoritative and are not replayed by the offline queue. |
 | 15 | Administration, moderation and operations | **Implemented, authorization audit open** — admin console, financial operations, payout operations, verification review and dispute handling exist. | Admin financial/payout, operator audit and verification regression scripts exist. | Verify role separation with independently authenticated admin and student accounts in staging. |
+| 17 | Campus Opportunities | **Implemented, verification pending** — university-scoped discovery, student submissions, deadline and eligibility fields, approval-first publishing and platform-admin review actions. | `scripts/campus-opportunities-regression.mjs` is wired into `test:platform-integrity`; exact-HEAD result pending. | Verify migration deployment, authenticated student visibility boundaries and admin moderation with authorised accounts; seed only sourced, genuinely open opportunities after verification. |
 | 16 | Observability, performance and resilience | **Partial** — platform telemetry, system events, audit logs, maintenance workflows, reconciliation and rate limits exist. | Production-readiness, security and platform-integrity checks exist; baseline production workflow was still compiling Edge Functions. | Complete backup restore, live monitoring/alert review, scheduled-job verification, load/performance checks and incident recovery evidence. |
 
 ## Current focused work queue
 
 Priority order; update this list as items are completed:
 
-1. **Payments and seller closeout:** arrange an approved Paystack test-mode buyer charge → escrow → handoff → seller payout → reconciliation journey; verify refund, failed-transfer and ambiguous-recovery paths. Never use real customer funds.
+1. **Campus Opportunities:** verify the new migration and UI on the exact commit; exercise student submission, submitter-only pending visibility, admin review and university-scoped published visibility. Populate only from trusted official sources.
+2. **Payments and seller closeout:** arrange an approved Paystack test-mode buyer charge → escrow → handoff → seller payout → reconciliation journey; verify refund, failed-transfer and ambiguous-recovery paths. Never use real customer funds.
 2. **Live security boundary:** run the two-user staging authorization journey; preserve the no-cross-account and no-forged-ledger invariants. The only Supabase branch remains unsuitable as staging (`MIGRATIONS_FAILED`).
 3. **Recovery evidence:** perform an isolated backup restore drill; never restore over production.
 4. **Authentication:** verify passkey registration, same-device login, cross-device login and account recovery against the production domain configuration.

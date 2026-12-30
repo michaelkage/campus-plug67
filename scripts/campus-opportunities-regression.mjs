@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+
+const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
+const migration = read('../supabase/migrations/20261230100000_campus_opportunities.sql')
+const page = read('../src/pages/CampusOpportunities.tsx')
+const app = read('../src/App.tsx')
+const topNav = read('../src/components/layout/TopNav.jsx')
+const bottomNav = read('../src/components/layout/BottomNav.jsx')
+const readme = read('../README.md')
+
+for (const value of [
+  'create table if not exists public.campus_opportunities',
+  'enable row level security',
+  'revoke all on table public.campus_opportunities from public, anon',
+  'grant select, insert, update on table public.campus_opportunities to authenticated',
+  'Students read published campus opportunities',
+  'Platform admins read all campus opportunities',
+  'Students read own opportunity submissions',
+  'Students submit opportunities for review',
+  'Students edit their pending opportunity submissions',
+  'Platform admins moderate campus opportunities',
+  "status = 'pending_review'",
+  "status = 'published'",
+  'public.is_platform_admin()',
+  'guard_campus_opportunity_review',
+  'application_url ~*',
+  'source_url is null or source_url ~*',
+]) assert.ok(migration.toLowerCase().includes(value.toLowerCase()), `Campus opportunities migration missing invariant: ${value}`)
+
+for (const value of [
+  'Share an opportunity',
+  'Submit for review',
+  'pending_review',
+  'Verify & publish',
+  'Original source',
+  'application_url',
+  'source_url',
+  'deadline',
+  'eligibility',
+  'isSafeHttpUrl',
+  'myPendingCount',
+  'status',
+]) assert.ok(page.includes(value), `Campus opportunities UI missing invariant: ${value}`)
+
+assert.ok(app.includes("path=\"opportunities\" element={<CampusOpportunities/>}"), 'Opportunities route must be authenticated and mounted')
+assert.ok(app.includes("import('@/pages/CampusOpportunities')"), 'Opportunities page must be lazy-loaded')
+assert.ok(topNav.includes("['/opportunities','Campus Opportunities',Briefcase]"), 'Desktop navigation must expose opportunities')
+assert.ok(bottomNav.includes("{ to: '/opportunities', icon: BriefcaseBusiness, label: 'Opportunities'"), 'Mobile navigation must expose opportunities')
+assert.ok(readme.includes('Campus Opportunities'), 'README must document the feature')
+assert.ok(!/\bservice_role\b/.test(page), 'Browser page must not reference service-role credentials')
+assert.ok(!/status:\s*['"]published['"]/.test(page.slice(page.indexOf('const submit'), page.indexOf('const moderate'))), 'Student submissions must never publish directly')
+console.log('Campus opportunities regression checks passed.')

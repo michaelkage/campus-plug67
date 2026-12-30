@@ -46,7 +46,7 @@
 The authenticated `/opportunities` page provides university-scoped discovery for scholarships,
 fellowships, internships, graduate programmes, grants, competitions and volunteering.
 Students can submit opportunities with eligibility, deadlines, official application links
-and source links. Every student submission starts as `pending_review` and remains visible
+and source links. Expired listings remain labelled but no longer show an active application action. Every student submission starts as `pending_review` and remains visible
 only to its submitter and platform admins until a reviewer checks the source and publishes
 it. Platform admins can publish or reject pending submissions and close published listings.
 Published campus submissions are visible only to authenticated students at the matching

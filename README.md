@@ -23,6 +23,7 @@
 | **Payments** | Auto-release cron | 48h countdown → `pg_cron` & Edge Function |
 | **Social** | Study Pools | Atomic `UPDATE ... WHERE current_count < max_capacity` |
 | **Social** | Gig marketplace | `gigs` table + real-time pulsing dots |
+| **Career** | Campus Opportunities | University-scoped scholarships, fellowships, internships, graduate programmes and grants; student submissions stay private pending platform-admin source review |
 | **Academic** | Class timetable | University-scoped class sessions with confirmed/provisional status, venue, attendance requirements, online class links, Google Drive and materials links |
 | **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
 | **Academic** | Scheduled class reminders | University-scoped in-app reminders 30 minutes before class and 1 hour before attendance-required sessions, with idempotent delivery and student opt-out |
@@ -39,6 +40,19 @@
 | **UI/UX** | Real-time activity feed | Supabase Realtime subscription, prepend-on-insert |
 | **Perf** | Edge AI Proxy | Semantic chat interceptor via `@google/genai` |
 | **PWA** | Offline support | Workbox network-first for API, cache-first for images |
+
+### Campus Opportunities
+
+The authenticated `/opportunities` page provides university-scoped discovery for scholarships,
+fellowships, internships, graduate programmes, grants, competitions and volunteering.
+Students can submit opportunities with eligibility, deadlines, official application links
+and source links. Every student submission starts as `pending_review` and remains visible
+only to its submitter and platform admins until a reviewer checks the source and publishes
+it. Platform admins can publish or reject pending submissions and close published listings.
+Published opportunities are visible only to authenticated students at the matching
+university. The database enforces these boundaries with RLS and a review guard; the browser
+never receives service-role credentials. No automated scraper or unverified third-party
+feed is presented as verified content.
 
 ### Unified Campus Plug + Department Plug identity
 

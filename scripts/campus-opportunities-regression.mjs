@@ -46,7 +46,7 @@ for (const value of [
 assert.ok(app.includes("path=\"opportunities\" element={<CampusOpportunities/>}"), 'Opportunities route must be authenticated and mounted')
 assert.ok(app.includes("import('@/pages/CampusOpportunities')"), 'Opportunities page must be lazy-loaded')
 assert.ok(topNav.includes("['/opportunities','Campus Opportunities',Briefcase]"), 'Desktop navigation must expose opportunities')
-assert.ok(bottomNav.includes("{ to: '/opportunities', icon: BriefcaseBusiness, label: 'Opportunities'"), 'Mobile navigation must expose opportunities')
+assert.ok(bottomNav.includes("{ to: '/opportunities', icon: Briefcase, label: 'Opportunities'"), 'Mobile navigation must expose opportunities')
 assert.ok(readme.includes('Campus Opportunities'), 'README must document the feature')
 assert.ok(!/\bservice_role\b/.test(page), 'Browser page must not reference service-role credentials')
 assert.ok(!/status:\s*['"]published['"]/.test(page.slice(page.indexOf('const submit'), page.indexOf('const moderate'))), 'Student submissions must never publish directly')

@@ -121,11 +121,11 @@ for (const item of ['gear_rentals', 'GearRentalPanel', 'allowRequest={false}', '
 }
 
 const adminFunction = read('supabase/functions/resolve-gear-rental-dispute/index.ts')
-for (const item of ['getAuthenticatedUser(req)', 'user.app_metadata?.role', 'platform_admin', 'resolve_gear_rental_dispute', 'p_admin_id: user.id', 'p_custody_resolved: custodyResolved', 'custody_resolved === true', 'lender_share_bps']) {
+for (const item of ['getAuthenticatedUser(req)', 'isPlatformAdmin(admin, user.id)', 'platform_admin', 'resolve_gear_rental_dispute', 'p_admin_id: user.id', 'p_custody_resolved: custodyResolved', 'custody_resolved === true', 'lender_share_bps']) {
   assert.ok(adminFunction.includes(item), `Admin rental settlement endpoint missing: ${item}`)
 }
 const adminQueue = read('supabase/functions/admin-gear-rentals/index.ts')
-assert.ok(adminQueue.includes('user.app_metadata?.role'), 'Rental dispute queue must enforce platform-admin access')
+assert.ok(adminQueue.includes('isPlatformAdmin(admin, user.id)') && !adminQueue.includes('user.app_metadata?.role'), 'Rental dispute queue must enforce registry-backed platform-admin access')
 assert.ok(adminQueue.includes(".eq(\"rental_status\", \"disputed\")"), 'Admin queue must return only open rental disputes')
 
 const adminUi = read('src/pages/AdminConsole.jsx')

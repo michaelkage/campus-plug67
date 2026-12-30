@@ -41,6 +41,11 @@ CREATE POLICY "Students read published campus opportunities"
       OR public.is_platform_admin())
   );
 
+DROP POLICY IF EXISTS "Platform admins read all campus opportunities" ON public.campus_opportunities;
+CREATE POLICY "Platform admins read all campus opportunities"
+  ON public.campus_opportunities FOR SELECT TO authenticated
+  USING (public.is_platform_admin());
+
 DROP POLICY IF EXISTS "Students read own opportunity submissions" ON public.campus_opportunities;
 CREATE POLICY "Students read own opportunity submissions"
   ON public.campus_opportunities FOR SELECT TO authenticated

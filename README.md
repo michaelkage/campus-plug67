@@ -45,7 +45,7 @@
 
 The authenticated `/opportunities` page provides university-scoped discovery for scholarships,
 fellowships, internships, jobs, graduate programmes, grants, competitions, events, conferences,
-workshops and volunteering. Students can submit opportunities with eligibility, deadlines,
+workshops and volunteering. Event listings store start/end times, faculty and department labels separately from application deadlines. Students can submit opportunities with eligibility, deadlines,
 official application links and source links. Expired listings remain labelled but no longer show
 an active application action.
 

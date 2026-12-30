@@ -6,6 +6,7 @@ const migration = read('../supabase/migrations/20261230100000_campus_opportuniti
 const nationalMigration = read('../supabase/migrations/20261230110000_campus_opportunities_national_visibility.sql')
 const editorialMigration = read('../supabase/migrations/20261230120000_campus_opportunities_editorial_sources.sql')
 const adminMigration = read('../supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql')
+const eventMigration = read('../supabase/migrations/20261230213000_opportunity_event_dates_and_audience.sql')
 const page = read('../src/pages/CampusOpportunities.tsx')
 const app = read('../src/App.tsx')
 const topNav = read('../src/components/layout/TopNav.jsx')
@@ -57,6 +58,8 @@ for (const value of [
 ]) assert.ok(page.includes(value), `Campus opportunities UI missing invariant: ${value}`)
 
 for (const value of ['private.platform_admins','private.is_platform_admin()','SECURITY DEFINER','REVOKE ALL ON TABLE private.platform_admins FROM PUBLIC, anon, authenticated','GRANT ALL ON TABLE private.platform_admins TO service_role','SECURITY INVOKER','GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated',"'job'","'event'","'conference'","'workshop'"]) assert.ok(adminMigration.includes(value), `Secure admin migration missing invariant: ${value}`)
+for (const value of ['starts_at timestamptz','ends_at timestamptz','faculty text','department text']) assert.ok(eventMigration.includes(value), `Event metadata migration missing: ${value}`)
+assert.ok(page.includes('Event starts') && page.includes('Event details'), 'Event form and card actions must support event listings')
 assert.ok(!page.includes('user?.app_metadata'), 'Admin UI must not trust JWT role labels directly')
 assert.ok(page.includes("supabase.rpc('is_platform_admin')"), 'Admin UI must read the server-authoritative admin registry')
 assert.ok(nationalMigration.includes('Platform admins submit national opportunities'), 'National submissions must be restricted to platform admins')

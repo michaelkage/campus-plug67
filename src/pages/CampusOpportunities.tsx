@@ -22,6 +22,13 @@ const CATEGORIES = [
 ] as const
 const categoryLabel = (value: string) => CATEGORIES.find(([key]) => key === value)?.[1] || 'Opportunity'
 const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z')) : 'No deadline listed'
+const EVENT_CATEGORIES = ['event', 'conference', 'workshop', 'competition']
+const eventDateLabel = (startsAt: string | null, endsAt: string | null) => {
+  if (!startsAt) return null
+  const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' })
+  const start = formatter.format(new Date(startsAt))
+  return endsAt ? `${start} – ${formatter.format(new Date(endsAt))}` : start
+}
 const isSafeHttpUrl = (value: string) => { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:' } catch { return false } }
 const isDeadlinePassed = (deadline: string | null) => {
   if (!deadline) return false
@@ -32,6 +39,7 @@ const isDeadlinePassed = (deadline: string | null) => {
 type Opportunity = {
   id: string; submitted_by: string | null; university: string; title: string; organization: string
   category: string; summary: string; eligibility: string | null; location: string | null
+  faculty: string | null; department: string | null; starts_at: string | null; ends_at: string | null
   application_url: string; source_url: string | null; deadline: string | null
   status: 'pending_review' | 'published' | 'rejected' | 'closed' | 'removed'
   verification_note: string | null; created_at: string
@@ -57,7 +65,7 @@ export default function CampusOpportunities() {
   const [audience, setAudience] = useState('university')
   const [saving, setSaving] = useState(false)
   const [reviewing, setReviewing] = useState<string | null>(null)
-  const [form, setForm] = useState({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', application_url: '', source_url: '', deadline: '' })
+  const [form, setForm] = useState({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', faculty: '', department: '', starts_at: '', ends_at: '', application_url: '', source_url: '', deadline: '' })
 
   const { data: opportunities = [], isLoading, error } = useQuery<Opportunity[]>({
     queryKey: ['campus-opportunities', profile?.university, user?.id, isAdmin],
@@ -73,7 +81,7 @@ export default function CampusOpportunities() {
     if (mineOnly && item.submitted_by !== user?.id) return false
     if (category !== 'all' && item.category !== category) return false
     const term = search.trim().toLowerCase()
-    return !term || [item.title, item.organization, item.summary, item.eligibility, item.location].some(value => value?.toLowerCase().includes(term))
+    return !term || [item.title, item.organization, item.summary, item.eligibility, item.location, item.faculty, item.department].some(value => value?.toLowerCase().includes(term))
   }), [opportunities, mineOnly, user?.id, category, search])
   const published = visible.filter(item => item.status === 'published')
   const pending = visible.filter(item => item.status === 'pending_review')
@@ -83,19 +91,24 @@ export default function CampusOpportunities() {
     event.preventDefault()
     if (!profile?.university) return toast.error('Add your university to your profile before submitting an opportunity.')
     if (!isSafeHttpUrl(form.application_url) || (form.source_url && !isSafeHttpUrl(form.source_url))) return toast.error('Use valid http or https links.')
+    if (EVENT_CATEGORIES.includes(form.category) && !form.starts_at) return toast.error('Add the event start date and time.')
+    if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) return toast.error('The event end must be after its start.')
     setSaving(true)
     try {
       const { error } = await supabase.from('campus_opportunities').insert({
         ...form,
         title: form.title.trim(), organization: form.organization.trim(), summary: form.summary.trim(),
         eligibility: form.eligibility.trim() || null, location: form.location.trim() || null,
+        faculty: form.faculty.trim() || null, department: form.department.trim() || null,
+        starts_at: form.starts_at ? new Date(form.starts_at).toISOString() : null,
+        ends_at: form.ends_at ? new Date(form.ends_at).toISOString() : null,
         source_url: form.source_url.trim() || null, deadline: form.deadline || null,
         university: isAdmin && audience === 'national' ? 'All Nigerian Universities' : profile.university,
         submitted_by: user?.id, status: 'pending_review',
       })
       if (error) throw error
       toast.success('Submitted for verification. It will appear publicly after review.')
-      setForm({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', application_url: '', source_url: '', deadline: '' })
+      setForm({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', faculty: '', department: '', starts_at: '', ends_at: '', application_url: '', source_url: '', deadline: '' })
       setShowSubmit(false)
       setAudience('university')
       await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
@@ -140,9 +153,12 @@ export default function CampusOpportunities() {
         <label className="text-xs font-semibold">Organisation<input required minLength={2} maxLength={160} className="input mt-1 w-full" value={form.organization} onChange={e => setForm(v => ({ ...v, organization: e.target.value }))} placeholder="Who is offering it?"/></label>
         <label className="text-xs font-semibold">Category<select className="input mt-1 w-full" value={form.category} onChange={e => setForm(v => ({ ...v, category: e.target.value }))}>{CATEGORIES.filter(([key]) => key !== 'all').map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
         <label className="text-xs font-semibold">Application deadline<input type="date" min={new Date().toISOString().slice(0,10)} className="input mt-1 w-full" value={form.deadline} onChange={e => setForm(v => ({ ...v, deadline: e.target.value }))}/></label>
+        {EVENT_CATEGORIES.includes(form.category) && <><label className="text-xs font-semibold">Event starts<input required type="datetime-local" className="input mt-1 w-full" value={form.starts_at} onChange={e => setForm(v => ({ ...v, starts_at: e.target.value }))}/></label><label className="text-xs font-semibold">Event ends (optional)<input type="datetime-local" className="input mt-1 w-full" value={form.ends_at} onChange={e => setForm(v => ({ ...v, ends_at: e.target.value }))}/></label></>}
         <label className="text-xs font-semibold sm:col-span-2">What is it about?<textarea required minLength={30} maxLength={2400} rows={3} className="input mt-1 w-full" value={form.summary} onChange={e => setForm(v => ({ ...v, summary: e.target.value }))} placeholder="Explain what applicants receive and what the programme involves."/></label>
         <label className="text-xs font-semibold sm:col-span-2">Who is eligible?<textarea maxLength={2400} rows={2} className="input mt-1 w-full" value={form.eligibility} onChange={e => setForm(v => ({ ...v, eligibility: e.target.value }))} placeholder="Eligibility, level, country, course or other requirements."/></label>
         <label className="text-xs font-semibold">Location / mode<input maxLength={160} className="input mt-1 w-full" value={form.location} onChange={e => setForm(v => ({ ...v, location: e.target.value }))} placeholder="Nigeria · Remote · Hybrid"/></label>
+        <label className="text-xs font-semibold">Faculty (optional)<input maxLength={160} className="input mt-1 w-full" value={form.faculty} onChange={e => setForm(v => ({ ...v, faculty: e.target.value }))} placeholder="e.g. Faculty of Engineering"/></label>
+        <label className="text-xs font-semibold">Department (optional)<input maxLength={160} className="input mt-1 w-full" value={form.department} onChange={e => setForm(v => ({ ...v, department: e.target.value }))} placeholder="e.g. Computer Science"/></label>
         <label className="text-xs font-semibold">Official application link<input required type="url" className="input mt-1 w-full" value={form.application_url} onChange={e => setForm(v => ({ ...v, application_url: e.target.value }))} placeholder="https://..."/></label>
         <label className="text-xs font-semibold sm:col-span-2">Source / announcement link<input type="url" className="input mt-1 w-full" value={form.source_url} onChange={e => setForm(v => ({ ...v, source_url: e.target.value }))} placeholder="https://official-organiser..."/></label>
       </div>
@@ -159,8 +175,8 @@ export default function CampusOpportunities() {
     {isLoading && <div className="grid gap-4 md:grid-cols-2"><div className="skeleton h-52 rounded-xl"/><div className="skeleton h-52 rounded-xl"/></div>}
     {!isLoading && !error && visible.length === 0 && <div className="surface flex flex-col items-center px-5 py-12 text-center"><Briefcase size={30} className="mb-3 text-primary"/><h2 className="font-bold">{mineOnly ? 'No submissions yet' : 'No matching opportunities yet'}</h2><p className="mt-1 max-w-md text-sm text-on-surface-variant">{mineOnly ? 'Share a genuine opportunity with your campus community.' : 'Try another search or category. New verified opportunities will appear here.'}</p></div>}
 
-    {pending.length > 0 && <section className="mb-7"><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Clock3 size={17}/> Awaiting review</h2><div className="grid gap-3 md:grid-cols-2">{pending.map(item => <article key={item.id} className="surface border-warning/30 p-4"><div className="mb-2 flex items-center justify-between gap-2"><span className="tag tag-yellow">Pending review</span><span className="text-[11px] text-on-surface-variant">{dateLabel(item.deadline)}</span></div><h3 className="font-bold">{item.title}</h3><p className="text-xs text-on-surface-variant">{item.organization} · {categoryLabel(item.category)}</p><p className="mt-2 line-clamp-3 text-sm text-on-surface-variant">{item.summary}</p>{isAdmin && <div className="mt-3 flex gap-2"><button disabled={reviewing === item.id} onClick={() => void moderate(item,'published')} className="btn-primary text-xs"><CheckCircle2 size={14}/> Verify & publish</button><button disabled={reviewing === item.id} onClick={() => void moderate(item,'rejected')} className="btn-secondary text-xs">Reject</button></div>}</article>)}</div></section>}
+    {pending.length > 0 && <section className="mb-7"><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Clock3 size={17}/> Awaiting review</h2><div className="grid gap-3 md:grid-cols-2">{pending.map(item => <article key={item.id} className="surface border-warning/30 p-4"><div className="mb-2 flex items-center justify-between gap-2"><span className="tag tag-yellow">Pending review</span><span className="text-[11px] text-on-surface-variant">{eventDateLabel(item.starts_at, item.ends_at) || dateLabel(item.deadline)}</span></div><h3 className="font-bold">{item.title}</h3><p className="text-xs text-on-surface-variant">{item.organization} · {categoryLabel(item.category)}</p><p className="mt-2 line-clamp-3 text-sm text-on-surface-variant">{item.summary}</p>{isAdmin && <div className="mt-3 flex gap-2"><button disabled={reviewing === item.id} onClick={() => void moderate(item,'published')} className="btn-primary text-xs"><CheckCircle2 size={14}/> Verify & publish</button><button disabled={reviewing === item.id} onClick={() => void moderate(item,'rejected')} className="btn-secondary text-xs">Reject</button></div>}</article>)}</div></section>}
 
-    {published.length > 0 && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">{mineOnly ? 'My published opportunities' : 'Verified opportunities'}</h2><span className="text-xs text-on-surface-variant">{published.length} found</span></div><div className="grid gap-4 lg:grid-cols-2">{published.map(item => { const expired = isDeadlinePassed(item.deadline); return <article key={item.id} className="surface surface-interactive flex flex-col p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="tag tag-purple">{categoryLabel(item.category)}</span><span className="flex items-center gap-1 text-xs text-on-surface-variant">{expired ? <><Clock3 size={13}/> Deadline passed</> : <><ShieldCheck size={13} className="text-success"/> Verified listing</>}</span></div><h3 className="text-lg font-black leading-snug">{item.title}</h3><p className="mt-1 text-sm font-semibold text-primary">{item.organization}</p><p className="mt-3 flex-1 whitespace-pre-wrap text-sm leading-6 text-on-surface-variant">{item.summary}</p>{item.eligibility && <div className="mt-3 rounded-lg bg-surface-container-high p-3"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Eligibility</p><p className="text-xs leading-5">{item.eligibility}</p></div>}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant"><span><CalendarDays size={13} className="mr-1 inline"/>{dateLabel(item.deadline)}</span>{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{expired ? <span className="tag tag-yellow">Applications closed</span> : <a href={item.application_url} target="_blank" rel="noopener noreferrer" className="btn-primary">Apply / Learn more <ExternalLink size={14}/></a>}{item.source_url && <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Original source <ArrowUpRight size={14}/></a>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article> })}</div></section>}
+    {published.length > 0 && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">{mineOnly ? 'My published opportunities' : 'Verified opportunities'}</h2><span className="text-xs text-on-surface-variant">{published.length} found</span></div><div className="grid gap-4 lg:grid-cols-2">{published.map(item => { const eventEnded = Boolean(item.ends_at && new Date(item.ends_at).getTime() < Date.now()) || Boolean(!item.ends_at && item.starts_at && new Date(item.starts_at).getTime() < Date.now()); const expired = isDeadlinePassed(item.deadline) || eventEnded; return <article key={item.id} className="surface surface-interactive flex flex-col p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="tag tag-purple">{categoryLabel(item.category)}</span><span className="flex items-center gap-1 text-xs text-on-surface-variant">{expired ? <><Clock3 size={13}/> Deadline passed</> : <><ShieldCheck size={13} className="text-success"/> Verified listing</>}</span></div><h3 className="text-lg font-black leading-snug">{item.title}</h3><p className="mt-1 text-sm font-semibold text-primary">{item.organization}</p><p className="mt-3 flex-1 whitespace-pre-wrap text-sm leading-6 text-on-surface-variant">{item.summary}</p>{(item.faculty || item.department) && <p className="mt-2 text-xs font-semibold text-on-surface-variant">{[item.faculty, item.department].filter(Boolean).join(' · ')}</p>}{item.eligibility && <div className="mt-3 rounded-lg bg-surface-container-high p-3"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Eligibility</p><p className="text-xs leading-5">{item.eligibility}</p></div>}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant">{(eventDateLabel(item.starts_at, item.ends_at) || item.deadline) && <span><CalendarDays size={13} className="mr-1 inline"/>{eventDateLabel(item.starts_at, item.ends_at) || `Apply by ${dateLabel(item.deadline)}`}</span>}{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{expired ? <span className="tag tag-yellow">{eventEnded ? 'Event ended' : 'Applications closed'}</span> : <a href={item.application_url} target="_blank" rel="noopener noreferrer" className="btn-primary">{EVENT_CATEGORIES.includes(item.category) ? 'Event details' : 'Apply / Learn more'} <ExternalLink size={14}/></a>}{item.source_url && <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Original source <ArrowUpRight size={14}/></a>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article> })}</div></section>}
   </div>
 }

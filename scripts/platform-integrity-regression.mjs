@@ -24,8 +24,8 @@ for (const required of [
 ]) if (!migration.includes(required)) fail(`Platform integrity migration missing: ${required}`);
 
 const adminConsole = read('src/pages/AdminConsole.jsx');
-if (!adminConsole.includes("['admin','platform_admin'].includes(String(user?.app_metadata?.role ?? ''))")) {
-  fail('Admin console visibility must match the database platform-admin JWT role check');
+if (!adminConsole.includes("supabase.rpc('is_platform_admin')") || adminConsole.includes('user?.app_metadata?.role')) {
+  fail('Admin console visibility must use the server-authoritative platform-admin registry');
 }
 if (adminConsole.includes("profile?.badges?.includes('Community Hero')") || adminConsole.includes("profile?.badges?.includes('Plug Dev')")) {
   fail('Public profile badges must not grant admin-console access');

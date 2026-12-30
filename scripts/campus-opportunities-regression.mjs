@@ -63,6 +63,7 @@ for (const value of [
 for (const value of ['private.platform_admins','private.is_platform_admin()','SECURITY DEFINER','REVOKE ALL ON TABLE private.platform_admins FROM PUBLIC, anon, authenticated','GRANT ALL ON TABLE private.platform_admins TO service_role','SECURITY INVOKER','GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated',"'job'","'event'","'conference'","'workshop'"]) assert.ok(adminMigration.includes(value), `Secure admin migration missing invariant: ${value}`)
 for (const value of ['starts_at timestamptz','ends_at timestamptz','faculty text','department text']) assert.ok(eventMigration.includes(value), `Event metadata migration missing: ${value}`)
 assert.ok(page.includes('Event starts') && page.includes('Event details'), 'Event form and card actions must support event listings')
+assert.ok(page.includes("localTime === '00:00' || localTime === '23:59'"), 'Date-only event boundaries must not be displayed as invented clock times')
 assert.ok(serviceRoleMigration.includes("COALESCE(current_setting('request.jwt.claim.role', true) = 'service_role', false)"), 'Trusted service-role database operations retain their backend-only bypass')
 assert.ok(adminServerMigration.includes('GRANT EXECUTE ON FUNCTION public.is_platform_admin_for_user(uuid) TO service_role'), 'Server-only admin check must be service-role restricted')
 assert.ok(platformAdminHelper.includes('is_platform_admin_for_user'), 'Edge Function helper must query the private registry')

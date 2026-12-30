@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import {
   Home, ShoppingBag, MessageCircle, WalletCards, Compass, X,
   CalendarDays, Users, Briefcase, Search, GraduationCap,
-  Newspaper, ShieldCheck, UserRound, Settings, MoreHorizontal, LogOut,
+  Newspaper, ShieldCheck, BriefcaseBusiness, UserRound, Settings, MoreHorizontal, LogOut,
 } from 'lucide-react'
 
 const primaryTabs = [
@@ -28,6 +28,7 @@ const moreLinks = [
   { to: '/department', icon: GraduationCap, label: 'Department Plug', note: 'Your classes, attendance and resources' },
   { to: '/timetable', icon: CalendarDays, label: 'Timetable', note: 'Class times, attendance and links' },
   { to: '/news', icon: Newspaper, label: 'Campus News', note: 'What is happening' },
+  { to: '/opportunities', icon: BriefcaseBusiness, label: 'Opportunities', note: 'Scholarships, fellowships and internships' },
   { to: '/safe-swap', icon: ShieldCheck, label: 'Safe Swap', note: 'Safer exchanges' },
   { to: '/profile', icon: UserRound, label: 'My Profile', note: 'Your campus identity' },
   { to: '/settings', icon: Settings, label: 'Settings', note: 'Make it yours' },

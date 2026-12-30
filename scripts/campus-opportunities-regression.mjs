@@ -5,6 +5,7 @@ const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 const migration = read('../supabase/migrations/20261230100000_campus_opportunities.sql')
 const nationalMigration = read('../supabase/migrations/20261230110000_campus_opportunities_national_visibility.sql')
 const editorialMigration = read('../supabase/migrations/20261230120000_campus_opportunities_editorial_sources.sql')
+const adminMigration = read('../supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql')
 const page = read('../src/pages/CampusOpportunities.tsx')
 const app = read('../src/App.tsx')
 const topNav = read('../src/components/layout/TopNav.jsx')
@@ -36,6 +37,10 @@ for (const value of [
   'pending_review',
   'Verify & publish',
   'Original source',
+  'Jobs',
+  'Events & lectures',
+  'Conferences',
+  'Workshops',
   'application_url',
   'source_url',
   'deadline',
@@ -45,10 +50,15 @@ for (const value of [
   'Applications closed',
   'myPendingCount',
   'All Nigerian Universities',
+  'platform-admin',
+  "supabase.rpc('is_platform_admin')",
   'audience',
   'status',
 ]) assert.ok(page.includes(value), `Campus opportunities UI missing invariant: ${value}`)
 
+for (const value of ['private.platform_admins','private.is_platform_admin()','SECURITY DEFINER','REVOKE ALL ON TABLE private.platform_admins FROM PUBLIC, anon, authenticated','GRANT ALL ON TABLE private.platform_admins TO service_role','SECURITY INVOKER','GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated',"'job'","'event'","'conference'","'workshop'"]) assert.ok(adminMigration.includes(value), `Secure admin migration missing invariant: ${value}`)
+assert.ok(!page.includes('user?.app_metadata'), 'Admin UI must not trust JWT role labels directly')
+assert.ok(page.includes("supabase.rpc('is_platform_admin')"), 'Admin UI must read the server-authoritative admin registry')
 assert.ok(nationalMigration.includes('Platform admins submit national opportunities'), 'National submissions must be restricted to platform admins')
 assert.ok(editorialMigration.includes('ALTER COLUMN submitted_by DROP NOT NULL'), 'Official editorial listings must not be attributed to a student submitter')
 assert.ok(editorialMigration.includes('NULL for platform-curated listings'), 'Editorial source attribution must be documented')

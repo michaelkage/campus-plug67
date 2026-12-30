@@ -23,7 +23,7 @@
 | **Payments** | Auto-release cron | 48h countdown → `pg_cron` & Edge Function |
 | **Social** | Study Pools | Atomic `UPDATE ... WHERE current_count < max_capacity` |
 | **Social** | Gig marketplace | `gigs` table + real-time pulsing dots |
-| **Career** | Campus Opportunities | University-scoped scholarships, fellowships, internships, graduate programmes and grants; student submissions stay private pending platform-admin source review, while official-source editorial listings can be published nationally with source and verification notes |
+| **Career** | Campus Opportunities | University-scoped scholarships, fellowships, internships, jobs, competitions, events, conferences and workshops; student submissions stay private pending review by the private platform-admin registry |
 | **Academic** | Class timetable | University-scoped class sessions with confirmed/provisional status, venue, attendance requirements, online class links, Google Drive and materials links |
 | **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
 | **Academic** | Scheduled class reminders | University-scoped in-app reminders 30 minutes before class and 1 hour before attendance-required sessions, with idempotent delivery and student opt-out |
@@ -44,47 +44,22 @@
 ### Campus Opportunities
 
 The authenticated `/opportunities` page provides university-scoped discovery for scholarships,
-fellowships, internships, graduate programmes, grants, competitions and volunteering.
-Students can submit opportunities with eligibility, deadlines, official application links
-and source links. Expired listings remain labelled but no longer show an active application action. Every student submission starts as `pending_review` and remains visible
-only to its submitter and platform admins until a reviewer checks the source and publishes
-it. Platform admins can publish or reject pending submissions and close published listings.
+fellowships, internships, jobs, graduate programmes, grants, competitions, events, conferences,
+workshops and volunteering. Students can submit opportunities with eligibility, deadlines,
+official application links and source links. Expired listings remain labelled but no longer show
+an active application action.
+
+Every community submission starts as `pending_review` and remains visible only to its submitter
+and platform admins until a reviewer checks the source and publishes it. Admin status is checked
+through the server-side `public.is_platform_admin()` RPC, backed by the private
+`private.platform_admins` registry. The registry has no authenticated-client table grants;
+only the trusted service role can provision or revoke membership. The UI never treats editable
+profile metadata or a client-side role label as authority. Admin membership is provisioned only
+through a trusted Supabase operator workflow after confirming the intended Auth user ID.
+
 Published campus submissions are visible only to authenticated students at the matching
 university. Platform admins can also submit source-backed national opportunities for review;
-when approved, the reserved `All Nigerian Universities` audience makes them visible to
-students across Nigerian campuses. National submissions still begin as `pending_review` and
-cannot self-publish. The database enforces these boundaries with RLS and a review guard; the
-browser never receives service-role credentials. No automated scraper or unverified
-third-party feed is presented as verified content.
-
-### Unified Campus Plug + Department Plug identity
-
-Department Plug now lives inside the authenticated Campus Plug workspace at `/department`.
-Students can keep using Campus Plug normally without activating department services.
-To connect an existing departmental account, they prove ownership once with their matric
-number and current department password while already signed in to Campus Plug. The API
-validates the Campus Plug access token against Supabase Auth, links the two identities,
-and issues a short-lived department token. Campus Plug passwords are never sent to the
-Department API and are not copied into the department password store. After linking,
-students can sign in to Campus Plug with either their email or matric number using the
-same Campus Plug password; the rate-limited Edge Function resolves the matric alias to
-the linked Supabase Auth identity without revealing the account email. Linking is optional.
-Students who keep their department account separate use `/department-login` with their
-matric number and department password. Student imports use the surname in lowercase as the
-temporary password and require a new password of at least 12 characters. Department
-administrator credentials are provisioned separately and are never printed or retrievable.
-Department passwords are not Campus Plug passwords.
-
-University identity is selected from the canonical institution directory, never typed into a profile or timetable workflow. UNILAG's confirmed `@unilag.edu.ng` and `@live.unilag.edu.ng` email domains are mapped to that same institution; Auth email confirmation is still required before membership is claimed. Existing spelling variants are normalized in stored records, and database triggers reject unknown university labels on every public table that carries a university field. The timetable publishing workflow also uses a fixed institution choice rather than accepting a university string inside its JSON payload.\n\nStudents can opt out from the Department Plug workspace at any time. Opting out disables
-Campus Plug single sign-on for the linked departmental account and revokes its active
-integrated tokens; it does not delete either account or departmental records. The
-standalone `/department-login` route remains available for separate matric/password login. Once connected, departmental class sessions are also included in the main Campus Plug `/timetable` view alongside campus-wide class updates, with a Department Plug source label, attendance status and a direct link to the department attendance workspace. Students who have not linked an account continue to see their regular Campus Plug timetable without department data.
-
-The university-scoped `cp_departments` registry contains **98 official active UNILAG departments across 19 faculties**, aligned with the university's official structure announced on 1 August 2025. A separate **Campus Plug QA** faculty and test department is reserved for internal test accounts and is not part of the official UNILAG catalogue ([official UNILAG announcement](https://unilag.edu.ng/when-the-future-calls-unilag-answers-with-new-faculties-and-a-new-vision/)). The old `Building Department` label is preserved as an inactive alias so existing students and records are not broken; the active directory uses `Building`. Department records remain isolated by department; each department's authorised administrator manages only that department's student accounts and records.
-
-### Academic reminder delivery
-
-Migration `20261226100000_academic_class_reminders.sql` installs a private idempotency ledger and a service-authorized PostgreSQL worker scheduled every five minutes with `pg_cron`. Reminders are written to the existing in-app notification inbox; no email, SMS or browser-push delivery is claimed. Students can disable class reminders in Settings (`profiles.preferences.classAlerts`); the default is enabled. Apply the migration with `supabase db push` before expecting scheduled reminders in production.
+editorial listings use `submitted_by IS NULL` and carry official source and verification notes.
 
 ---
 

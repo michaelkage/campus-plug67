@@ -11,8 +11,12 @@ const CATEGORIES = [
   ['fellowship', 'Fellowships'],
   ['internship', 'Internships'],
   ['graduate_programme', 'Graduate programmes'],
+  ['job', 'Jobs'],
   ['grant', 'Grants'],
-  ['competition', 'Competitions'],
+  ['competition', 'Competitions & hackathons'],
+  ['event', 'Events & lectures'],
+  ['conference', 'Conferences'],
+  ['workshop', 'Workshops'],
   ['volunteering', 'Volunteering'],
   ['other', 'Other'],
 ] as const
@@ -26,7 +30,7 @@ const isDeadlinePassed = (deadline: string | null) => {
 }
 
 type Opportunity = {
-  id: string; submitted_by: string; university: string; title: string; organization: string
+  id: string; submitted_by: string | null; university: string; title: string; organization: string
   category: string; summary: string; eligibility: string | null; location: string | null
   application_url: string; source_url: string | null; deadline: string | null
   status: 'pending_review' | 'published' | 'rejected' | 'closed' | 'removed'
@@ -36,7 +40,16 @@ type Opportunity = {
 export default function CampusOpportunities() {
   const { user, profile } = useAuth()
   const queryClient = useQueryClient()
-  const isAdmin = ['admin', 'platform_admin'].includes(String(user?.app_metadata?.role || ''))
+  const { data: isAdmin = false } = useQuery<boolean>({
+    queryKey: ['platform-admin', user?.id],
+    enabled: Boolean(user?.id),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('is_platform_admin')
+      if (error) throw error
+      return data === true
+    },
+  })
   const [category, setCategory] = useState('all')
   const [search, setSearch] = useState('')
   const [showSubmit, setShowSubmit] = useState(false)
@@ -108,7 +121,7 @@ export default function CampusOpportunities() {
         <div className="max-w-2xl">
           <p className="section-label flex items-center gap-2"><GraduationCap size={14}/> CAMPUS CAREERS & FUNDING</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Campus Opportunities</h1>
-          <p className="mt-2 text-sm leading-6 text-on-surface-variant">Find scholarships, fellowships, internships and programmes worth your time. Some listings are open to students across Nigerian universities; campus-only submissions stay within your university. Every community submission is reviewed before it goes public.</p>
+          <p className="mt-2 text-sm leading-6 text-on-surface-variant">Find scholarships, fellowships, internships, jobs, competitions and campus events worth your time. Some listings are open to students across Nigerian universities; campus-only submissions stay within your university. Every community submission is reviewed before it goes public.</p>
         </div>
         <button type="button" onClick={() => setShowSubmit(value => !value)} className="btn-primary shrink-0"><Plus size={16}/> Share an opportunity</button>
       </div>

@@ -1121,6 +1121,12 @@ export type Database = {
         Relationships: []
       }
     }
+    Functions: {
+      is_platform_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+    }
   }
 }
 

@@ -1,20 +1,15 @@
-## Campus Opportunities MVP — 2026-12-30
+## Campus Opportunities and secure moderation — 2026-12-30
 
-**Implementation: committed on `main`; three official-source opportunities are published in production.**
+**Feature implementation: secure admin registry and broader opportunity categories are committed on `main`; the first admin account still requires an explicit trusted-account selection.**
 
-- Added university-scoped opportunity records, category/URL constraints, deadlines, review metadata, indexes, RLS and a review guard.
-- Student submissions are forced into `pending_review`; students can see only their own pending submissions. Published campus listings are university-scoped; national listings use the reserved `All Nigerian Universities` audience.
-- Added authenticated `/opportunities` page with search, category filters, submission form, eligibility/deadline display, official application/source links, submitter status and admin review actions.
-- Platform admins can submit national opportunities, but all student/community submissions still require review before publication.
-- Added an editorial-source path: `submitted_by IS NULL` identifies platform-curated listings rather than falsely attributing them to a student. Each curated listing stores its official source and verification note.
-- Expired listings remain visible with a closed label and no active application action.
-- Added `scripts/campus-opportunities-regression.mjs` to `test:platform-integrity`; README documents the national and editorial publishing model.
-
-**Production content published 2026-12-30:** ISEF 2027 Scholarship Intake (deadline 2027-01-04 18:00 WAT), Femi Bewaji Undergraduate Scholarship 2027 (2027-01-08), and PTDF 2027 Overseas Postgraduate Scholarship Scheme (2027-02-09 conservative date). Each record is national, `published`, has an official application URL and official source URL, and has an editorial verification note. PTDF's official announcement says 10 February while its guidelines page says 9 February; the earlier date is shown to students with the discrepancy disclosed.
-
-**Production database evidence:** migrations `20261230100000` and `20261230110000` are applied; editorial nullable-submitter migration applied as `20261230195456` by the Supabase management migration action. Read-back confirmed exactly three published records with `submitted_by IS NULL`, `reviewed_by IS NULL`, and a review timestamp. No platform-admin user was present in `profiles` or `auth.users`, so these official-source entries were published as platform-curated editorial content rather than impersonating an admin or student. Student submissions remain subject to the normal admin review policy.
-
-**Verification:** exact-HEAD checks for commit `8246148bfd531e55af556d919925d0ab9dd273ef` were still running when this status was updated; do not mark the latest editorial migration release fully verified until Campus Plug CI, Production Validation, Browser E2E and Pages deployment complete successfully. No paid resources were created or used.
+- Added `supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql`.
+- Platform-admin identity now comes from `private.platform_admins`, not user-editable metadata or a client-supplied role. The private table has RLS enabled and no authenticated/anon table privileges; only `service_role` can provision or revoke membership.
+- `private.is_platform_admin()` is the narrowly scoped security-definer lookup; the public RPC is security-invoker and returns only a boolean. Admin UI and database RLS use the same authoritative check.
+- Added Jobs, Events & Lectures, Conferences and Workshops categories; retained scholarships, fellowships, internships, graduate programmes, grants, competitions and volunteering.
+- The `/opportunities` UI checks the admin RPC before showing moderation controls. Pending submissions remain visible only to their author and registry-backed platform admins.
+- Existing production opportunity content: three national scholarship listings (ISEF 2027, Femi Bewaji 2027, PTDF 2027). New official-source candidates are being prepared separately and will be added only after the category migration is live.
+- Production currently has no platform-admin account in `profiles` or Auth app metadata. No account was silently promoted. First admin provisioning is intentionally blocked until the owner confirms the exact verified Auth email/account.
+- Automated verification and deployment for this commit are pending. No paid resources or new Supabase projects/branches were used.
 
 ---
 

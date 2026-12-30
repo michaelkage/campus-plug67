@@ -8,6 +8,7 @@ const editorialMigration = read('../supabase/migrations/20261230120000_campus_op
 const adminMigration = read('../supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql')
 const eventMigration = read('../supabase/migrations/20261230213000_opportunity_event_dates_and_audience.sql')
 const adminServerMigration = read('../supabase/migrations/20261230220000_platform_admin_server_rpc.sql')
+const serviceRoleMigration = read('../supabase/migrations/20261230225000_platform_admin_service_role_bypass.sql')
 const platformAdminHelper = read('../supabase/functions/_shared/platform-admin.ts')
 const page = read('../src/pages/CampusOpportunities.tsx')
 const app = read('../src/App.tsx')
@@ -62,6 +63,7 @@ for (const value of [
 for (const value of ['private.platform_admins','private.is_platform_admin()','SECURITY DEFINER','REVOKE ALL ON TABLE private.platform_admins FROM PUBLIC, anon, authenticated','GRANT ALL ON TABLE private.platform_admins TO service_role','SECURITY INVOKER','GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated',"'job'","'event'","'conference'","'workshop'"]) assert.ok(adminMigration.includes(value), `Secure admin migration missing invariant: ${value}`)
 for (const value of ['starts_at timestamptz','ends_at timestamptz','faculty text','department text']) assert.ok(eventMigration.includes(value), `Event metadata migration missing: ${value}`)
 assert.ok(page.includes('Event starts') && page.includes('Event details'), 'Event form and card actions must support event listings')
+assert.ok(serviceRoleMigration.includes("COALESCE(current_setting('request.jwt.claim.role', true) = 'service_role', false)"), 'Trusted service-role database operations retain their backend-only bypass')
 assert.ok(adminServerMigration.includes('GRANT EXECUTE ON FUNCTION public.is_platform_admin_for_user(uuid) TO service_role'), 'Server-only admin check must be service-role restricted')
 assert.ok(platformAdminHelper.includes('is_platform_admin_for_user'), 'Edge Function helper must query the private registry')
 for (const path of ['../supabase/functions/admin-gear-rentals/index.ts','../supabase/functions/resolve-gear-rental-dispute/index.ts','../supabase/functions/admin-refund-escrow/index.ts']) { const source = read(path); assert.ok(source.includes('isPlatformAdmin'), `${path} must use registry-backed authorization`); assert.ok(!source.includes('app_metadata?.role'), `${path} must not trust role claims`); }

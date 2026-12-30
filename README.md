@@ -23,7 +23,7 @@
 | **Payments** | Auto-release cron | 48h countdown → `pg_cron` & Edge Function |
 | **Social** | Study Pools | Atomic `UPDATE ... WHERE current_count < max_capacity` |
 | **Social** | Gig marketplace | `gigs` table + real-time pulsing dots |
-| **Career** | Campus Opportunities | University-scoped scholarships, fellowships, internships, graduate programmes and grants; student submissions stay private pending platform-admin source review |
+| **Career** | Campus Opportunities | University-scoped scholarships, fellowships, internships, graduate programmes and grants; student submissions stay private pending platform-admin source review, while official-source editorial listings can be published nationally with source and verification notes |
 | **Academic** | Class timetable | University-scoped class sessions with confirmed/provisional status, venue, attendance requirements, online class links, Google Drive and materials links |
 | **Academic** | Class update ingestion | Admin-only editor, private source-message evidence, change notifications and GitHub Actions publishing workflow |
 | **Academic** | Scheduled class reminders | University-scoped in-app reminders 30 minutes before class and 1 hour before attendance-required sessions, with idempotent delivery and student opt-out |

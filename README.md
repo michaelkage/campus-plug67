@@ -53,7 +53,7 @@ Every community submission starts as `pending_review` and remains visible only t
 and platform admins until a reviewer checks the source and publishes it. Admin status is checked
 through the server-side `public.is_platform_admin()` RPC, backed by the private
 `private.platform_admins` registry. The registry has no authenticated-client table grants;
-only the trusted service role can provision or revoke membership. Privileged Edge Functions use a separate service-role-only lookup against the same registry. The UI never treats editable
+only the trusted service role can provision or revoke membership. Privileged Edge Functions use a separate service-role-only lookup against the same registry. Database-side checks also retain a backend-only `service_role` path for trusted server operations; ordinary authenticated users must be active registry members. Academic timetable RLS and write RPCs use the same registry-backed check. The UI never treats editable
 profile metadata or a client-side role label as authority. Admin membership is provisioned only
 through a trusted Supabase operator workflow after confirming the intended Auth user ID.
 

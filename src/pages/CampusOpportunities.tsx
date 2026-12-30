@@ -1,0 +1,145 @@
+import { useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, BriefcaseBusiness, CalendarDays, CheckCircle2, Clock3, ExternalLink, Filter, GraduationCap, Plus, Search, ShieldCheck, X } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/contexts/AuthContext'
+
+const CATEGORIES = [
+  ['all', 'All opportunities'],
+  ['scholarship', 'Scholarships'],
+  ['fellowship', 'Fellowships'],
+  ['internship', 'Internships'],
+  ['graduate_programme', 'Graduate programmes'],
+  ['grant', 'Grants'],
+  ['competition', 'Competitions'],
+  ['volunteering', 'Volunteering'],
+  ['other', 'Other'],
+] as const
+const categoryLabel = (value: string) => CATEGORIES.find(([key]) => key === value)?.[1] || 'Opportunity'
+const dateLabel = (value: string | null) => value ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value + 'T00:00:00Z')) : 'No deadline listed'
+const isSafeHttpUrl = (value: string) => { try { const url = new URL(value); return url.protocol === 'https:' || url.protocol === 'http:' } catch { return false } }
+
+type Opportunity = {
+  id: string; submitted_by: string; university: string; title: string; organization: string
+  category: string; summary: string; eligibility: string | null; location: string | null
+  application_url: string; source_url: string | null; deadline: string | null
+  status: 'pending_review' | 'published' | 'rejected' | 'closed' | 'removed'
+  verification_note: string | null; created_at: string
+}
+
+export default function CampusOpportunities() {
+  const { user, profile } = useAuth()
+  const queryClient = useQueryClient()
+  const isAdmin = ['admin', 'platform_admin'].includes(String(user?.app_metadata?.role || ''))
+  const [category, setCategory] = useState('all')
+  const [search, setSearch] = useState('')
+  const [showSubmit, setShowSubmit] = useState(false)
+  const [mineOnly, setMineOnly] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [reviewing, setReviewing] = useState<string | null>(null)
+  const [form, setForm] = useState({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', application_url: '', source_url: '', deadline: '' })
+
+  const { data: opportunities = [], isLoading, error } = useQuery<Opportunity[]>({
+    queryKey: ['campus-opportunities', profile?.university, user?.id, isAdmin],
+    enabled: Boolean(user?.id && profile?.university),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('campus_opportunities').select('*').order('created_at', { ascending: false }).limit(150)
+      if (error) throw error
+      return (data || []) as Opportunity[]
+    },
+  })
+
+  const visible = useMemo(() => opportunities.filter(item => {
+    if (mineOnly && item.submitted_by !== user?.id) return false
+    if (category !== 'all' && item.category !== category) return false
+    const term = search.trim().toLowerCase()
+    return !term || [item.title, item.organization, item.summary, item.eligibility, item.location].some(value => value?.toLowerCase().includes(term))
+  }), [opportunities, mineOnly, user?.id, category, search])
+  const published = visible.filter(item => item.status === 'published')
+  const pending = visible.filter(item => item.status === 'pending_review')
+  const myPendingCount = opportunities.filter(item => item.submitted_by === user?.id && item.status === 'pending_review').length
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!profile?.university) return toast.error('Add your university to your profile before submitting an opportunity.')
+    if (!isSafeHttpUrl(form.application_url) || (form.source_url && !isSafeHttpUrl(form.source_url))) return toast.error('Use valid http or https links.')
+    setSaving(true)
+    try {
+      const { error } = await supabase.from('campus_opportunities').insert({
+        ...form,
+        title: form.title.trim(), organization: form.organization.trim(), summary: form.summary.trim(),
+        eligibility: form.eligibility.trim() || null, location: form.location.trim() || null,
+        source_url: form.source_url.trim() || null, deadline: form.deadline || null,
+        university: profile.university, submitted_by: user?.id, status: 'pending_review',
+      })
+      if (error) throw error
+      toast.success('Submitted for verification. It will appear publicly after review.')
+      setForm({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', application_url: '', source_url: '', deadline: '' })
+      setShowSubmit(false)
+      await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
+    } catch (err: any) { toast.error(err.message || 'Could not submit this opportunity.') }
+    finally { setSaving(false) }
+  }
+
+  const moderate = async (item: Opportunity, status: Opportunity['status']) => {
+    if (!isAdmin || reviewing) return
+    setReviewing(item.id)
+    try {
+      const { error } = await supabase.from('campus_opportunities').update({ status, verification_note: status === 'published' ? 'Source reviewed by Campus Plug.' : 'Not approved for publication.' }).eq('id', item.id)
+      if (error) throw error
+      toast.success(status === 'published' ? 'Opportunity verified and published.' : 'Submission rejected.')
+      await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
+    } catch (err: any) { toast.error(err.message || 'Review action failed.') }
+    finally { setReviewing(null) }
+  }
+
+  return <div className="content-width page-gutter py-6 sm:py-8">
+    <header className="mb-7 overflow-hidden rounded-2xl border border-outline-variant bg-surface-container p-5 sm:p-7">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-2xl">
+          <p className="section-label flex items-center gap-2"><GraduationCap size={14}/> CAMPUS CAREERS & FUNDING</p>
+          <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Campus Opportunities</h1>
+          <p className="mt-2 text-sm leading-6 text-on-surface-variant">Find scholarships, fellowships, internships and programmes worth your time. Every community submission is reviewed before it goes public.</p>
+        </div>
+        <button type="button" onClick={() => setShowSubmit(value => !value)} className="btn-primary shrink-0"><Plus size={16}/> Share an opportunity</button>
+      </div>
+      <div className="mt-5 flex flex-wrap gap-2 text-xs">
+        <span className="rounded-full border border-outline-variant bg-surface-container-high px-3 py-1.5 text-on-surface-variant"><ShieldCheck size={13} className="mr-1 inline"/> Review before publishing</span>
+        <span className="rounded-full border border-outline-variant bg-surface-container-high px-3 py-1.5 text-on-surface-variant"><CalendarDays size={13} className="mr-1 inline"/> Deadline-aware listings</span>
+        {myPendingCount > 0 && <span className="rounded-full border border-warning/30 bg-warning/10 px-3 py-1.5 text-warning">{myPendingCount} awaiting review</span>}
+      </div>
+    </header>
+
+    {showSubmit && <form onSubmit={submit} className="surface mb-7 space-y-4 p-5 sm:p-6">
+      <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-black">Submit an opportunity</h2><p className="text-xs text-on-surface-variant">Add the official application page and a source students can verify.</p></div><button type="button" className="icon-button" onClick={() => setShowSubmit(false)} aria-label="Close form"><X size={18}/></button></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs font-semibold">Opportunity title<input required minLength={5} maxLength={180} className="input mt-1 w-full" value={form.title} onChange={e => setForm(v => ({ ...v, title: e.target.value }))} placeholder="e.g. Mastercard Foundation Scholars Program"/></label>
+        <label className="text-xs font-semibold">Organisation<input required minLength={2} maxLength={160} className="input mt-1 w-full" value={form.organization} onChange={e => setForm(v => ({ ...v, organization: e.target.value }))} placeholder="Who is offering it?"/></label>
+        <label className="text-xs font-semibold">Category<select className="input mt-1 w-full" value={form.category} onChange={e => setForm(v => ({ ...v, category: e.target.value }))}>{CATEGORIES.filter(([key]) => key !== 'all').map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        <label className="text-xs font-semibold">Application deadline<input type="date" min={new Date().toISOString().slice(0,10)} className="input mt-1 w-full" value={form.deadline} onChange={e => setForm(v => ({ ...v, deadline: e.target.value }))}/></label>
+        <label className="text-xs font-semibold sm:col-span-2">What is it about?<textarea required minLength={30} maxLength={2400} rows={3} className="input mt-1 w-full" value={form.summary} onChange={e => setForm(v => ({ ...v, summary: e.target.value }))} placeholder="Explain what applicants receive and what the programme involves."/></label>
+        <label className="text-xs font-semibold sm:col-span-2">Who is eligible?<textarea maxLength={2400} rows={2} className="input mt-1 w-full" value={form.eligibility} onChange={e => setForm(v => ({ ...v, eligibility: e.target.value }))} placeholder="Eligibility, level, country, course or other requirements."/></label>
+        <label className="text-xs font-semibold">Location / mode<input maxLength={160} className="input mt-1 w-full" value={form.location} onChange={e => setForm(v => ({ ...v, location: e.target.value }))} placeholder="Nigeria · Remote · Hybrid"/></label>
+        <label className="text-xs font-semibold">Official application link<input required type="url" className="input mt-1 w-full" value={form.application_url} onChange={e => setForm(v => ({ ...v, application_url: e.target.value }))} placeholder="https://..."/></label>
+        <label className="text-xs font-semibold sm:col-span-2">Source / announcement link<input type="url" className="input mt-1 w-full" value={form.source_url} onChange={e => setForm(v => ({ ...v, source_url: e.target.value }))} placeholder="https://official-organiser..."/></label>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><p className="max-w-xl text-xs text-on-surface-variant">Submissions are private until a Campus Plug reviewer verifies the details. Never pay an application fee to an unverified personal account.</p><button disabled={saving} className="btn-primary" type="submit">{saving ? 'Submitting…' : 'Submit for review'}</button></div>
+    </form>}
+
+    <section className="mb-5 flex flex-col gap-3 sm:flex-row">
+      <label className="relative flex-1"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant"/><input className="input w-full pl-9" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search opportunities, organisations or eligibility…" aria-label="Search opportunities"/></label>
+      <label className="flex items-center gap-2"><Filter size={15} className="text-on-surface-variant"/><select className="input min-w-44" value={category} onChange={e => setCategory(e.target.value)} aria-label="Filter by category">{CATEGORIES.map(([key,label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+      <button type="button" onClick={() => setMineOnly(value => !value)} className={mineOnly ? 'btn-primary' : 'btn-secondary'}>{mineOnly ? 'Showing my submissions' : 'My submissions'}</button>
+    </section>
+
+    {error && <div role="alert" className="surface border-error/30 p-4 text-sm text-error">Could not load opportunities: {(error as Error).message}</div>}
+    {isLoading && <div className="grid gap-4 md:grid-cols-2"><div className="skeleton h-52 rounded-xl"/><div className="skeleton h-52 rounded-xl"/></div>}
+    {!isLoading && !error && visible.length === 0 && <div className="surface flex flex-col items-center px-5 py-12 text-center"><BriefcaseBusiness size={30} className="mb-3 text-primary"/><h2 className="font-bold">{mineOnly ? 'No submissions yet' : 'No matching opportunities yet'}</h2><p className="mt-1 max-w-md text-sm text-on-surface-variant">{mineOnly ? 'Share a genuine opportunity with your campus community.' : 'Try another search or category. New verified opportunities will appear here.'}</p></div>}
+
+    {pending.length > 0 && <section className="mb-7"><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Clock3 size={17}/> Awaiting review</h2><div className="grid gap-3 md:grid-cols-2">{pending.map(item => <article key={item.id} className="surface border-warning/30 p-4"><div className="mb-2 flex items-center justify-between gap-2"><span className="tag tag-yellow">Pending review</span><span className="text-[11px] text-on-surface-variant">{dateLabel(item.deadline)}</span></div><h3 className="font-bold">{item.title}</h3><p className="text-xs text-on-surface-variant">{item.organization} · {categoryLabel(item.category)}</p><p className="mt-2 line-clamp-3 text-sm text-on-surface-variant">{item.summary}</p>{isAdmin && <div className="mt-3 flex gap-2"><button disabled={reviewing === item.id} onClick={() => void moderate(item,'published')} className="btn-primary text-xs"><CheckCircle2 size={14}/> Verify & publish</button><button disabled={reviewing === item.id} onClick={() => void moderate(item,'rejected')} className="btn-secondary text-xs">Reject</button></div>}</article>)}</div></section>}
+
+    {published.length > 0 && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">{mineOnly ? 'My published opportunities' : 'Open opportunities'}</h2><span className="text-xs text-on-surface-variant">{published.length} found</span></div><div className="grid gap-4 lg:grid-cols-2">{published.map(item => <article key={item.id} className="surface surface-interactive flex flex-col p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="tag tag-purple">{categoryLabel(item.category)}</span><span className="flex items-center gap-1 text-xs text-on-surface-variant"><ShieldCheck size={13} className="text-success"/> Verified listing</span></div><h3 className="text-lg font-black leading-snug">{item.title}</h3><p className="mt-1 text-sm font-semibold text-primary">{item.organization}</p><p className="mt-3 flex-1 whitespace-pre-wrap text-sm leading-6 text-on-surface-variant">{item.summary}</p>{item.eligibility && <div className="mt-3 rounded-lg bg-surface-container-high p-3"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Eligibility</p><p className="text-xs leading-5">{item.eligibility}</p></div>}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant"><span><CalendarDays size={13} className="mr-1 inline"/>{dateLabel(item.deadline)}</span>{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2"><a href={item.application_url} target="_blank" rel="noopener noreferrer" className="btn-primary">Apply / Learn more <ExternalLink size={14}/></a>{item.source_url && <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Original source <ArrowUpRight size={14}/></a>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article>)}</div></section>}
+  </div>
+}

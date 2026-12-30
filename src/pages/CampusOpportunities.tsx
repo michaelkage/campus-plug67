@@ -36,6 +36,7 @@ export default function CampusOpportunities() {
   const [search, setSearch] = useState('')
   const [showSubmit, setShowSubmit] = useState(false)
   const [mineOnly, setMineOnly] = useState(false)
+  const [audience, setAudience] = useState('university')
   const [saving, setSaving] = useState(false)
   const [reviewing, setReviewing] = useState<string | null>(null)
   const [form, setForm] = useState({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', application_url: '', source_url: '', deadline: '' })
@@ -71,12 +72,14 @@ export default function CampusOpportunities() {
         title: form.title.trim(), organization: form.organization.trim(), summary: form.summary.trim(),
         eligibility: form.eligibility.trim() || null, location: form.location.trim() || null,
         source_url: form.source_url.trim() || null, deadline: form.deadline || null,
-        university: profile.university, submitted_by: user?.id, status: 'pending_review',
+        university: isAdmin && audience === 'national' ? 'All Nigerian Universities' : profile.university,
+        submitted_by: user?.id, status: 'pending_review',
       })
       if (error) throw error
       toast.success('Submitted for verification. It will appear publicly after review.')
       setForm({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', application_url: '', source_url: '', deadline: '' })
       setShowSubmit(false)
+      setAudience('university')
       await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
     } catch (err: any) { toast.error(err.message || 'Could not submit this opportunity.') }
     finally { setSaving(false) }
@@ -113,6 +116,7 @@ export default function CampusOpportunities() {
 
     {showSubmit && <form onSubmit={submit} className="surface mb-7 space-y-4 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-black">Submit an opportunity</h2><p className="text-xs text-on-surface-variant">Add the official application page and a source students can verify.</p></div><button type="button" className="icon-button" onClick={() => setShowSubmit(false)} aria-label="Close form"><X size={18}/></button></div>
+      {isAdmin && <label className="block max-w-sm text-xs font-semibold">Who should see this after approval?<select className="input mt-1 w-full" value={audience} onChange={e => setAudience(e.target.value)}><option value="university">My university only</option><option value="national">All Nigerian universities</option></select></label>}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-semibold">Opportunity title<input required minLength={5} maxLength={180} className="input mt-1 w-full" value={form.title} onChange={e => setForm(v => ({ ...v, title: e.target.value }))} placeholder="e.g. Mastercard Foundation Scholars Program"/></label>
         <label className="text-xs font-semibold">Organisation<input required minLength={2} maxLength={160} className="input mt-1 w-full" value={form.organization} onChange={e => setForm(v => ({ ...v, organization: e.target.value }))} placeholder="Who is offering it?"/></label>

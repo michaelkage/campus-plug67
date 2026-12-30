@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { getAuthenticatedUser, getBearerToken, jsonResponse, optionsResponse } from "../_shared/auth.ts";
+import { isPlatformAdmin } from "../_shared/platform-admin.ts";
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -64,8 +65,7 @@ Deno.serve(async (req: Request) => {
   const user = await getAuthenticatedUser(req);
   const token = getBearerToken(req);
   if (!user || !token) return jsonResponse({ error: "Unauthorized" }, 401, {}, req);
-  const role = user.app_metadata?.role;
-  if (role !== "admin" && role !== "platform_admin") return jsonResponse({ error: "Platform admin required" }, 403, {}, req);
+  if (!(await isPlatformAdmin(admin, user.id))) return jsonResponse({ error: "Platform admin required" }, 403, {}, req);
 
   const body = await req.json().catch(() => null);
   const transactionId = body && typeof body === "object" && typeof (body as Record<string, unknown>).transaction_id === "string"

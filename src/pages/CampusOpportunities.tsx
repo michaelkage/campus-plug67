@@ -108,7 +108,7 @@ export default function CampusOpportunities() {
         <div className="max-w-2xl">
           <p className="section-label flex items-center gap-2"><GraduationCap size={14}/> CAMPUS CAREERS & FUNDING</p>
           <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Campus Opportunities</h1>
-          <p className="mt-2 text-sm leading-6 text-on-surface-variant">Find scholarships, fellowships, internships and programmes worth your time. Every community submission is reviewed before it goes public.</p>
+          <p className="mt-2 text-sm leading-6 text-on-surface-variant">Find scholarships, fellowships, internships and programmes worth your time. Some listings are open to students across Nigerian universities; campus-only submissions stay within your university. Every community submission is reviewed before it goes public.</p>
         </div>
         <button type="button" onClick={() => setShowSubmit(value => !value)} className="btn-primary shrink-0"><Plus size={16}/> Share an opportunity</button>
       </div>

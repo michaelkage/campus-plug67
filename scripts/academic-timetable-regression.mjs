@@ -13,6 +13,10 @@ const topNav = read('../src/components/layout/TopNav.jsx')
 const workflow = read('../.github/workflows/academic-timetable-publish.yml')
 const readme = read('../README.md')
 const rlsTest = read('../supabase/tests/academic_timetable_rls.test.sql')
+const adminRegistryMigration = read('../supabase/migrations/20261230230000_academic_timetable_admin_registry.sql')
+
+for (const value of ['public.is_platform_admin()', 'Admins read academic update evidence', 'Admins insert academic timetable sessions', 'Admins update academic timetable sessions']) assert.ok(adminRegistryMigration.includes(value), `Academic timetable admin registry migration missing: ${value}`)
+assert.ok(!adminRegistryMigration.includes('app_metadata'), 'Academic timetable moderation must not trust JWT role metadata')
 
 for (const value of [
   'academic_class_sessions',

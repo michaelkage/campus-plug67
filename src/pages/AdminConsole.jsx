@@ -12,7 +12,7 @@ const tabs=[['overview','Overview',LayoutDashboard],['transactions','Transaction
 
 export default function AdminConsole(){
   const { user }=useAuth(); const [tab,setTab]=useState('overview'); const [transactionId,setTransactionId]=useState(''); const [rentalShares,setRentalShares]=useState({}); const [rentalCustody,setRentalCustody]=useState({})
-  const isAdmin=['admin','platform_admin'].includes(String(user?.app_metadata?.role ?? ''))
+  const {data:isAdmin=false}=useQuery({queryKey:['platform-admin',user?.id],enabled:Boolean(user?.id),staleTime:60_000,queryFn:async()=>{const {data,error}=await supabase.rpc('is_platform_admin');if(error)throw error;return data===true}})
   const {data:snapshot,isLoading,isError,refetch}=useQuery({
     queryKey:['admin-console-snapshot'], enabled:isAdmin,
     queryFn:async()=>{const {data,error}=await supabase.rpc('get_admin_console_snapshot');if(error)throw error;return data},

@@ -68,7 +68,16 @@ const safeUrl = (value: string | null | undefined) => {
 export default function Timetable() {
   const { profile, user } = useAuth()
   const qc = useQueryClient()
-  const isAdmin = ['admin', 'platform_admin'].includes(String(user?.app_metadata?.role ?? ''))
+  const { data: isAdmin = false } = useQuery<boolean>({
+    queryKey: ['platform-admin', user?.id],
+    enabled: Boolean(user?.id),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('is_platform_admin')
+      if (error) throw error
+      return data === true
+    },
+  })
   const [query, setQuery] = useState('')
   const [showEditor, setShowEditor] = useState(false)
   const [form, setForm] = useState<SessionForm>(emptyForm)

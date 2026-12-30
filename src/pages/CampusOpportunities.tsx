@@ -69,7 +69,7 @@ export default function CampusOpportunities() {
 
   const { data: opportunities = [], isLoading, error } = useQuery<Opportunity[]>({
     queryKey: ['campus-opportunities', profile?.university, user?.id, isAdmin],
-    enabled: Boolean(user?.id && profile?.university),
+    enabled: Boolean(user?.id && (profile?.university || isAdmin)),
     queryFn: async () => {
       const { data, error } = await supabase.from('campus_opportunities').select('*').order('created_at', { ascending: false }).limit(150)
       if (error) throw error
@@ -89,7 +89,7 @@ export default function CampusOpportunities() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
-    if (!profile?.university) return toast.error('Add your university to your profile before submitting an opportunity.')
+    if (!profile?.university && !(isAdmin && audience === 'national')) return toast.error('Add your university to your profile before submitting an opportunity.')
     if (!isSafeHttpUrl(form.application_url) || (form.source_url && !isSafeHttpUrl(form.source_url))) return toast.error('Use valid http or https links.')
     if (EVENT_CATEGORIES.includes(form.category) && !form.starts_at) return toast.error('Add the event start date and time.')
     if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) return toast.error('The event end must be after its start.')

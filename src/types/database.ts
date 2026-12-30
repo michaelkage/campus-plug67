@@ -1126,6 +1126,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      is_platform_admin_for_user: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
     }
   }
 }

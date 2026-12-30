@@ -40,6 +40,8 @@ for (const value of [
   'deadline',
   'eligibility',
   'isSafeHttpUrl',
+  'isDeadlinePassed',
+  'Applications closed',
   'myPendingCount',
   'All Nigerian Universities',
   'audience',

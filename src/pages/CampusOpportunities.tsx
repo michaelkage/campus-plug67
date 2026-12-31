@@ -161,10 +161,12 @@ export default function CampusOpportunities() {
 
   const saveCriteria = async (item: Opportunity, criteria: OpportunityEligibilityCriteria) => {
     if (!isAdmin) return
-    const { error } = await supabase.from('campus_opportunities').update({ eligibility_criteria: criteria }).eq('id', item.id)
-    if (error) throw error
-    toast.success('Structured eligibility criteria saved.')
-    await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
+    try {
+      const { error } = await supabase.from('campus_opportunities').update({ eligibility_criteria: criteria }).eq('id', item.id)
+      if (error) throw error
+      toast.success('Structured eligibility criteria saved.')
+      await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
+    } catch (err: any) { toast.error(err.message || 'Could not save screening criteria.') }
   }
 
   return <div className="content-width page-gutter py-6 sm:py-8">

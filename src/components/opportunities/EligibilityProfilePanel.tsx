@@ -32,7 +32,7 @@ export default function EligibilityProfilePanel() {
     if (data) setForm({ ...EMPTY, ...data })
   }, [data])
 
-  const set = (key: keyof StudentEligibilityProfile, value: string | number | null) => setForm(current => ({ ...current, [key]: value }))
+  const set = (key: keyof StudentEligibilityProfile, value: string | number | null) => setForm(current => ({ ...current, [key]: value } as StudentEligibilityProfile))
   const save = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!user?.id) return

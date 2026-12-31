@@ -30,10 +30,10 @@ describe('opportunity eligibility matcher', () => {
     const result = evaluateOpportunityEligibility({ min_cgpa: 3.0, cgpa_scale: 4 }, academic, { ...privateProfile, cgpa: 4.0, cgpa_scale: 5 }, today)
     expect(result.status).toBe('eligible')
   })
-  it('requires manual review for criteria that need documents or alternate pathways', () => {
+  it('shows organiser document checks as warnings after a profile match', () => {
     const result = evaluateOpportunityEligibility({ study_stage_any: ['undergraduate'], manual_review: ['institutional nomination'] }, academic, privateProfile, today)
-    expect(result.status).toBe('needs_info')
-    expect(result.reasons[0]).toContain('Manual check required')
+    expect(result.status).toBe('eligible')
+    expect(result.reasons[1]).toContain('Before applying:')
   })
   it('validates unsupported and malformed criteria', () => {
     expect(validateOpportunityEligibilityCriteria({ is_admin: true })).toContain('Unsupported')

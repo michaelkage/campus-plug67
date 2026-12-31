@@ -86,6 +86,9 @@ BEGIN
     END IF;
   END IF;
 
+  IF TG_OP = 'INSERT' AND NOT public.is_platform_admin() AND NEW.eligibility_criteria <> '{}'::jsonb THEN
+    RAISE EXCEPTION 'Only platform admins can set screening criteria';
+  END IF;
   IF NEW.eligibility_criteria IS NULL OR jsonb_typeof(NEW.eligibility_criteria) <> 'object' THEN
     RAISE EXCEPTION 'Eligibility criteria must be a JSON object';
   END IF;
@@ -100,6 +103,9 @@ BEGIN
     IF v_key = ANY(v_number_keys) AND jsonb_typeof(v_value) <> 'number' THEN
       RAISE EXCEPTION 'Eligibility criterion % must be numeric', v_key;
     END IF;
+    IF v_key <> 'manual_review' AND v_key = ANY(v_array_keys) AND jsonb_array_length(v_value) = 0 THEN
+      RAISE EXCEPTION 'Eligibility criterion % cannot be an empty array', v_key;
+    END IF;
     IF v_key = ANY(v_array_keys) AND EXISTS (
       SELECT 1 FROM jsonb_array_elements(v_value) AS item(value)
       WHERE jsonb_typeof(item.value) <> 'string' OR length(btrim(item.value #>> '{}')) = 0
@@ -108,6 +114,9 @@ BEGIN
     END IF;
   END LOOP;
 
+  IF NEW.eligibility_criteria <> '{}'::jsonb AND (NEW.eligibility_criteria - 'manual_review') = '{}'::jsonb THEN
+    RAISE EXCEPTION 'At least one profile-matchable eligibility requirement is required';
+  END IF;
   IF NEW.eligibility_criteria ? 'min_age' AND (NEW.eligibility_criteria->>'min_age')::numeric NOT BETWEEN 0 AND 120 THEN
     RAISE EXCEPTION 'Minimum age must be between 0 and 120';
   END IF;

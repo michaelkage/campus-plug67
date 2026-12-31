@@ -74,9 +74,9 @@ BEGIN
     IF OLD.status <> 'pending_review' AND NOT public.is_platform_admin() THEN
       RAISE EXCEPTION 'Only pending submissions can be edited by their author';
     END IF;
-    IF (NEW.submitted_by, NEW.university, NEW.status, NEW.reviewed_by, NEW.reviewed_at, NEW.verification_note)
+    IF (NEW.submitted_by, NEW.university, NEW.status, NEW.reviewed_by, NEW.reviewed_at, NEW.verification_note, NEW.eligibility_criteria)
        IS DISTINCT FROM
-       (OLD.submitted_by, OLD.university, OLD.status, OLD.reviewed_by, OLD.reviewed_at, OLD.verification_note)
+       (OLD.submitted_by, OLD.university, OLD.status, OLD.reviewed_by, OLD.reviewed_at, OLD.verification_note, OLD.eligibility_criteria)
        AND NOT public.is_platform_admin() THEN
       RAISE EXCEPTION 'Only platform admins can change opportunity review fields';
     END IF;

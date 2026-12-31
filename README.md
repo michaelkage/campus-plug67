@@ -86,7 +86,7 @@ published listings without criteria show **More information needed** and keep ap
 locked until an admin configures them. This is intentionally fail-closed rather than guessing
 eligibility from free-text descriptions.
 
-The production feed currently contains **49 published listings** and one pending review. Profile-based screening criteria are configured on 25 listings; the other 24 stay application-locked until their requirements are structured.
+The production feed currently contains **49 published listings** and one pending review. Profile-based screening criteria are configured on 44 listings; five stay application-locked because their published rules are incomplete, role-specific or depend on sensitive criteria Campus Plug does not collect.
 Three additional official opportunities were added: OTL Downstream Innovation Challenge 2027,
 CIE Global Student Challenge 2027, and the Federal Student Venture Capital Grant (S-VCG).
 

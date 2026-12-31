@@ -8,6 +8,9 @@ const editorialMigration = read('../supabase/migrations/20261230120000_campus_op
 const adminMigration = read('../supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql')
 const eventMigration = read('../supabase/migrations/20261230213000_opportunity_event_dates_and_audience.sql')
 const expiryMigration = read('../supabase/migrations/20261231230000_campus_opportunity_expiry_and_eligibility.sql')
+const matcherMigration = read('../supabase/migrations/20261231235900_opportunity_profile_eligibility_matcher.sql')
+const matcher = read('../src/lib/opportunityEligibility.ts')
+const eligibilityProfilePanel = read('../src/components/opportunities/EligibilityProfilePanel.tsx')
 const adminServerMigration = read('../supabase/migrations/20261230220000_platform_admin_server_rpc.sql')
 const serviceRoleMigration = read('../supabase/migrations/20261230225000_platform_admin_service_role_bypass.sql')
 const platformAdminHelper = read('../supabase/functions/_shared/platform-admin.ts')
@@ -57,8 +60,9 @@ for (const value of [
   'window.setInterval',
   'expires_at',
   'Show expired',
-  'confirm that I meet them',
-  'expired || eligibilityConfirmed[item.id]',
+  'evaluateOpportunityEligibility',
+  'Application link locked',
+  'profile does not meet the requirements',
   'Applications closed',
   'myPendingCount',
   'All Nigerian Universities',
@@ -71,7 +75,12 @@ for (const value of [
 for (const value of ['private.platform_admins','private.is_platform_admin()','SECURITY DEFINER','REVOKE ALL ON TABLE private.platform_admins FROM PUBLIC, anon, authenticated','GRANT ALL ON TABLE private.platform_admins TO service_role','SECURITY INVOKER','GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated',"'job'","'event'","'conference'","'workshop'"]) assert.ok(adminMigration.includes(value), `Secure admin migration missing invariant: ${value}`)
 for (const value of ['starts_at timestamptz','ends_at timestamptz','faculty text','department text']) assert.ok(eventMigration.includes(value), `Event metadata migration missing: ${value}`)
 assert.ok(expiryMigration.includes('ADD COLUMN IF NOT EXISTS expires_at date') && expiryMigration.includes('NEW.eligibility') && expiryMigration.includes('length(btrim(NEW.eligibility))'), 'Expiry migration must add explicit expiry metadata and require eligibility before publishing')
-assert.ok(page.includes('Event starts') && page.includes('Event details'), 'Event form and card actions must support event listings')
+assert.ok(matcherMigration.includes('CREATE TABLE IF NOT EXISTS public.student_eligibility_profiles') && matcherMigration.includes('user_id = (SELECT auth.uid())') && matcherMigration.includes('eligibility_criteria'), 'Matcher migration must create a private owner-scoped profile and structured criteria')
+assert.ok(matcher.includes("status: 'eligible' | 'not_eligible' | 'needs_info'") && matcher.includes('min_cgpa') && matcher.includes('manual_review'), 'Matcher must support positive, negative and incomplete outcomes plus manual review')
+assert.ok(eligibilityProfilePanel.includes("from('student_eligibility_profiles')") && eligibilityProfilePanel.includes('not document-verified'), 'Student eligibility data must be private and clearly labelled as self-reported')
+assert.ok(!page.includes('eligibilityConfirmed'), 'The old self-attestation checkbox must be removed')
+assert.ok(page.includes('validateOpportunityEligibilityCriteria') && page.includes('Save criteria'), 'Platform admins must be able to configure structured criteria before publication')
+assert.ok(page.includes('Event starts') && page.includes('Continue to event'), 'Event form and card actions must support event listings')
 assert.ok(page.includes("localTime === '00:00' || localTime === '23:59'"), 'Date-only event boundaries must not be displayed as invented clock times')
 assert.ok(serviceRoleMigration.includes("COALESCE(current_setting('request.jwt.claim.role', true) = 'service_role', false)"), 'Trusted service-role database operations retain their backend-only bypass')
 assert.ok(adminServerMigration.includes('GRANT EXECUTE ON FUNCTION public.is_platform_admin_for_user(uuid) TO service_role'), 'Server-only admin check must be service-role restricted')

@@ -135,7 +135,7 @@ BEGIN
     RAISE EXCEPTION 'Published opportunities must include eligibility requirements';
   END IF;
   IF NEW.status = 'published'
-     AND (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM 'published')
+     AND (TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM 'published'))
      AND NEW.eligibility_criteria = '{}'::jsonb THEN
     RAISE EXCEPTION 'Newly published opportunities require structured eligibility criteria';
   END IF;

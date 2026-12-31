@@ -33,11 +33,11 @@ describe('opportunity eligibility matcher', () => {
   it('shows organiser document checks as warnings after a profile match', () => {
     const result = evaluateOpportunityEligibility({ study_stage_any: ['undergraduate'], manual_review: ['institutional nomination'] }, academic, privateProfile, today)
     expect(result.status).toBe('eligible')
-    expect(result.reasons[1]).toContain('Before applying:')
+    expect(result.reasons[1]).toContain('Before applying, confirm:')
   })
   it('validates unsupported and malformed criteria', () => {
     expect(validateOpportunityEligibilityCriteria({ is_admin: true })).toContain('Unsupported')
-    expect(validateOpportunityEligibilityCriteria({ min_cgpa: 3.5 })).toContain('positive CGPA scale')
+    expect(validateOpportunityEligibilityCriteria({ min_cgpa: 3.5 })).toContain('positive grading scale')
     expect(validateOpportunityEligibilityCriteria({ manual_review: ['document check'] })).toContain('profile-matchable')
     expect(validateOpportunityEligibilityCriteria({ study_stage_any: ['undergrad'] })).toContain('unsupported value')
   })

@@ -26,6 +26,15 @@ CREATE TABLE IF NOT EXISTS public.student_eligibility_profiles (
   CHECK ((cgpa IS NULL) = (cgpa_scale IS NULL))
 );
 
+ALTER TABLE public.student_eligibility_profiles
+  DROP CONSTRAINT IF EXISTS student_eligibility_scale_max;
+ALTER TABLE public.student_eligibility_profiles
+  ADD CONSTRAINT student_eligibility_scale_max CHECK (cgpa_scale IS NULL OR cgpa_scale <= 100);
+ALTER TABLE public.student_eligibility_profiles
+  DROP CONSTRAINT IF EXISTS student_eligibility_cgpa_within_scale;
+ALTER TABLE public.student_eligibility_profiles
+  ADD CONSTRAINT student_eligibility_cgpa_within_scale CHECK (cgpa IS NULL OR cgpa <= cgpa_scale);
+
 ALTER TABLE public.student_eligibility_profiles ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.student_eligibility_profiles FROM PUBLIC, anon;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.student_eligibility_profiles TO authenticated;
@@ -117,10 +126,10 @@ BEGIN
   IF NEW.eligibility_criteria <> '{}'::jsonb AND (NEW.eligibility_criteria - 'manual_review') = '{}'::jsonb THEN
     RAISE EXCEPTION 'At least one profile-matchable eligibility requirement is required';
   END IF;
-  IF NEW.eligibility_criteria ? 'min_age' AND (NEW.eligibility_criteria->>'min_age')::numeric NOT BETWEEN 0 AND 120 THEN
+  IF NEW.eligibility_criteria ? 'min_age' AND ((NEW.eligibility_criteria->>'min_age')::numeric NOT BETWEEN 0 AND 120 OR (NEW.eligibility_criteria->>'min_age')::numeric <> trunc((NEW.eligibility_criteria->>'min_age')::numeric)) THEN
     RAISE EXCEPTION 'Minimum age must be between 0 and 120';
   END IF;
-  IF NEW.eligibility_criteria ? 'max_age' AND (NEW.eligibility_criteria->>'max_age')::numeric NOT BETWEEN 0 AND 120 THEN
+  IF NEW.eligibility_criteria ? 'max_age' AND ((NEW.eligibility_criteria->>'max_age')::numeric NOT BETWEEN 0 AND 120 OR (NEW.eligibility_criteria->>'max_age')::numeric <> trunc((NEW.eligibility_criteria->>'max_age')::numeric)) THEN
     RAISE EXCEPTION 'Maximum age must be between 0 and 120';
   END IF;
   IF NEW.eligibility_criteria ? 'min_age' AND NEW.eligibility_criteria ? 'max_age'
@@ -131,6 +140,8 @@ BEGIN
     NOT (NEW.eligibility_criteria ? 'cgpa_scale')
     OR (NEW.eligibility_criteria->>'min_cgpa')::numeric < 0
     OR (NEW.eligibility_criteria->>'cgpa_scale')::numeric <= 0
+    OR (NEW.eligibility_criteria->>'cgpa_scale')::numeric > 100
+    OR (NEW.eligibility_criteria->>'min_cgpa')::numeric > (NEW.eligibility_criteria->>'cgpa_scale')::numeric
   ) THEN
     RAISE EXCEPTION 'A minimum CGPA requires a positive CGPA scale';
   END IF;

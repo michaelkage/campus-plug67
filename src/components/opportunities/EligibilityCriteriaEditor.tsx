@@ -91,7 +91,7 @@ export default function EligibilityCriteriaEditor({ criteria, onSave }: Props) {
       {numericField('graduation_year_min','Earliest graduation year','2024')}
       {numericField('graduation_year_max','Latest graduation year','2027')}
     </div>
-    <label className="block text-xs font-semibold">Requirements needing organiser/document review<textarea rows={3} className="input mt-1 w-full" value={draft.manual_review || ''} onChange={event => set('manual_review',event.target.value)} placeholder={'One requirement per line, e.g.\nSigned institutional nomination letter\nProof of CAC registration'}/></label>
+    <label className="block text-xs font-semibold">Additional organiser/document checks (shown as warnings)<textarea rows={3} className="input mt-1 w-full" value={draft.manual_review || ''} onChange={event => set('manual_review',event.target.value)} placeholder={'One requirement per line, e.g.\nSigned institutional nomination letter\nProof of CAC registration'}/></label>
     <div className="flex justify-end"><button type="submit" className="btn-secondary text-xs" disabled={saving}><Save size={14}/>{saving ? 'Saving…' : 'Save screening rules'}</button></div>
   </form>
 }

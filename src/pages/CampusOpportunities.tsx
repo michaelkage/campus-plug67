@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, Briefcase, CalendarDays, CheckCircle2, Clock3, ExternalLink, Filter, GraduationCap, Plus, Search, ShieldCheck, X } from 'lucide-react'
+import { ArrowUpRight, Briefcase, CalendarDays, CheckCircle2, Clock3, ExternalLink, Filter, GraduationCap, Plus, Search, ShieldCheck, X, LockKeyhole } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/contexts/AuthContext'
+import EligibilityProfilePanel from '@/components/opportunities/EligibilityProfilePanel'
+import { evaluateOpportunityEligibility, validateOpportunityEligibilityCriteria, type OpportunityEligibilityCriteria, type StudentEligibilityProfile } from '@/lib/opportunityEligibility'
 
 const CATEGORIES = [
   ['all', 'All opportunities'],
@@ -54,6 +56,7 @@ type Opportunity = {
   application_url: string; source_url: string | null; deadline: string | null; expires_at: string | null
   status: 'pending_review' | 'published' | 'rejected' | 'closed' | 'removed'
   verification_note: string | null; created_at: string
+  eligibility_criteria: OpportunityEligibilityCriteria | null
 }
 
 export default function CampusOpportunities() {
@@ -79,7 +82,16 @@ export default function CampusOpportunities() {
     const interval = window.setInterval(() => setExpiryTick(value => value + 1), 60_000)
     return () => window.clearInterval(interval)
   }, [])
-  const [eligibilityConfirmed, setEligibilityConfirmed] = useState<Record<string, boolean>>({})
+  const [criteriaDraft, setCriteriaDraft] = useState<Record<string, string>>({})
+  const { data: eligibilityProfile = null } = useQuery<StudentEligibilityProfile | null>({
+    queryKey: ['student-eligibility-profile', user?.id],
+    enabled: Boolean(user?.id),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('student_eligibility_profiles').select('*').eq('user_id', user!.id).maybeSingle()
+      if (error) throw error
+      return data as StudentEligibilityProfile | null
+    },
+  })
   const [audience, setAudience] = useState('university')
   const [saving, setSaving] = useState(false)
   const [reviewing, setReviewing] = useState<string | null>(null)
@@ -147,6 +159,21 @@ export default function CampusOpportunities() {
     finally { setReviewing(null) }
   }
 
+  const saveCriteria = async (item: Opportunity) => {
+    if (!isAdmin) return
+    let parsed: unknown
+    try { parsed = JSON.parse(criteriaDraft[item.id] ?? JSON.stringify(item.eligibility_criteria || {}, null, 2)) }
+    catch { return toast.error('Eligibility criteria must be valid JSON.') }
+    const validationError = validateOpportunityEligibilityCriteria(parsed)
+    if (validationError) return toast.error(validationError)
+    try {
+      const { error } = await supabase.from('campus_opportunities').update({ eligibility_criteria: parsed }).eq('id', item.id)
+      if (error) throw error
+      toast.success('Structured eligibility criteria saved.')
+      await queryClient.invalidateQueries({ queryKey: ['campus-opportunities'] })
+    } catch (err: any) { toast.error(err.message || 'Could not save screening criteria.') }
+  }
+
   return <div className="content-width page-gutter py-6 sm:py-8">
     <header className="mb-7 overflow-hidden rounded-2xl border border-outline-variant bg-surface-container p-5 sm:p-7">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -163,6 +190,8 @@ export default function CampusOpportunities() {
         {myPendingCount > 0 && <span className="rounded-full border border-warning/30 bg-warning/10 px-3 py-1.5 text-warning">{myPendingCount} awaiting review</span>}
       </div>
     </header>
+
+    <EligibilityProfilePanel />
 
     {showSubmit && <form onSubmit={submit} className="surface mb-7 space-y-4 p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3"><div><h2 className="text-lg font-black">Submit an opportunity</h2><p className="text-xs text-on-surface-variant">Add the official application page and a source students can verify.</p></div><button type="button" className="icon-button" onClick={() => setShowSubmit(false)} aria-label="Close form"><X size={18}/></button></div>
@@ -195,8 +224,21 @@ export default function CampusOpportunities() {
     {isLoading && <div className="grid gap-4 md:grid-cols-2"><div className="skeleton h-52 rounded-xl"/><div className="skeleton h-52 rounded-xl"/></div>}
     {!isLoading && !error && visible.length === 0 && <div className="surface flex flex-col items-center px-5 py-12 text-center"><Briefcase size={30} className="mb-3 text-primary"/><h2 className="font-bold">{mineOnly ? 'No submissions yet' : 'No matching opportunities yet'}</h2><p className="mt-1 max-w-md text-sm text-on-surface-variant">{mineOnly ? 'Share a genuine opportunity with your campus community.' : 'Try another search or category. New verified opportunities will appear here.'}</p></div>}
 
-    {pending.length > 0 && <section className="mb-7"><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Clock3 size={17}/> Awaiting review</h2><div className="grid gap-3 md:grid-cols-2">{pending.map(item => <article key={item.id} className="surface border-warning/30 p-4"><div className="mb-2 flex items-center justify-between gap-2"><span className="tag tag-yellow">Pending review</span><span className="text-[11px] text-on-surface-variant">{eventDateLabel(item.starts_at, item.ends_at) || dateLabel(item.deadline)}</span></div><h3 className="font-bold">{item.title}</h3><p className="text-xs text-on-surface-variant">{item.organization} · {categoryLabel(item.category)}</p><p className="mt-2 line-clamp-3 text-sm text-on-surface-variant">{item.summary}</p>{isAdmin && <div className="mt-3 flex gap-2"><button disabled={reviewing === item.id} onClick={() => void moderate(item,'published')} className="btn-primary text-xs"><CheckCircle2 size={14}/> Verify & publish</button><button disabled={reviewing === item.id} onClick={() => void moderate(item,'rejected')} className="btn-secondary text-xs">Reject</button></div>}</article>)}</div></section>}
+    {pending.length > 0 && <section className="mb-7"><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Clock3 size={17}/> Awaiting review</h2><div className="grid gap-3 md:grid-cols-2">{pending.map(item => <article key={item.id} className="surface border-warning/30 p-4"><div className="mb-2 flex items-center justify-between gap-2"><span className="tag tag-yellow">Pending review</span><span className="text-[11px] text-on-surface-variant">{eventDateLabel(item.starts_at, item.ends_at) || dateLabel(item.deadline)}</span></div><h3 className="font-bold">{item.title}</h3><p className="text-xs text-on-surface-variant">{item.organization} · {categoryLabel(item.category)}</p><p className="mt-2 line-clamp-3 text-sm text-on-surface-variant">{item.summary}</p>{isAdmin && <div className="mt-3 space-y-2">
+  <details className="rounded-lg border border-outline-variant p-3"><summary className="cursor-pointer text-xs font-bold">Set profile-screening criteria</summary>
+    <p className="mt-2 text-[11px] text-on-surface-variant">JSON fields: nationality_any, residence_country_any, university_any, faculty_any, department_any, course_any, level_any, study_stage_any, nysc_status_any, enrollment_status_any, min_age, max_age, min_cgpa, cgpa_scale, graduation_year_min, graduation_year_max, manual_review.</p>
+    <textarea rows={5} spellCheck={false} className="input mt-2 w-full font-mono text-xs" value={criteriaDraft[item.id] ?? JSON.stringify(item.eligibility_criteria || {}, null, 2)} onChange={e => setCriteriaDraft(current => ({ ...current, [item.id]: e.target.value }))}/>
+    <button type="button" onClick={() => void saveCriteria(item)} className="btn-secondary mt-2 text-xs">Save criteria</button>
+  </details>
+  <div className="flex gap-2"><button disabled={reviewing === item.id || !item.eligibility_criteria || Object.keys(item.eligibility_criteria).length === 0} onClick={() => void moderate(item,'published')} className="btn-primary text-xs"><CheckCircle2 size={14}/> Verify & publish</button><button disabled={reviewing === item.id} onClick={() => void moderate(item,'rejected')} className="btn-secondary text-xs">Reject</button></div>
+  {(!item.eligibility_criteria || Object.keys(item.eligibility_criteria).length === 0) && <p className="text-[11px] text-warning">Add and save structured criteria before publishing.</p>}
+</div>}</article>)}</div></section>}
 
-    {published.length > 0 && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">{showExpired ? 'Expired opportunities' : mineOnly ? 'My published opportunities' : 'Verified opportunities'}</h2><span className="text-xs text-on-surface-variant">{published.length} found</span></div><div className="grid gap-4 lg:grid-cols-2">{published.map(item => { const eventEnded = Boolean(item.ends_at && new Date(item.ends_at).getTime() < Date.now()) || Boolean(!item.ends_at && item.starts_at && new Date(item.starts_at).getTime() < Date.now()); const expired = isOpportunityExpired(item); return <article key={item.id} className="surface surface-interactive flex flex-col p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="tag tag-purple">{categoryLabel(item.category)}</span><span className="flex items-center gap-1 text-xs text-on-surface-variant">{expired ? <><Clock3 size={13}/> {eventEnded ? 'Event ended' : item.deadline ? 'Deadline passed' : 'Needs re-verification'}</> : <><ShieldCheck size={13} className="text-success"/> Verified listing</>}</span></div><h3 className="text-lg font-black leading-snug">{item.title}</h3><p className="mt-1 text-sm font-semibold text-primary">{item.organization}</p><p className="mt-3 flex-1 whitespace-pre-wrap text-sm leading-6 text-on-surface-variant">{item.summary}</p>{(item.faculty || item.department) && <p className="mt-2 text-xs font-semibold text-on-surface-variant">{[item.faculty, item.department].filter(Boolean).join(' · ')}</p>}{item.eligibility && <div className="mt-3 rounded-lg bg-surface-container-high p-3"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Eligibility</p><p className="text-xs leading-5">{item.eligibility}</p></div>}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant">{(eventDateLabel(item.starts_at, item.ends_at) || item.deadline) && <span><CalendarDays size={13} className="mr-1 inline"/>{eventDateLabel(item.starts_at, item.ends_at) || (item.deadline ? `Apply by ${dateLabel(item.deadline)}` : item.expires_at ? `Availability checked through ${dateLabel(item.expires_at)}` : 'No expiry date listed')}</span>}{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{expired ? <span className="tag tag-yellow">{eventEnded ? 'Event ended' : item.deadline ? 'Applications closed' : 'Listing needs re-verification'}</span> : <div className="flex flex-col gap-2"><label className="flex items-start gap-2 text-xs text-on-surface-variant"><input type="checkbox" checked={Boolean(eligibilityConfirmed[item.id])} onChange={e => setEligibilityConfirmed(current => ({ ...current, [item.id]: e.target.checked }))} className="mt-0.5"/><span>I have read the eligibility requirements above and confirm that I meet them.</span></label>{eligibilityConfirmed[item.id] ? <a href={item.application_url} target="_blank" rel="noopener noreferrer" className="btn-primary">{EVENT_CATEGORIES.includes(item.category) ? 'Continue to event' : 'Continue to application'} <ExternalLink size={14}/></a> : <span className="text-xs text-on-surface-variant">Confirm eligibility to unlock the application link.</span>}</div>}{item.source_url && (expired || eligibilityConfirmed[item.id]) && <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Original source <ArrowUpRight size={14}/></a>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article> })}</div></section>}
+    {published.length > 0 && <section><div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-black">{showExpired ? 'Expired opportunities' : mineOnly ? 'My published opportunities' : 'Verified opportunities'}</h2><span className="text-xs text-on-surface-variant">{published.length} found</span></div><div className="grid gap-4 lg:grid-cols-2">{published.map(item => { const eventEnded = Boolean(item.ends_at && new Date(item.ends_at).getTime() < Date.now()) || Boolean(!item.ends_at && item.starts_at && new Date(item.starts_at).getTime() < Date.now()); const expired = isOpportunityExpired(item); return <article key={item.id} className="surface surface-interactive flex flex-col p-5"><div className="mb-3 flex items-center justify-between gap-2"><span className="tag tag-purple">{categoryLabel(item.category)}</span><span className="flex items-center gap-1 text-xs text-on-surface-variant">{expired ? <><Clock3 size={13}/> {eventEnded ? 'Event ended' : item.deadline ? 'Deadline passed' : 'Needs re-verification'}</> : <><ShieldCheck size={13} className="text-success"/> Verified listing</>}</span></div><h3 className="text-lg font-black leading-snug">{item.title}</h3><p className="mt-1 text-sm font-semibold text-primary">{item.organization}</p><p className="mt-3 flex-1 whitespace-pre-wrap text-sm leading-6 text-on-surface-variant">{item.summary}</p>{(item.faculty || item.department) && <p className="mt-2 text-xs font-semibold text-on-surface-variant">{[item.faculty, item.department].filter(Boolean).join(' · ')}</p>}{item.eligibility && <div className="mt-3 rounded-lg bg-surface-container-high p-3"><p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Eligibility</p><p className="text-xs leading-5">{item.eligibility}</p></div>}{(() => { const result = evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile); return <div className="mt-3 rounded-lg border border-outline-variant bg-surface-container-high p-3">
+  <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Your profile match</p><span className={result.status === 'eligible' ? 'tag tag-green' : result.status === 'not_eligible' ? 'tag tag-red' : 'tag tag-yellow'}>{result.status === 'eligible' ? 'Eligible' : result.status === 'not_eligible' ? 'Not eligible' : 'More information needed'}</span></div>
+  <ul className="mt-2 space-y-1 text-xs leading-5 text-on-surface-variant">{result.reasons.map((reason,index) => <li key={index}>{reason}</li>)}{result.missing.length > 0 && <li>Missing: {result.missing.join(', ')}.</li>}</ul>
+  {result.status === 'needs_info' && result.missing.length > 0 && <a href="#eligibility-profile" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">Update your profile <ArrowUpRight size={12}/></a>}
+  <p className="mt-2 text-[10px] text-on-surface-variant">Profile matching is a screening aid. Student-entered details are not proof documents; the organiser makes the final eligibility decision.</p>
+</div> })()}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant">{(eventDateLabel(item.starts_at, item.ends_at) || item.deadline) && <span><CalendarDays size={13} className="mr-1 inline"/>{eventDateLabel(item.starts_at, item.ends_at) || (item.deadline ? `Apply by ${dateLabel(item.deadline)}` : item.expires_at ? `Availability checked through ${dateLabel(item.expires_at)}` : 'No expiry date listed')}</span>}{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{expired ? <span className="tag tag-yellow">{eventEnded ? 'Event ended' : item.deadline ? 'Applications closed' : 'Listing needs re-verification'}</span> : (() => { const result = evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile); return result.status === 'eligible' ? <a href={item.application_url} target="_blank" rel="noopener noreferrer" className="btn-primary">{EVENT_CATEGORIES.includes(item.category) ? 'Continue to event' : 'Continue to application'} <ExternalLink size={14}/></a> : <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant"><LockKeyhole size={13}/>{result.status === 'not_eligible' ? 'Application link locked: profile does not meet the requirements.' : 'Application link locked: complete your profile or wait for screening criteria.'}</span> })()}{item.source_url && (expired || evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile).status === 'eligible') && <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Original source <ArrowUpRight size={14}/></a>}{isAdmin && <details className="basis-full rounded-lg border border-outline-variant p-3"><summary className="cursor-pointer text-xs font-bold">Edit profile-screening criteria</summary><p className="mt-2 text-[11px] text-on-surface-variant">Use JSON arrays for exact matches and numeric limits for age, CGPA and graduation year. Add manual_review for requirements needing documents or a human check.</p><textarea rows={5} spellCheck={false} className="input mt-2 w-full font-mono text-xs" value={criteriaDraft[item.id] ?? JSON.stringify(item.eligibility_criteria || {}, null, 2)} onChange={e => setCriteriaDraft(current => ({ ...current, [item.id]: e.target.value }))}/><button type="button" onClick={() => void saveCriteria(item)} className="btn-secondary mt-2 text-xs">Save criteria</button></details>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article> })}</div></section>}
   </div>
 }

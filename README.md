@@ -337,3 +337,8 @@ Academic department/faculty chats also support sender-only edit and soft-delete 
 - Disabled by default; URL query parameters never enable it. The legacy `?debug=1` parameter is removed from the address bar.
 - Reveal it with **Ctrl/Cmd + Shift + D**. The diagnostic panel is docked and click-through outside its own panel, and Escape closes it.
 - Authentication releases the app as soon as Supabase returns a valid session; profile enrichment and device registration continue in the background so a slow secondary check cannot freeze the whole interface.
+
+
+### Opportunity expiry and eligibility gate
+
+Campus Opportunities stores an explicit `expires_at` date when one is known (backfilled from the verified application deadline). Listings with no confirmed closing date remain marked as rolling/undated rather than receiving an invented expiry. The active feed automatically hides expired application windows and ended events; students can switch on **Show expired** to see closed listings and their status. Before an active external application link is unlocked, a student must confirm that they have read and meet the published eligibility requirements. This is an applicant self-attestation and friction-reduction safeguard, not independent proof of age, grades, nationality or other credentials; the provider remains responsible for validating supporting documents. Published listings must contain eligibility text.

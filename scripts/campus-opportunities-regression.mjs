@@ -56,6 +56,7 @@ for (const value of [
   'expires_at',
   'Show expired',
   'confirm that I meet them',
+  'expired || eligibilityConfirmed[item.id]',
   'Applications closed',
   'myPendingCount',
   'All Nigerian Universities',

@@ -63,6 +63,7 @@ export function validateOpportunityEligibilityCriteria(value: unknown): string |
       if (!Array.isArray(entry) || (key !== 'manual_review' && entry.length === 0) || entry.some(item => typeof item !== 'string' || !item.trim())) return `${key} must be a non-empty array of non-empty strings.`
     } else if (typeof entry !== 'number' || !Number.isFinite(entry)) return `${key} must be a number.`
   }
+  if (!Object.keys(criteria).some(key => key !== 'manual_review' && (Array.isArray(criteria[key]) ? (criteria[key] as unknown[]).length > 0 : typeof criteria[key] === 'number'))) return 'Add at least one profile-matchable requirement.'
   if (criteria.min_age !== undefined && ((criteria.min_age as number) < 0 || (criteria.min_age as number) > 120)) return 'Minimum age must be between 0 and 120.'
   if (criteria.max_age !== undefined && (criteria.max_age as number) > 120) return 'Maximum age cannot exceed 120.'
   if (criteria.min_age !== undefined && criteria.max_age !== undefined && (criteria.min_age as number) > (criteria.max_age as number)) return 'Minimum age cannot exceed maximum age.'

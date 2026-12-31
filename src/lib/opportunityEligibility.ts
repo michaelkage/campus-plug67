@@ -91,14 +91,13 @@ export function evaluateOpportunityEligibility(
   academic: StudentAcademicProfile | null | undefined,
   privateProfile: StudentEligibilityProfile | null | undefined,
   now = new Date(),
-): EligibilityResult {
+ ): EligibilityResult {
+  if (rawCriteria && typeof rawCriteria === 'object' && !Array.isArray(rawCriteria) && Object.keys(rawCriteria).length === 0) {
+    return { status: 'needs_info', reasons: ['This listing has not been configured for profile-based screening yet.'], missing: ['Structured eligibility criteria'] }
+  }
   const invalid = validateOpportunityEligibilityCriteria(rawCriteria)
   if (invalid) return { status: 'needs_info', reasons: [invalid], missing: [] }
   const criteria = rawCriteria as OpportunityEligibilityCriteria
-  if (Object.keys(criteria).length === 0) {
-    return { status: 'needs_info', reasons: ['This listing has not been configured for profile-based screening yet.'], missing: ['Structured eligibility criteria'] }
-  }
-
   const reasons: string[] = []
   const missing: string[] = []
   const compareList = (

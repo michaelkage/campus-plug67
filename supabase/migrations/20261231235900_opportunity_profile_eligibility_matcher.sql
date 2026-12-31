@@ -101,8 +101,8 @@ BEGIN
       RAISE EXCEPTION 'Eligibility criterion % must be numeric', v_key;
     END IF;
     IF v_key = ANY(v_array_keys) AND EXISTS (
-      SELECT 1 FROM jsonb_array_elements(v_value) element
-      WHERE jsonb_typeof(element) <> 'string' OR length(btrim(element #>> '{}')) = 0
+      SELECT 1 FROM jsonb_array_elements(v_value) AS item(value)
+      WHERE jsonb_typeof(item.value) <> 'string' OR length(btrim(item.value #>> '{}')) = 0
     ) THEN
       RAISE EXCEPTION 'Eligibility criterion % must contain non-empty strings', v_key;
     END IF;

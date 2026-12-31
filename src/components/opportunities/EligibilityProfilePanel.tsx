@@ -69,7 +69,7 @@ export default function EligibilityProfilePanel() {
     form.enrollment_status, form.cgpa, form.graduation_year, form.nysc_status,
   ].filter(value => value !== null && value !== undefined && value !== '').length
 
-  return <section className="surface mb-6 overflow-hidden">
+  return <section id="eligibility-profile" className="surface mb-6 overflow-hidden">
     <button type="button" onClick={() => setExpanded(value => !value)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
       <span className="flex items-center gap-3"><span className="rounded-lg bg-surface-container-high p-2"><UserRoundCheck size={18}/></span><span><span className="block text-sm font-bold">Your eligibility profile</span><span className="block text-xs text-on-surface-variant">{isLoading ? 'Loading profile…' : `${fields} profile details saved · private to your account`}</span></span></span>
       <span className="text-xs font-semibold text-primary">{expanded ? 'Close' : data ? 'Update details' : 'Add details'}</span>

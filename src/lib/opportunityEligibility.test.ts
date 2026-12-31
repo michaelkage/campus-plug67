@@ -39,5 +39,6 @@ describe('opportunity eligibility matcher', () => {
     expect(validateOpportunityEligibilityCriteria({ is_admin: true })).toContain('Unsupported')
     expect(validateOpportunityEligibilityCriteria({ min_cgpa: 3.5 })).toContain('positive CGPA scale')
     expect(validateOpportunityEligibilityCriteria({ manual_review: ['document check'] })).toContain('profile-matchable')
+    expect(validateOpportunityEligibilityCriteria({ study_stage_any: ['undergrad'] })).toContain('unsupported value')
   })
 })

@@ -65,7 +65,7 @@ export default function EligibilityProfilePanel() {
   }
 
   const fields = [
-    form.nationality, form.residence_country, form.date_of_birth, form.study_stage,
+    form.faculty, form.nationality, form.residence_country, form.date_of_birth, form.study_stage,
     form.enrollment_status, form.cgpa, form.graduation_year, form.nysc_status,
   ].filter(value => value !== null && value !== undefined && value !== '').length
 

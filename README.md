@@ -70,7 +70,8 @@ failure, and an unconfigured listing never unlocks an application link. The matc
 nationality, residence country, university, faculty, department, course, level, study stage,
 age, CGPA (including grading-scale conversion), graduation year, NYSC status and enrollment
 status. Requirements needing documents or an alternate application route are recorded in
-`manual_review` and remain locked until reviewed.
+`manual_review` as visible follow-up checks. They do not replace organiser/provider document
+verification; profile-matchable requirements determine whether the application link unlocks.
 
 Students manage optional matching details in `student_eligibility_profiles`. The table has
 row-level security and grants each authenticated student access only to their own record;

@@ -64,10 +64,10 @@ export function validateOpportunityEligibilityCriteria(value: unknown): string |
     } else if (typeof entry !== 'number' || !Number.isFinite(entry)) return `${key} must be a number.`
   }
   if (!Object.keys(criteria).some(key => key !== 'manual_review' && (Array.isArray(criteria[key]) ? (criteria[key] as unknown[]).length > 0 : typeof criteria[key] === 'number'))) return 'Add at least one profile-matchable requirement.'
-  if (criteria.min_age !== undefined && ((criteria.min_age as number) < 0 || (criteria.min_age as number) > 120)) return 'Minimum age must be between 0 and 120.'
-  if (criteria.max_age !== undefined && (criteria.max_age as number) > 120) return 'Maximum age cannot exceed 120.'
+  if (criteria.min_age !== undefined && (!Number.isInteger(criteria.min_age) || (criteria.min_age as number) < 0 || (criteria.min_age as number) > 120)) return 'Minimum age must be a whole number between 0 and 120.'
+  if (criteria.max_age !== undefined && (!Number.isInteger(criteria.max_age) || (criteria.max_age as number) < 0 || (criteria.max_age as number) > 120)) return 'Maximum age must be a whole number between 0 and 120.'
   if (criteria.min_age !== undefined && criteria.max_age !== undefined && (criteria.min_age as number) > (criteria.max_age as number)) return 'Minimum age cannot exceed maximum age.'
-  if (criteria.min_cgpa !== undefined && (criteria.cgpa_scale === undefined || (criteria.cgpa_scale as number) <= 0 || (criteria.min_cgpa as number) < 0)) return 'Minimum CGPA needs a positive CGPA scale.'
+  if (criteria.min_cgpa !== undefined && (criteria.cgpa_scale === undefined || (criteria.cgpa_scale as number) <= 0 || (criteria.cgpa_scale as number) > 100 || (criteria.min_cgpa as number) < 0 || (criteria.min_cgpa as number) > (criteria.cgpa_scale as number))) return 'Minimum CGPA must be within a positive grading scale (maximum scale 100).'
   if (criteria.graduation_year_min !== undefined && (!Number.isInteger(criteria.graduation_year_min) || (criteria.graduation_year_min as number) < 1950 || (criteria.graduation_year_min as number) > 2100)) return 'Minimum graduation year must be a valid year.'
   if (criteria.graduation_year_max !== undefined && (!Number.isInteger(criteria.graduation_year_max) || (criteria.graduation_year_max as number) < 1950 || (criteria.graduation_year_max as number) > 2100)) return 'Maximum graduation year must be a valid year.'
   if (criteria.graduation_year_min !== undefined && criteria.graduation_year_max !== undefined && (criteria.graduation_year_min as number) > (criteria.graduation_year_max as number)) return 'Graduation year range is invalid.'

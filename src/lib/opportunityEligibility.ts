@@ -53,6 +53,11 @@ const ARRAY_KEYS = [
 ] as const
 const NUMBER_KEYS = ['min_age','max_age','min_cgpa','cgpa_scale','graduation_year_min','graduation_year_max'] as const
 const ALLOWED_KEYS = new Set<string>([...ARRAY_KEYS, ...NUMBER_KEYS])
+const ENUM_VALUES: Record<string, string[]> = {
+  study_stage_any: ['undergraduate','masters','doctoral','recent_graduate'],
+  nysc_status_any: ['not_started','in_progress','completed','exempted','not_applicable'],
+  enrollment_status_any: ['enrolled','recent_graduate','not_enrolled'],
+}
 
 export function validateOpportunityEligibilityCriteria(value: unknown): string | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 'Criteria must be a JSON object.'
@@ -61,6 +66,7 @@ export function validateOpportunityEligibilityCriteria(value: unknown): string |
     if (!ALLOWED_KEYS.has(key)) return `Unsupported criterion: ${key}`
     if ((ARRAY_KEYS as readonly string[]).includes(key)) {
       if (!Array.isArray(entry) || (key !== 'manual_review' && entry.length === 0) || entry.some(item => typeof item !== 'string' || !item.trim())) return `${key} must be a non-empty array of non-empty strings.`
+      if (ENUM_VALUES[key] && (entry as string[]).some(item => !ENUM_VALUES[key].includes(item))) return `${key} contains an unsupported value.`
     } else if (typeof entry !== 'number' || !Number.isFinite(entry)) return `${key} must be a number.`
   }
   if (!Object.keys(criteria).some(key => key !== 'manual_review' && (Array.isArray(criteria[key]) ? (criteria[key] as unknown[]).length > 0 : typeof criteria[key] === 'number'))) return 'Add at least one profile-matchable requirement.'

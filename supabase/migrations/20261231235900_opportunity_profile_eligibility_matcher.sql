@@ -121,6 +121,15 @@ BEGIN
     ) THEN
       RAISE EXCEPTION 'Eligibility criterion % must contain non-empty strings', v_key;
     END IF;
+    IF v_key = 'study_stage_any' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_value) item(value) WHERE item.value NOT IN ('undergraduate','masters','doctoral','recent_graduate')) THEN
+      RAISE EXCEPTION 'Unsupported study stage value';
+    END IF;
+    IF v_key = 'nysc_status_any' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_value) item(value) WHERE item.value NOT IN ('not_started','in_progress','completed','exempted','not_applicable')) THEN
+      RAISE EXCEPTION 'Unsupported NYSC status value';
+    END IF;
+    IF v_key = 'enrollment_status_any' AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(v_value) item(value) WHERE item.value NOT IN ('enrolled','recent_graduate','not_enrolled')) THEN
+      RAISE EXCEPTION 'Unsupported enrollment status value';
+    END IF;
   END LOOP;
 
   IF NEW.eligibility_criteria <> '{}'::jsonb AND (NEW.eligibility_criteria - 'manual_review') = '{}'::jsonb THEN

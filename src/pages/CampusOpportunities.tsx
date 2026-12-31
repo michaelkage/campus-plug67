@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowUpRight, Briefcase, CalendarDays, CheckCircle2, Clock3, ExternalLink, Filter, GraduationCap, Plus, Search, ShieldCheck, X } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -74,6 +74,11 @@ export default function CampusOpportunities() {
   const [showSubmit, setShowSubmit] = useState(false)
   const [mineOnly, setMineOnly] = useState(false)
   const [showExpired, setShowExpired] = useState(false)
+  const [expiryTick, setExpiryTick] = useState(0)
+  useEffect(() => {
+    const interval = window.setInterval(() => setExpiryTick(value => value + 1), 60_000)
+    return () => window.clearInterval(interval)
+  }, [])
   const [eligibilityConfirmed, setEligibilityConfirmed] = useState<Record<string, boolean>>({})
   const [audience, setAudience] = useState('university')
   const [saving, setSaving] = useState(false)
@@ -96,7 +101,7 @@ export default function CampusOpportunities() {
     if (category !== 'all' && item.category !== category) return false
     const term = search.trim().toLowerCase()
     return !term || [item.title, item.organization, item.summary, item.eligibility, item.location, item.faculty, item.department].some(value => value?.toLowerCase().includes(term))
-  }), [opportunities, mineOnly, user?.id, category, search, showExpired])
+  }), [opportunities, mineOnly, user?.id, category, search, showExpired, expiryTick])
   const published = visible.filter(item => item.status === 'published')
   const pending = visible.filter(item => item.status === 'pending_review')
   const myPendingCount = opportunities.filter(item => item.submitted_by === user?.id && item.status === 'pending_review').length

@@ -61,6 +61,34 @@ Published campus submissions are visible only to authenticated students at the m
 university. Platform admins can also submit source-backed national opportunities for review;
 editorial listings use `submitted_by IS NULL` and carry official source and verification notes.
 
+### Profile-based eligibility screening
+
+Campus Opportunities now compares a student's saved profile with each listing's structured
+`eligibility_criteria`. The matcher returns **Eligible**, **Not eligible**, or **More information
+needed**. A known mismatch blocks the application link; missing profile data never counts as a
+failure, and an unconfigured listing never unlocks an application link. The matcher supports
+nationality, residence country, university, faculty, department, course, level, study stage,
+age, CGPA (including grading-scale conversion), graduation year, NYSC status and enrollment
+status. Requirements needing documents or an alternate application route are recorded in
+`manual_review` and remain locked until reviewed.
+
+Students manage optional matching details in `student_eligibility_profiles`. The table has
+row-level security and grants each authenticated student access only to their own record;
+platform admins do not receive direct access to these private details. The fields are
+student-entered and are **not independently credential-verified**. Existing university,
+department, course and level values are read from the student's Campus Plug profile. Organisers
+remain responsible for final document checks.
+
+Platform admins can configure supported criteria in the opportunity card editor. New listings
+cannot transition from pending to published until structured criteria are saved. Existing
+published listings without criteria show **More information needed** and keep application links
+locked until an admin configures them. This is intentionally fail-closed rather than guessing
+eligibility from free-text descriptions.
+
+The production feed currently contains **49 published listings** and one pending review.
+Three additional official opportunities were added: OTL Downstream Innovation Challenge 2027,
+CIE Global Student Challenge 2027, and the Federal Student Venture Capital Grant (S-VCG).
+
 ---
 
 ## Offline queue account isolation

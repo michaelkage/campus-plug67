@@ -7,6 +7,7 @@ const nationalMigration = read('../supabase/migrations/20261230110000_campus_opp
 const editorialMigration = read('../supabase/migrations/20261230120000_campus_opportunities_editorial_sources.sql')
 const adminMigration = read('../supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql')
 const eventMigration = read('../supabase/migrations/20261230213000_opportunity_event_dates_and_audience.sql')
+const expiryMigration = read('../supabase/migrations/20261231230000_campus_opportunity_expiry_and_eligibility.sql')
 const adminServerMigration = read('../supabase/migrations/20261230220000_platform_admin_server_rpc.sql')
 const serviceRoleMigration = read('../supabase/migrations/20261230225000_platform_admin_service_role_bypass.sql')
 const platformAdminHelper = read('../supabase/functions/_shared/platform-admin.ts')
@@ -54,7 +55,7 @@ for (const value of [
   'isOpportunityExpired',
   'expires_at',
   'Show expired',
-  'Confirm that I meet them',
+  'confirm that I meet them',
   'Applications closed',
   'myPendingCount',
   'All Nigerian Universities',
@@ -66,6 +67,7 @@ for (const value of [
 
 for (const value of ['private.platform_admins','private.is_platform_admin()','SECURITY DEFINER','REVOKE ALL ON TABLE private.platform_admins FROM PUBLIC, anon, authenticated','GRANT ALL ON TABLE private.platform_admins TO service_role','SECURITY INVOKER','GRANT EXECUTE ON FUNCTION public.is_platform_admin() TO authenticated',"'job'","'event'","'conference'","'workshop'"]) assert.ok(adminMigration.includes(value), `Secure admin migration missing invariant: ${value}`)
 for (const value of ['starts_at timestamptz','ends_at timestamptz','faculty text','department text']) assert.ok(eventMigration.includes(value), `Event metadata migration missing: ${value}`)
+assert.ok(expiryMigration.includes('ADD COLUMN IF NOT EXISTS expires_at date') && expiryMigration.includes('eligibility IS NULL OR length(btrim(NEW.eligibility))=0'), 'Expiry migration must add explicit expiry metadata and require eligibility before publishing')
 assert.ok(page.includes('Event starts') && page.includes('Event details'), 'Event form and card actions must support event listings')
 assert.ok(page.includes("localTime === '00:00' || localTime === '23:59'"), 'Date-only event boundaries must not be displayed as invented clock times')
 assert.ok(serviceRoleMigration.includes("COALESCE(current_setting('request.jwt.claim.role', true) = 'service_role', false)"), 'Trusted service-role database operations retain their backend-only bypass')

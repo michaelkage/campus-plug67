@@ -53,6 +53,8 @@ for (const value of [
   'isSafeHttpUrl',
   'isDeadlinePassed',
   'isOpportunityExpired',
+  'expiryTick',
+  'window.setInterval',
   'expires_at',
   'Show expired',
   'confirm that I meet them',

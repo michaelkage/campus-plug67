@@ -142,8 +142,9 @@ export function evaluateOpportunityEligibility(
 
   if (reasons.length) return { status: 'not_eligible', reasons, missing }
   if (missing.length) return { status: 'needs_info', reasons: ['Complete the missing profile details to finish screening.'], missing }
-  if (criteria.manual_review?.length) {
-    return { status: 'needs_info', reasons: criteria.manual_review.map(item => `Manual check required: ${item}`), missing: [] }
+  return {
+    status: 'eligible',
+    reasons: ['Your saved profile matches all structured requirements.', ...(criteria.manual_review || []).map(item => `Before applying, confirm: ${item}`)],
+    missing: [],
   }
-  return { status: 'eligible', reasons: ['Your saved profile matches all structured requirements.'], missing: [] }
 }

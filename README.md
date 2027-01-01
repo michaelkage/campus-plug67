@@ -70,8 +70,10 @@ failure, and an unconfigured listing never unlocks an application link. The matc
 nationality, residence country, university, faculty, department, course, level, study stage,
 age, CGPA (including grading-scale conversion), graduation year, NYSC status and enrollment
 status. Requirements needing documents or an alternate application route are recorded in
-`manual_review` as visible follow-up checks. They do not replace organiser/provider document
-verification; profile-matchable requirements determine whether the application link unlocks.
+`manual_review` as visible follow-up checks. Organiser-confirmed public events can be explicitly
+marked `open_access`; this is distinct from missing criteria and cannot be combined with profile
+restrictions. Neither mode replaces organiser/provider document verification; profile-matchable
+requirements determine whether restricted application links unlock.
 
 Students manage optional matching details in `student_eligibility_profiles`. The table has
 row-level security and grants each authenticated student access only to their own record;
@@ -83,12 +85,12 @@ remain responsible for final document checks.
 Platform admins can configure supported criteria in the opportunity card editor. New listings
 cannot transition from pending to published until structured criteria are saved. Existing
 published listings without criteria show **More information needed** and keep application links
-locked until an admin configures them. This is intentionally fail-closed rather than guessing
-eligibility from free-text descriptions.
+locked until an admin configures them. Public events with no published profile restrictions can
+be marked open-access by an admin, with registration/capacity caveats retained as manual checks.
+This is intentionally fail-closed rather than guessing eligibility from free-text descriptions.
 
-The production feed currently contains **49 published listings** and one pending review. Profile-based screening criteria are configured on 44 listings; five stay application-locked because their published rules are incomplete, role-specific or depend on sensitive criteria Campus Plug does not collect.
-Three additional official opportunities were added: OTL Downstream Innovation Challenge 2027,
-CIE Global Student Challenge 2027, and the Federal Student Venture Capital Grant (S-VCG).
+The production feed currently contains **53 published listings** and one pending review. Profile-based screening criteria are configured on 48 listings; five stay application-locked because their published rules are incomplete, role-specific or depend on sensitive criteria Campus Plug does not collect. One public event is explicitly marked open-access, with no profile restrictions published by its organiser.
+Recent official-source additions include OTL Downstream Innovation Challenge 2027, CIE Global Student Challenge 2027, the Federal Student Venture Capital Grant (S-VCG), Africoders AI Build Challenge, On the Edge 2027, Babcock Tech Week 2027 and PAADC 9.0.
 
 ---
 

@@ -54,7 +54,7 @@ type Opportunity = {
   id: string; submitted_by: string | null; university: string; title: string; organization: string
   category: string; summary: string; eligibility: string | null; location: string | null
   faculty: string | null; department: string | null; starts_at: string | null; ends_at: string | null
-  application_url: string; source_url: string | null; deadline: string | null; expires_at: string | null
+  has_source_url: boolean; deadline: string | null; expires_at: string | null
   status: 'pending_review' | 'published' | 'rejected' | 'closed' | 'removed'
   verification_note: string | null; created_at: string
   eligibility_criteria: OpportunityEligibilityCriteria | null
@@ -95,13 +95,14 @@ export default function CampusOpportunities() {
   const [audience, setAudience] = useState('university')
   const [saving, setSaving] = useState(false)
   const [reviewing, setReviewing] = useState<string | null>(null)
+  const [openingLink, setOpeningLink] = useState<string | null>(null)
   const [form, setForm] = useState({ title: '', organization: '', category: 'scholarship', summary: '', eligibility: '', location: '', faculty: '', department: '', starts_at: '', ends_at: '', application_url: '', source_url: '', deadline: '' })
 
   const { data: opportunities = [], isLoading, error } = useQuery<Opportunity[]>({
     queryKey: ['campus-opportunities', profile?.university, user?.id, isAdmin],
     enabled: Boolean(user?.id && (profile?.university || isAdmin)),
     queryFn: async () => {
-      const { data, error } = await supabase.from('campus_opportunities').select('*').order('created_at', { ascending: false }).limit(150)
+      const { data, error } = await supabase.from('campus_opportunities').select('id,submitted_by,university,title,organization,category,summary,eligibility,location,faculty,department,starts_at,ends_at,deadline,expires_at,status,verification_note,created_at,eligibility_criteria,has_source_url').order('created_at', { ascending: false }).limit(150)
       if (error) throw error
       return (data || []) as Opportunity[]
     },
@@ -169,6 +170,24 @@ export default function CampusOpportunities() {
     } catch (err: any) { toast.error(err.message || 'Could not save screening criteria.') }
   }
 
+  const openOpportunityLink = async (item: Opportunity, kind: 'application' | 'source', privileged = isAdmin) => {
+    const key = `${item.id}:${kind}`
+    if (openingLink) return
+    setOpeningLink(key)
+    try {
+      const rpc = privileged ? 'get_campus_opportunity_links' : 'get_eligible_campus_opportunity_links'
+      const { data, error } = await supabase.rpc(rpc, { p_opportunity_id: item.id })
+      if (error) throw error
+      const row = (Array.isArray(data) ? data[0] : data) as { application_url?: string | null; source_url?: string | null } | null
+      const url = kind === 'application' ? row?.application_url : row?.source_url
+      if (!url) throw new Error(kind === 'source' ? 'No original source link is available.' : 'No application link is available.')
+      window.location.assign(url)
+    } catch (err: any) {
+      toast.error(err.message || 'Campus Plug could not verify access to this link.')
+      setOpeningLink(null)
+    }
+  }
+
   return <div className="content-width page-gutter py-6 sm:py-8">
     <header className="mb-7 overflow-hidden rounded-2xl border border-outline-variant bg-surface-container p-5 sm:p-7">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -220,6 +239,7 @@ export default function CampusOpportunities() {
     {!isLoading && !error && visible.length === 0 && <div className="surface flex flex-col items-center px-5 py-12 text-center"><Briefcase size={30} className="mb-3 text-primary"/><h2 className="font-bold">{mineOnly ? 'No submissions yet' : 'No matching opportunities yet'}</h2><p className="mt-1 max-w-md text-sm text-on-surface-variant">{mineOnly ? 'Share a genuine opportunity with your campus community.' : 'Try another search or category. New verified opportunities will appear here.'}</p></div>}
 
     {pending.length > 0 && <section className="mb-7"><h2 className="mb-3 flex items-center gap-2 text-lg font-black"><Clock3 size={17}/> Awaiting review</h2><div className="grid gap-3 md:grid-cols-2">{pending.map(item => <article key={item.id} className="surface border-warning/30 p-4"><div className="mb-2 flex items-center justify-between gap-2"><span className="tag tag-yellow">Pending review</span><span className="text-[11px] text-on-surface-variant">{eventDateLabel(item.starts_at, item.ends_at) || dateLabel(item.deadline)}</span></div><h3 className="font-bold">{item.title}</h3><p className="text-xs text-on-surface-variant">{item.organization} · {categoryLabel(item.category)}</p><p className="mt-2 line-clamp-3 text-sm text-on-surface-variant">{item.summary}</p>{isAdmin && <div className="mt-3 space-y-2">
+{item.has_source_url && <button type="button" disabled={openingLink === `${item.id}:source`} onClick={() => void openOpportunityLink(item,'source',isAdmin || item.submitted_by === user?.id)} className="btn-secondary text-xs"><ExternalLink size={13}/>{openingLink === `${item.id}:source` ? 'Checking source…' : 'Open original source'}</button>}
 <EligibilityCriteriaEditor criteria={item.eligibility_criteria} onSave={criteria => saveCriteria(item,criteria)}/>
   <div className="flex gap-2"><button disabled={reviewing === item.id || !item.eligibility_criteria || Object.keys(item.eligibility_criteria).length === 0} onClick={() => void moderate(item,'published')} className="btn-primary text-xs"><CheckCircle2 size={14}/> Verify & publish</button><button disabled={reviewing === item.id} onClick={() => void moderate(item,'rejected')} className="btn-secondary text-xs">Reject</button></div>
   {(!item.eligibility_criteria || Object.keys(item.eligibility_criteria).length === 0) && <p className="text-[11px] text-warning">Add and save structured criteria before publishing.</p>}
@@ -230,6 +250,6 @@ export default function CampusOpportunities() {
   <ul className="mt-2 space-y-1 text-xs leading-5 text-on-surface-variant">{result.reasons.map((reason,index) => <li key={index}>{reason}</li>)}{result.missing.length > 0 && <li>Missing: {result.missing.join(', ')}.</li>}</ul>
   {result.status === 'needs_info' && result.missing.some(field => field !== 'Structured eligibility criteria') && <a href="#eligibility-profile" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">Update your profile <ArrowUpRight size={12}/></a>}
   <p className="mt-2 text-[10px] text-on-surface-variant">Profile matching is a screening aid. Student-entered details are not proof documents; the organiser makes the final eligibility decision.</p>
-</div> })()}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant">{(eventDateLabel(item.starts_at, item.ends_at) || item.deadline) && <span><CalendarDays size={13} className="mr-1 inline"/>{eventDateLabel(item.starts_at, item.ends_at) || (item.deadline ? `Apply by ${dateLabel(item.deadline)}` : item.expires_at ? `Availability checked through ${dateLabel(item.expires_at)}` : 'No expiry date listed')}</span>}{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{expired ? <span className="tag tag-yellow">{eventEnded ? 'Event ended' : item.deadline ? 'Applications closed' : 'Listing needs re-verification'}</span> : (() => { const result = evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile); return result.status === 'eligible' ? <a href={item.application_url} target="_blank" rel="noopener noreferrer" className="btn-primary">{EVENT_CATEGORIES.includes(item.category) ? 'Continue to event' : 'Continue to application'} <ExternalLink size={14}/></a> : <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant"><LockKeyhole size={13}/>{result.status === 'not_eligible' ? 'Application link locked: profile does not meet the requirements.' : result.missing.includes('Structured eligibility criteria') ? 'Application link locked: screening criteria are not configured yet.' : result.missing.length > 0 ? 'Application link locked: add the missing profile details.' : 'Application link locked: manual eligibility review is still required.'}</span> })()}{item.source_url && (expired || evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile).status === 'eligible') && <a href={item.source_url} target="_blank" rel="noopener noreferrer" className="btn-secondary">Original source <ArrowUpRight size={14}/></a>}{isAdmin && <div className="basis-full"><EligibilityCriteriaEditor criteria={item.eligibility_criteria} onSave={criteria => saveCriteria(item,criteria)}/></div>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article> })}</div></section>}
+</div> })()}<div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-on-surface-variant">{(eventDateLabel(item.starts_at, item.ends_at) || item.deadline) && <span><CalendarDays size={13} className="mr-1 inline"/>{eventDateLabel(item.starts_at, item.ends_at) || (item.deadline ? `Apply by ${dateLabel(item.deadline)}` : item.expires_at ? `Availability checked through ${dateLabel(item.expires_at)}` : 'No expiry date listed')}</span>}{item.location && <span>{item.location}</span>}</div><div className="mt-4 flex flex-wrap gap-2">{expired ? <span className="tag tag-yellow">{eventEnded ? 'Event ended' : item.deadline ? 'Applications closed' : 'Listing needs re-verification'}</span> : (() => { const result = evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile); return result.status === 'eligible' ? <button type="button" disabled={openingLink === `${item.id}:application`} onClick={() => void openOpportunityLink(item,'application')} className="btn-primary">{openingLink === `${item.id}:application` ? 'Checking eligibility…' : EVENT_CATEGORIES.includes(item.category) ? 'Continue to event' : 'Continue to application'} <ExternalLink size={14}/></button> : <span className="inline-flex items-center gap-1 text-xs text-on-surface-variant"><LockKeyhole size={13}/>{result.status === 'not_eligible' ? 'Application link locked: profile does not meet the requirements.' : result.missing.includes('Structured eligibility criteria') ? 'Application link locked: screening criteria are not configured yet.' : result.missing.length > 0 ? 'Application link locked: add the missing profile details.' : 'Application link locked: manual eligibility review is still required.'}</span> })()}{item.has_source_url && (isAdmin || (!expired && evaluateOpportunityEligibility(item.eligibility_criteria, profile, eligibilityProfile).status === 'eligible')) && <button type="button" disabled={openingLink === `${item.id}:source`} onClick={() => void openOpportunityLink(item,'source',isAdmin)} className="btn-secondary">{openingLink === `${item.id}:source` ? 'Checking source…' : 'Original source'} <ArrowUpRight size={14}/></button>}{isAdmin && <div className="basis-full"><EligibilityCriteriaEditor criteria={item.eligibility_criteria} onSave={criteria => saveCriteria(item,criteria)}/></div>}{isAdmin && <button type="button" onClick={() => void moderate(item,'closed')} className="btn-secondary">Close listing</button>}</div></article> })}</div></section>}
   </div>
 }

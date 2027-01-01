@@ -26,6 +26,8 @@ export interface RpcDefinitions {
   create_session_handoff:{Args:{p_transaction_id:string};Returns:unknown}
   write_security_audit:{Args:{p_entity_type:string;p_entity_id:string;p_action:string;p_metadata?:Record<string,unknown>|null};Returns:string}
   get_public_profile_stats:{Args:{p_profile_id:string};Returns:PublicProfileVerificationStats}
+  get_campus_opportunity_links:{Args:{p_opportunity_id:string};Returns:{application_url:string;source_url:string|null}[]}
+  get_eligible_campus_opportunity_links:{Args:{p_opportunity_id:string};Returns:{application_url:string;source_url:string|null}[]}
 }
 type RpcName=keyof RpcDefinitions
 type RpcResult<Name extends RpcName>={data:RpcDefinitions[Name]['Returns']|null;error:{message:string}|null}

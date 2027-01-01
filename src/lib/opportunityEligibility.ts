@@ -66,7 +66,7 @@ export function validateOpportunityEligibilityCriteria(value: unknown): string |
   for (const [key, entry] of Object.entries(criteria)) {
     if (!ALLOWED_KEYS.has(key)) return `Unsupported criterion: ${key}`
     if (key === 'open_access') {
-      if (typeof entry !== 'boolean') return 'open_access must be a boolean.'
+      if (entry !== true) return 'open_access may only be true when selected.'
     } else if ((ARRAY_KEYS as readonly string[]).includes(key)) {
       if (!Array.isArray(entry) || (key !== 'manual_review' && entry.length === 0) || entry.some(item => typeof item !== 'string' || !item.trim())) return `${key} must be a non-empty array of non-empty strings.`
       if (ENUM_VALUES[key] && (entry as string[]).some(item => !ENUM_VALUES[key].includes(item))) return `${key} contains an unsupported value.`

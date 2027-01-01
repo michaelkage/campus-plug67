@@ -82,6 +82,8 @@ student-entered and are **not independently credential-verified**. Existing univ
 department, course and level values are read from the student's Campus Plug profile. Organisers
 remain responsible for final document checks.
 
+Application and original-source URLs are not selectable from the student-facing opportunities table. Clicking either link calls a security-definer RPC that rechecks the signed-in user's university scope, published status, Lagos-date expiry, event end time and every structured profile requirement before returning the URL. Admin review links use a separate registry-checked RPC; submitters can retrieve links only for their own pending submissions. This is a server-side gate, not just a disabled browser button.
+
 Platform admins can configure supported criteria in the opportunity card editor. New listings
 cannot transition from pending to published until structured criteria are saved. Existing
 published listings without criteria show **More information needed** and keep application links

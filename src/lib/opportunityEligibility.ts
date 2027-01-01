@@ -18,6 +18,7 @@ export type OpportunityEligibilityCriteria = {
   graduation_year_min?: number
   graduation_year_max?: number
   manual_review?: string[]
+  open_access?: boolean
 }
 
 export type StudentEligibilityProfile = {
@@ -52,7 +53,7 @@ const ARRAY_KEYS = [
   'nysc_status_any','enrollment_status_any','manual_review',
 ] as const
 const NUMBER_KEYS = ['min_age','max_age','min_cgpa','cgpa_scale','graduation_year_min','graduation_year_max'] as const
-const ALLOWED_KEYS = new Set<string>([...ARRAY_KEYS, ...NUMBER_KEYS])
+const ALLOWED_KEYS = new Set<string>([...ARRAY_KEYS, ...NUMBER_KEYS, 'open_access'])
 const ENUM_VALUES: Record<string, string[]> = {
   study_stage_any: ['undergraduate','masters','doctoral','recent_graduate'],
   nysc_status_any: ['not_started','in_progress','completed','exempted','not_applicable'],
@@ -64,12 +65,15 @@ export function validateOpportunityEligibilityCriteria(value: unknown): string |
   const criteria = value as Record<string, unknown>
   for (const [key, entry] of Object.entries(criteria)) {
     if (!ALLOWED_KEYS.has(key)) return `Unsupported criterion: ${key}`
-    if ((ARRAY_KEYS as readonly string[]).includes(key)) {
+    if (key === 'open_access') {
+      if (typeof entry !== 'boolean') return 'open_access must be a boolean.'
+    } else if ((ARRAY_KEYS as readonly string[]).includes(key)) {
       if (!Array.isArray(entry) || (key !== 'manual_review' && entry.length === 0) || entry.some(item => typeof item !== 'string' || !item.trim())) return `${key} must be a non-empty array of non-empty strings.`
       if (ENUM_VALUES[key] && (entry as string[]).some(item => !ENUM_VALUES[key].includes(item))) return `${key} contains an unsupported value.`
     } else if (typeof entry !== 'number' || !Number.isFinite(entry)) return `${key} must be a number.`
   }
-  if (!Object.keys(criteria).some(key => key !== 'manual_review' && (Array.isArray(criteria[key]) ? (criteria[key] as unknown[]).length > 0 : typeof criteria[key] === 'number'))) return 'Add at least one profile-matchable requirement.'
+  if (!Object.keys(criteria).some(key => key !== 'manual_review' && key !== 'open_access' && (Array.isArray(criteria[key]) ? (criteria[key] as unknown[]).length > 0 : typeof criteria[key] === 'number')) && criteria.open_access !== true) return 'Add at least one profile-matchable requirement or explicitly mark this as open access.'
+  if (criteria.open_access === true && Object.keys(criteria).some(key => !['open_access','manual_review'].includes(key))) return 'Open-access listings cannot also have profile restrictions.'
   if (criteria.min_age !== undefined && (!Number.isInteger(criteria.min_age) || (criteria.min_age as number) < 0 || (criteria.min_age as number) > 120)) return 'Minimum age must be a whole number between 0 and 120.'
   if (criteria.max_age !== undefined && (!Number.isInteger(criteria.max_age) || (criteria.max_age as number) < 0 || (criteria.max_age as number) > 120)) return 'Maximum age must be a whole number between 0 and 120.'
   if (criteria.min_age !== undefined && criteria.max_age !== undefined && (criteria.min_age as number) > (criteria.max_age as number)) return 'Minimum age cannot exceed maximum age.'
@@ -104,6 +108,7 @@ export function evaluateOpportunityEligibility(
   const invalid = validateOpportunityEligibilityCriteria(rawCriteria)
   if (invalid) return { status: 'needs_info', reasons: [invalid], missing: [] }
   const criteria = rawCriteria as OpportunityEligibilityCriteria
+  if (criteria.open_access === true) return { status: 'eligible', reasons: ['The organiser has published no profile-based access restrictions.', ...(criteria.manual_review || []).map(item => `Before continuing, confirm: ${item}`)], missing: [] }
   const reasons: string[] = []
   const missing: string[] = []
   const compareList = (

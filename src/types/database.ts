@@ -1130,6 +1130,14 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: boolean
       }
+      get_campus_opportunity_links: {
+        Args: { p_opportunity_id: string }
+        Returns: { application_url: string; source_url: string | null }[]
+      }
+      get_eligible_campus_opportunity_links: {
+        Args: { p_opportunity_id: string }
+        Returns: { application_url: string; source_url: string | null }[]
+      }
     }
   }
 }

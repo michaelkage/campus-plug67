@@ -32,6 +32,7 @@ const draftFrom = (criteria: OpportunityEligibilityCriteria | null): Draft => ({
   graduation_year_min: criteria?.graduation_year_min?.toString() || '',
   graduation_year_max: criteria?.graduation_year_max?.toString() || '',
   manual_review: criteria?.manual_review?.join('\n') || '',
+  open_access: criteria?.open_access ? 'true' : '',
 })
 
 const list = (value: string) => value.split(',').map(item => item.trim()).filter(Boolean)
@@ -55,6 +56,7 @@ export default function EligibilityCriteriaEditor({ criteria, onSave }: Props) {
       const value = number(draft[key] || '')
       if (value !== undefined) next[key] = value
     }
+    if (draft.open_access === 'true') next.open_access = true
     const manual = (draft.manual_review || '').split('\n').map(value => value.trim()).filter(Boolean)
     if (manual.length) next.manual_review = manual
 
@@ -73,6 +75,7 @@ export default function EligibilityCriteriaEditor({ criteria, onSave }: Props) {
 
   return <form onSubmit={save} className="mt-3 space-y-3 rounded-lg border border-outline-variant p-3">
     <p className="text-xs text-on-surface-variant">Add only requirements stated by the organiser. Separate multiple accepted values with commas. Leave a field blank when it is not a requirement.</p>
+    <label className="flex items-start gap-2 rounded-lg border border-outline-variant p-3 text-xs"><input type="checkbox" checked={draft.open_access === 'true'} onChange={event => set('open_access',event.target.checked ? 'true' : '')} className="mt-0.5"/><span><strong>No profile restrictions published (open access)</strong><span className="mt-1 block text-on-surface-variant">Use only when the official organiser has not stated student, institution, age or other profile restrictions. You can still add registration, capacity or document checks below. This bypasses profile matching for this listing.</span></span></label>
     <div className="grid gap-3 sm:grid-cols-2">
       {textField('nationality_any','Accepted nationalities','Nigerian, Ghanaian')}
       {textField('residence_country_any','Accepted residence countries','Nigeria, Ghana')}

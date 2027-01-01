@@ -160,6 +160,7 @@ jobs:
           supabase migration repair 20261231204204 20261231204249 20261231204951 --status reverted --linked
           supabase migration repair 20270101140905 --status reverted --linked
           supabase migration repair 20270101141254 --status reverted --linked
+          supabase migration repair 20270101141838 --status reverted --linked
 
       - name: Apply database migrations
         shell: bash

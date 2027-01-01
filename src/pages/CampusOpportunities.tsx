@@ -175,8 +175,10 @@ export default function CampusOpportunities() {
     if (openingLink) return
     setOpeningLink(key)
     try {
-      const rpc = privileged ? 'get_campus_opportunity_links' : 'get_eligible_campus_opportunity_links'
-      const { data, error } = await supabase.rpc(rpc, { p_opportunity_id: item.id })
+      const response = privileged
+        ? await supabase.rpc('get_campus_opportunity_links', { p_opportunity_id: item.id })
+        : await supabase.rpc('get_eligible_campus_opportunity_links', { p_opportunity_id: item.id })
+      const { data, error } = response
       if (error) throw error
       const row = (Array.isArray(data) ? data[0] : data) as { application_url?: string | null; source_url?: string | null } | null
       const url = kind === 'application' ? row?.application_url : row?.source_url

@@ -9,6 +9,16 @@
 - **Legacy feed conversion still required:** 44 of 49 published records now have structured criteria, including 39 existing-feed records across scholarships, internships, graduate programmes, jobs, conferences, grants and events. Five records remain locked because the published rules are incomplete, role-specific or depend on sensitive criteria that Campus Plug does not collect: NextGen Innovation Challenge, Nestlé global vacancies, Abdulkabir Aliu Foundation's multiple scheme variants, ANFI's religious condition and Female Scholars Foundation's gender condition. Do not collect religion or gender merely to force these records through the matcher. Do not describe the matcher as fully populated across all 49 listings yet.
 - Regression coverage added in `src/lib/opportunityEligibility.test.ts` and `scripts/campus-opportunities-regression.mjs`. Exact-HEAD CI/build/E2E and production validation are pending for the current changes.
 
+## Campus Opportunities: January 2027 feed and open-access matching — 2027-01-01
+
+- Production feed now has **53 published opportunities**, **1 pending review**, **48 records with structured screening criteria**, **1 explicit open-access event**, **0 published records missing expiry**, and **0 published records missing eligibility text**. Five legacy listings remain locked: NextGen Innovation Challenge, Nestlé global vacancies, Abdulkabir Aliu Foundation's multiple scheme variants, ANFI's religious condition and Female Scholars Foundation's gender condition. Do not collect religion or gender to force these through the matcher.
+- Added migration `20270101150000_opportunity_open_access_eligibility.sql`. It extends the database criteria validator with `open_access: true`, which is allowed only as a standalone access mode (optionally with `manual_review`) and cannot be combined with profile restrictions. The admin criteria editor exposes this explicitly; missing criteria still fails closed.
+- The matcher now treats an organiser-confirmed open-access event as eligible without demanding irrelevant student profile attributes, while still showing registration, capacity and attendance caveats. Open access is not inferred automatically; a platform admin must set it after reviewing the official source.
+- New official-source feed records: Africoders AI Build Challenge (free virtual event, 18–20 Jan, 18+); On the Edge 2027 (Babcock students; January opening date unannounced); Babcock Tech Week 2027 (21–25 Mar; public event page does not state profile restrictions); and PAADC 9.0 (official PAADC social channel announced 14 Jan extension while the application page still shows 31 Dec, so the conflict is disclosed on the listing).
+- Corrected LASU 132nd Inaugural Lecture expiry to its event date (12 Jan). Rechecked the Lagos Studies Association call: the live official page now states 1 Jan 2027 as the abstract deadline, while an older newsletter extract showed 1 Dec 2026; the production record keeps the current official-page date and flags the discrepancy.
+- Release verification for the previous matcher/feed commit `2ba0fcc30a619aee3198a5968339cdd22c715b48`: Campus Plug CI, Browser E2E, Production Validation, GitHub Pages deployment, Supabase deployment and njsscan all completed successfully. The open-access code, migration and regression updates are newer and must pass their own exact-HEAD workflow run before being called released.
+- Regression coverage now includes explicit open-access evaluation, rejects open-access combined with profile restrictions, and checks database-side validation. Student-entered profile values remain unverified documents; provider-side evidence checks are still required.
+
 ## Campus Opportunities: expiry, eligibility gate and expanded feed — 2026-12-31
 
 - Added `expires_at` with a production backfill: all 49 published listings now have an expiry. Confirmed application deadlines are used as expiry; rolling/no-deadline listings receive a 30-day editorial freshness expiry and must be re-verified to stay active.
@@ -18,7 +28,7 @@
 
 ## Campus Opportunities and secure moderation — 2026-12-30
 
-**Feature implementation: secure admin registry and expanded opportunity feed are deployed. Production currently has 49 published opportunities and one editorial candidate held for verification. The first platform administrator is provisioned and verified.**
+**Feature implementation: secure admin registry and expanded opportunity feed are deployed. The current production feed has 53 published opportunities and one pending review. The first platform administrator is provisioned and verified.**
 
 - Added `supabase/migrations/20261230210000_platform_admin_registry_and_opportunity_categories.sql`.
 - Platform-admin identity now comes from `private.platform_admins`, not user-editable metadata or a client-supplied role. The private table has RLS enabled and no authenticated/anon table privileges; only `service_role` can provision or revoke membership.

@@ -91,7 +91,7 @@ locked until an admin configures them. Public events with no published profile r
 be marked open-access by an admin, with registration/capacity caveats retained as manual checks.
 This is intentionally fail-closed rather than guessing eligibility from free-text descriptions.
 
-The production feed currently contains **54 published listings** and one pending review. Profile-based screening criteria are configured on 49 listings; five stay application-locked because their published rules are incomplete, role-specific or depend on sensitive criteria Campus Plug does not collect. One public event is explicitly marked open-access, with no profile restrictions published by its organiser.
+The production feed currently contains **54 published listings** and one pending review. Profile-based screening criteria are configured on 48 listings; six stay application-locked because their published rules are incomplete, role-specific or depend on sensitive criteria Campus Plug does not collect. Limeswood's 2027 graduate programme is also locked because its official page does not identify the five eligible universities or define a numeric 2:1 grading threshold. One public event is explicitly marked open-access, with no profile restrictions published by its organiser.
 Recent official-source additions include OTL Downstream Innovation Challenge 2027, CIE Global Student Challenge 2027, the Federal Student Venture Capital Grant (S-VCG), Africoders AI Build Challenge, On the Edge 2027, Babcock Tech Week 2027 and PAADC 9.0 and Limeswood Management Graduate Trainee Programme 2027.
 
 ---

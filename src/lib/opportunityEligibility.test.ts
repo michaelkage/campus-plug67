@@ -48,6 +48,7 @@ describe('opportunity eligibility matcher', () => {
     expect(validateOpportunityEligibilityCriteria({ min_cgpa: 3.5 })).toContain('positive grading scale')
     expect(validateOpportunityEligibilityCriteria({ manual_review: ['document check'] })).toContain('profile-matchable')
     expect(validateOpportunityEligibilityCriteria({ study_stage_any: ['undergrad'] })).toContain('unsupported value')
-    expect(validateOpportunityEligibilityCriteria({ open_access: 'yes' })).toContain('must be a boolean')
+    expect(validateOpportunityEligibilityCriteria({ open_access: 'yes' })).toContain('may only be true')
+    expect(validateOpportunityEligibilityCriteria({ open_access: false })).toContain('may only be true')
   })
 })

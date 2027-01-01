@@ -158,6 +158,7 @@ jobs:
           # idempotent migration files now live at 20261231230000,
           # 20261231233000 and 20261231235900; let db push apply those files.
           supabase migration repair 20261231204204 20261231204249 20261231204951 --status reverted --linked
+          supabase migration repair 20270101140905 --status reverted --linked
 
       - name: Apply database migrations
         shell: bash

@@ -35,10 +35,19 @@ describe('opportunity eligibility matcher', () => {
     expect(result.status).toBe('eligible')
     expect(result.reasons[1]).toContain('Before applying, confirm:')
   })
+  it('allows an organiser-confirmed open-access listing without profile restrictions', () => {
+    const result = evaluateOpportunityEligibility({ open_access: true, manual_review: ['Registration is subject to capacity'] }, academic, null, today)
+    expect(result.status).toBe('eligible')
+    expect(result.reasons[0]).toContain('no profile-based access restrictions')
+  })
+  it('does not allow open access to bypass profile restrictions', () => {
+    expect(validateOpportunityEligibilityCriteria({ open_access: true, min_age: 18 })).toContain('cannot also have profile restrictions')
+  })
   it('validates unsupported and malformed criteria', () => {
     expect(validateOpportunityEligibilityCriteria({ is_admin: true })).toContain('Unsupported')
     expect(validateOpportunityEligibilityCriteria({ min_cgpa: 3.5 })).toContain('positive grading scale')
     expect(validateOpportunityEligibilityCriteria({ manual_review: ['document check'] })).toContain('profile-matchable')
     expect(validateOpportunityEligibilityCriteria({ study_stage_any: ['undergrad'] })).toContain('unsupported value')
+    expect(validateOpportunityEligibilityCriteria({ open_access: 'yes' })).toContain('must be a boolean')
   })
 })
